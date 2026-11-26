@@ -156,17 +156,26 @@ fi
 SQL_WHERE=""
 if kubectl exec -n "$NS" "$POD" -- sh -c 'command -v mysql' >/dev/null 2>&1; then SQL_WHERE=pod
 elif command -v mysql >/dev/null 2>&1; then SQL_WHERE=host; fi
+# SQL_HOST is the address this host's client uses. A Kubernetes service name (<svc>.<namespace>.svc[.cluster.local],
+# e.g. RunShore's own demo database) only resolves inside the cluster; the host uses the service's cluster IP,
+# which the node reaches. PMM still registers HOST, because PMM runs inside the cluster.
+SQL_HOST="$HOST"
+if [ "$SQL_WHERE" = host ] && [[ "$HOST" =~ ^([a-z0-9-]+)\.([a-z0-9-]+)\.svc(\.cluster\.local)?$ ]]; then
+  show "kubectl get svc ${BASH_REMATCH[1]} -n ${BASH_REMATCH[2]} -o jsonpath={.spec.clusterIP}   (cluster name -> cluster IP for this host's client)"
+  CIP="$(kubectl get svc "${BASH_REMATCH[1]}" -n "${BASH_REMATCH[2]}" -o jsonpath='{.spec.clusterIP}' 2>/dev/null)"
+  if [[ "$CIP" =~ ^[0-9.]+$ ]]; then SQL_HOST="$CIP"; else warn "could not find the cluster IP of $HOST; trying the name"; fi
+fi
 q() {  # q "<sql>"  -> one value per line, no headers
   if [ "$SQL_WHERE" = pod ]; then
     kubectl exec -i -n "$NS" "$POD" -- env MYSQL_PWD="$PASS" mysql -h "$HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
   else
-    MYSQL_PWD="$PASS" mysql -h "$HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
+    MYSQL_PWD="$PASS" mysql -h "$SQL_HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
   fi
 }
 if [ -z "$SQL_WHERE" ]; then
   warn "Login and read-only checks skipped: no mysql client here (install mysql-client). PMM still checks the login when registering."
 else
-  show "mysql -h $HOST -P $CDB_PORT -u $CDB_USER -e 'SELECT VERSION()'   (from the $SQL_WHERE; password not shown)"
+  show "mysql -h $SQL_HOST -P $CDB_PORT -u $CDB_USER -e 'SELECT VERSION()'   (from the $SQL_WHERE; password not shown)"
   if V="$(q 'SELECT VERSION()' 2>&1)"; then
     pass "Login: $CDB_USER accepted (MySQL $V)"
   else
