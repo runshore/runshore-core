@@ -16,6 +16,7 @@ import {
   testCustomerDatabase,
   unregisterCustomerDatabase,
 } from "./observeApi";
+import { isLive, readAppMode } from "./observeMode";
 import ContextBadge from "./ContextBadge";
 
 const ENGINES = [
@@ -81,6 +82,7 @@ export default function CustomerDatabasesPanel({ styles }) {
   const [result, setResult] = useState(null);
   const [nameTouched, setNameTouched] = useState(false);
   const [editing, setEditing] = useState("");
+  const live = isLive(readAppMode());
 
   const load = useCallback(async () => {
     try {
@@ -195,8 +197,8 @@ export default function CustomerDatabasesPanel({ styles }) {
 
       <section style={panel}>
         <div style={header}>
-          <h3 style={title}>Customer databases</h3>
-          <span style={{ color: "#A4AAB3", fontSize: "12px" }}>RunShore never changes customer data.</span>
+          <h3 style={title}>{live ? "Customer databases" : "RunShore databases"}</h3>
+          <span style={{ color: "#A4AAB3", fontSize: "12px" }}>{live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."}</span>
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", minWidth: "880px", borderCollapse: "collapse", fontSize: "12px" }}>
@@ -211,7 +213,7 @@ export default function CustomerDatabasesPanel({ styles }) {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={9} style={{ padding: "14px 12px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
-                    No customer databases yet. Add one below.
+                    {live ? "No customer databases yet. Add one below." : "No demo databases yet. RunShore deploys them from Environment."}
                   </td>
                 </tr>
               )}
@@ -264,7 +266,7 @@ export default function CustomerDatabasesPanel({ styles }) {
         </section>
       )}
 
-      <section style={panel}>
+      {live && (<section style={panel}>
           <div style={header}>
             <h3 style={title}>{editing ? `Edit ${editing}` : "Add database"}</h3>
             {editing && <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Name, engine and direction stay the same</span>}
@@ -310,7 +312,7 @@ export default function CustomerDatabasesPanel({ styles }) {
             {editing && <button type="button" style={btn} onClick={cancelEdit}>Cancel</button>}
             <button type="button" style={btnMain} disabled={Boolean(busy)} onClick={save}>{busy === "Save" ? "Saving..." : editing ? "Save changes" : "Save"}</button>
           </div>
-        </section>
+        </section>)}
     </div>
   );
 }

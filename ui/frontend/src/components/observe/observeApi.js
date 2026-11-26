@@ -3,6 +3,8 @@
 // BUILD / OBSERVE boundary at one prefix. Passwords are sent once, when a
 // database is added, and are never returned by the API.
 import { BACKEND_ORIGIN } from "../../services/hosts";
+import { dbContext } from "./dbContext";
+import { isLive, readAppMode } from "./observeMode";
 
 const BASE = `${BACKEND_ORIGIN}/api/v1/observe/customer-databases`;
 
@@ -44,7 +46,13 @@ async function call(path, options = {}) {
   return data;
 }
 
-export const listCustomerDatabases = () => call("");
+// listCustomerDatabases returns the databases of the world on screen: LIVE shows the
+// customer's, DEMO shows RunShore's. The backend still enforces what each may do.
+export const listCustomerDatabases = async () => {
+  const data = await call("");
+  const want = isLive(readAppMode()) ? "LIVE" : "DEMO";
+  return { ...data, databases: (Array.isArray(data.databases) ? data.databases : []).filter((db) => dbContext(db) === want) };
+};
 export const addCustomerDatabase = (record) => call("", { method: "POST", body: JSON.stringify(record) });
 export const editCustomerDatabase = (name, changes) => call(`/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify(changes) });
 export const removeCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}`, { method: "DELETE" });

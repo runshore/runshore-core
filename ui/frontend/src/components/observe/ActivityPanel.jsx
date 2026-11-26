@@ -148,7 +148,7 @@ export default function ActivityPanel({ styles }) {
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <section style={{ ...(styles?.panel || {}), padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
-          Customer database
+          Database
           <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected}
             onChange={(e) => { setSelected(e.target.value); loadSaved(e.target.value); }}>
             {databases.length === 0 && <option value="">None yet: add one under Connect</option>}

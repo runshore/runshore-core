@@ -12,7 +12,7 @@ import ObservabilityOperationsPanel from './components/ObservabilityOperationsPa
 import AdminCredentialsPanel from "./components/AdminCredentialsPanel";
 import ObserveWorkspace from "./components/observe/ObserveWorkspace"; // dbplat-observe-mode
 import CustomerDatabasesPanel from "./components/observe/CustomerDatabasesPanel"; // dbplat-observe-mode
-import { readAppMode, readObserveView, writeUrl } from "./components/observe/observeMode"; // dbplat-observe-mode
+import { DEMO_ONLY_VIEWS, readAppMode, readObserveView, writeUrl } from "./components/observe/observeMode"; // dbplat-observe-mode
 import usePlatform from './hooks/usePlatform';
 import useContainerInventory from "./hooks/useContainerInventory";
 import useWorkloadStatus from "./hooks/useWorkloadStatus";
@@ -164,13 +164,18 @@ export default function App() {
   // Kept in the URL (?mode=observe&view=connect) so refresh and direct links keep it.
   const [appMode, setAppModeState] = useState(readAppMode);
   const [observeView, setObserveViewState] = useState(readObserveView);
-  const setAppMode = useCallback((mode) => {
+  // Switching world keeps the same view where both worlds have it (Databases, Assess, ...);
+  // a DEMO-only view switches to Databases in LIVE.
+  const setAppMode = useCallback((mode, view) => {
+    const cur = view || readObserveView();
+    const next = mode === "observe" && DEMO_ONLY_VIEWS.includes(cur) ? "connect" : cur;
     setAppModeState(mode);
-    writeUrl(mode, readObserveView());
+    setObserveViewState(next);
+    writeUrl(mode, next);
   }, []);
   const setObserveView = useCallback((view) => {
     setObserveViewState(view);
-    writeUrl("observe", view);
+    writeUrl(readAppMode(), view);
   }, []);
   useEffect(() => {
     const onPop = () => { setAppModeState(readAppMode()); setObserveViewState(readObserveView()); };
@@ -1075,10 +1080,10 @@ useEffect(() => {
 
             {/* dbplat-observe-mode: MODE row. Scope and Platform apply to BUILD only. */}
             <section className="runshore-top-mode" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
-              <div style={{ ...cap, marginBottom: 0 }}>RunShore operating mode</div>
-              <div role="radiogroup" aria-label="RunShore operating mode" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {[{ id: 'build', label: 'Platform Operations', desc: "Manage RunShore's own infrastructure", accent: '#2E4A66' },
-                  { id: 'observe', label: 'Customer Integration', desc: 'Connect and assess customer databases', accent: '#1F4D3A' }].map((m) => {
+              <div style={{ ...cap, marginBottom: 0 }}>Databases</div>
+              <div role="radiogroup" aria-label="LIVE or DEMO databases" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {[{ id: 'observe', label: 'LIVE', desc: "The customer's databases · read only", accent: '#12261E', border: '#1F5133', fg: '#56D364' },
+                  { id: 'build', label: 'DEMO', desc: "RunShore's own databases", accent: '#2D2410', border: '#5C4813', fg: '#E3B341' }].map((m) => {
                   const on = appMode === m.id;
                   return (
                     <button key={m.id} type="button" role="radio" aria-checked={on}
@@ -1086,20 +1091,22 @@ useEffect(() => {
                       style={{
                         ...btn, height: 'auto', minHeight: '44px', padding: '6px 14px', minWidth: '240px',
                         flexDirection: 'column', alignItems: 'flex-start', gap: '3px', textTransform: 'none', letterSpacing: 0,
-                        ...(on ? { background: m.accent, borderColor: m.id === 'observe' ? '#2F7A5A' : '#4B8DCC', color: '#FFFFFF' } : {}),
+                        ...(on ? { background: m.accent, borderColor: m.border, color: m.fg } : {}),
                       }}>
                       <span style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{m.label}</span>
-                      <span style={{ fontSize: '12px', fontWeight: 400, color: on ? '#D6E4F0' : '#A4AAB3' }}>{m.desc}</span>
+                      <span style={{ fontSize: '12px', fontWeight: 400, color: on ? '#E3E7EC' : '#A4AAB3' }}>{m.desc}</span>
                     </button>
                   );
                 })}
               </div>
-              {appMode === 'observe' && (
-                <span style={{ color: '#A4AAB3', fontSize: '12px' }}>Read-only: RunShore observes customer databases, never writes to them.</span>
-              )}
+              <span style={{ color: '#A4AAB3', fontSize: '12px' }}>
+                {appMode === 'observe'
+                  ? 'LIVE: the customer\'s own databases. RunShore only reads them.'
+                  : 'DEMO: databases RunShore deployed itself. Safe to change, load, fail over and destroy.'}
+              </span>
             </section>
 
-            {appMode === 'build' && (
+            {appMode === 'build' && observeView === 'environment' && (
             <section className="runshore-top-scope-platform" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
               <div>
                 <div style={cap}>Scope</div>
@@ -1334,9 +1341,8 @@ useEffect(() => {
         </div>
       )}
 
-      {appMode === 'observe' ? (
-        <ObserveWorkspace styles={styles} view={observeView} onViewChange={setObserveView} />
-      ) : (
+      {/* dbplat-observe-mode: one layout for LIVE and DEMO; DEMO > Environment is the Platform Operations screen. */}
+      <ObserveWorkspace key={appMode} styles={styles} world={appMode === 'observe' ? 'live' : 'demo'} view={observeView} onViewChange={setObserveView} onWorldChange={setAppMode}>
       <div style={styles.masterFlexContainer}>
         <PlatformStatusPanel
           styles={styles}
@@ -1418,7 +1424,7 @@ useEffect(() => {
         </section>
 
       </div>
-      )}
+      </ObserveWorkspace>
     </main>
   );
 }
