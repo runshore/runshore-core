@@ -4,6 +4,8 @@
 // to the PMM dashboards filtered to this database and customer.
 import { useCallback, useEffect, useState } from "react";
 import { checkCustomerDatabaseMonitoring, listCustomerDatabases, openPMM } from "./observeApi";
+import ContextBadge from "./ContextBadge";
+import { dbOptionLabel } from "./dbContext";
 
 const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
 const btnMain = { ...btn, background: "#1F6FEB", borderColor: "#2F81F7", color: "#FFFFFF" };
@@ -86,9 +88,10 @@ export default function MonitorPanel({ styles }) {
           Customer database
           <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected} onChange={(e) => { setSelected(e.target.value); setState(null); check(e.target.value); }}>
             {databases.length === 0 && <option value="">None yet: add one under Connect</option>}
-            {databases.map((d) => <option key={d.name} value={d.name}>{d.customer} / {d.name}</option>)}
+            {databases.map((d) => <option key={d.name} value={d.name}>{dbOptionLabel(d)}</option>)}
           </select>
         </label>
+        <ContextBadge db={databases.find((d) => d.name === selected)} />
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
         <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/mysql-instance-summary/mysql-instance-summary?var-service_name=${svc}`)}>Open MySQL dashboard</button>
         <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=customer&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>

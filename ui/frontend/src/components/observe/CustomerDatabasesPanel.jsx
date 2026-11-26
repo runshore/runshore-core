@@ -16,6 +16,7 @@ import {
   testCustomerDatabase,
   unregisterCustomerDatabase,
 } from "./observeApi";
+import ContextBadge from "./ContextBadge";
 
 const ENGINES = [
   { id: "mysql", label: "MySQL", port: 3306, short: "mysql" },
@@ -198,10 +199,10 @@ export default function CustomerDatabasesPanel({ styles }) {
           <span style={{ color: "#A4AAB3", fontSize: "12px" }}>RunShore never changes customer data.</span>
         </div>
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", minWidth: "760px", borderCollapse: "collapse", fontSize: "12px" }}>
+          <table style={{ width: "100%", minWidth: "880px", borderCollapse: "collapse", fontSize: "12px" }}>
             <thead>
               <tr style={{ color: "#A4AAB3", textAlign: "left" }}>
-                {["Customer", "Name", "Engine", "Direction", "Address", "Status", "Last checked", "Actions"].map((h) => (
+                {["Owner", "Customer", "Name", "Engine", "Direction", "Address", "Status", "Last checked", "Actions"].map((h) => (
                   <th key={h} style={{ padding: "8px 12px", fontWeight: 500 }}>{h}</th>
                 ))}
               </tr>
@@ -209,13 +210,14 @@ export default function CustomerDatabasesPanel({ styles }) {
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} style={{ padding: "14px 12px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
+                  <td colSpan={9} style={{ padding: "14px 12px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
                     No customer databases yet. Add one below.
                   </td>
                 </tr>
               )}
               {rows.map((db) => (
                 <tr key={db.name} style={{ borderTop: "1px solid #313742" }}>
+                  <td style={{ padding: "9px 12px" }}><ContextBadge db={db} /></td>
                   <td style={{ padding: "9px 12px" }}>{db.customer}</td>
                   <td style={{ padding: "9px 12px" }}>{db.name}</td>
                   <td style={{ padding: "9px 12px" }}>{(ENGINES.find((e) => e.id === db.engine) || {}).label || db.engine}</td>

@@ -4,6 +4,8 @@
 // seen, and the queries RunShore ran. Downloadable as Markdown.
 import { useCallback, useEffect, useState } from "react";
 import { getCustomerDatabaseAssessment, listCustomerDatabases, runCustomerDatabaseAssessment } from "./observeApi";
+import ContextBadge from "./ContextBadge";
+import { dbOptionLabel } from "./dbContext";
 
 const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
 const btnMain = { ...btn, background: "#1F6FEB", borderColor: "#2F81F7", color: "#FFFFFF" };
@@ -158,9 +160,10 @@ export default function AssessPanel({ styles }) {
           Customer database
           <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected} onChange={(e) => { setSelected(e.target.value); loadSaved(e.target.value); }}>
             {databases.length === 0 && <option value="">None yet: add one under Connect</option>}
-            {databases.map((d) => <option key={d.name} value={d.name}>{d.customer} / {d.name}</option>)}
+            {databases.map((d) => <option key={d.name} value={d.name}>{dbOptionLabel(d)}</option>)}
           </select>
         </label>
+        <ContextBadge db={databases.find((d) => d.name === selected)} />
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={run}>{busy ? "Assessing (about 15 s)..." : "Run assessment"}</button>
         {report && <button type="button" style={btn} onClick={() => download(report)}>Download report (Markdown)</button>}
         <span style={{ color: "#A4AAB3", fontSize: "12px" }}>{report ? `Created ${report.created_at}` : "Runs a fresh Discover and Activity reading, then builds the report. Read-only."}</span>
