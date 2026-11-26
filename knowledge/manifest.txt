@@ -75,3 +75,4 @@ learning/curriculum/operating-systems/macos/01-terminal-and-shells.md
 learning/curriculum/operating-systems/macos/02-files-permissions-processes.md
 learning/curriculum/operating-systems/macos/03-homebrew-launchd-logs.md
 learning/curriculum/operating-systems/zsh/01-zsh-essentials.md
+learning/curriculum/databases/postgresql/01-secure-connections-tls.md

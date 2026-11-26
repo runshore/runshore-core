@@ -25,3 +25,4 @@ Files:
 - workload-ai-assessment.md - the AI assessment: what the model gets, labels, RunShore's checks, rejected findings
 - workload-report-page.md - the REPORT window: sections, buttons, historical screenshots, gateway routes
 - diagnostics-evidence.md - DIAGNOSTICS saved as evidence; how Ask AI judges current state (capture time, 15 min)
+- secure-database-connections.md - TLS: how RunShore connects to PostgreSQL and MySQL, what is verified, what is planned
