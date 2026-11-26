@@ -33,12 +33,10 @@ const COLLECTOR_STATUS = {
   not_supported: ["Not supported", "#6B7280"],
 };
 
-// One panel, two menu items (same database picker and check, in LIVE and DEMO):
-//   mode "monitor"   -- PMM dashboard and Query Analytics links for the database.
-//   mode "collector" -- Check monitoring: registered or not, the tiles, and one line per
-//                       observability tool (PMM, New Relic, Splunk, ...) with its collectors.
-export default function MonitorPanel({ styles, mode = "monitor" }) {
-  const isCollector = mode === "collector";
+// Monitor (LIVE and DEMO): for the chosen database, the monitoring check (registered or not, the
+// tiles), the Collector table (one row per observability tool: PMM, New Relic, Splunk, ... with its
+// collectors) and the PMM dashboard and Query Analytics links. The check runs when the screen opens.
+export default function MonitorPanel({ styles }) {
   const [databases, setDatabases] = useState([]);
   const [selected, setSelected] = useState("");
   const [state, setState] = useState(null);
@@ -76,14 +74,14 @@ export default function MonitorPanel({ styles, mode = "monitor" }) {
         setDatabases(items);
         if (items.length) {
           setSelected(items[0].name);
-          if (isCollector) check(items[0].name);
+          check(items[0].name);
         }
       } catch (error) {
         setMessage(error.message); setNotice(error.status === 409);
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [check, isCollector]);
+  }, [check]);
 
   const db = databases.find((d) => d.name === selected);
   const open = async (path) => {
@@ -106,36 +104,19 @@ export default function MonitorPanel({ styles, mode = "monitor" }) {
       <section style={{ ...panel, padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
           Database
-          <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected} onChange={(e) => { setSelected(e.target.value); setState(null); setCollectors([]); if (isCollector) check(e.target.value); }}>
+          <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected} onChange={(e) => { setSelected(e.target.value); setState(null); setCollectors([]); check(e.target.value); }}>
             {databases.length === 0 && <option value="">None yet: add one under Connect</option>}
             {databases.map((d) => <option key={d.name} value={d.name}>{dbOptionLabel(d)}</option>)}
           </select>
         </label>
         <ContextBadge db={databases.find((d) => d.name === selected)} />
-        {isCollector ? (
-          <>
-            <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
-            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks the monitoring tools only. The database is not touched.</span>
-          </>
-        ) : (
-          <>
-            <button type="button" style={btnMain} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
-            <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
-            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Opens PMM. The database is not touched.</span>
-          </>
-        )}
+        <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
+        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
+        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
+        <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks the monitoring tools only. The database is not touched.</span>
       </section>
 
-      {!isCollector && (
-        <>
-          {message && <section style={{ ...panel, padding: "10px 12px", fontSize: "12px", color: notice ? "#C9CED5" : "#F28B82" }}>{message}</section>}
-          <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.6 }}>
-            Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM. Whether the database is registered: Collector, in the menu.
-          </div>
-        </>
-      )}
-
-      {isCollector && (message || checks.length > 0) && (
+      {(message || checks.length > 0) && (
         <section style={{ ...panel, padding: "10px 12px", ...mono, fontSize: "12px", lineHeight: 1.9 }}>
           {checks.map((line, i) => (
             <div key={i}><span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}</div>
@@ -144,7 +125,7 @@ export default function MonitorPanel({ styles, mode = "monitor" }) {
         </section>
       )}
 
-      {isCollector && state && (
+      {state && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" }}>
           {[
             ["Registered in PMM", state.registered ? "Yes" : "No", state.registered ? "#56D364" : "#F28B82"],
@@ -161,7 +142,7 @@ export default function MonitorPanel({ styles, mode = "monitor" }) {
         </div>
       )}
 
-      {isCollector && selected && (
+      {selected && (
         <section style={panel}>
           <div style={styles?.panelHeader || {}}>
             <h3 style={styles?.panelTitle || {}}>Collector</h3>
@@ -195,6 +176,9 @@ export default function MonitorPanel({ styles, mode = "monitor" }) {
           )}
         </section>
       )}
+      <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.6 }}>
+        Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM.
+      </div>
     </div>
   );
 }

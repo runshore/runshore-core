@@ -19,10 +19,9 @@ const MENU = {
   discover: { label: "Discover", live: "What the database holds", demo: "What the database holds" },
   activity: { label: "Activity", live: "What the application runs", demo: "What the application runs" },
   assess: { label: "Assess", live: "The assessment report", demo: "The assessment report" },
-  monitor: { label: "Monitor", live: "PMM dashboards for this customer", demo: "PMM dashboards" },
+  monitor: { label: "Monitor", live: "Collectors and dashboards for this customer", demo: "Collectors and dashboards" },
   workload: { label: "Workload", live: "DEMO only", demo: "Generate load, then read the insights" },
   failover: { label: "Failover / PITR", live: "DEMO only", demo: "Failover, recovery and replication tests" },
-  collector: { label: "Collector", live: "Registered in PMM, New Relic, Splunk", demo: "Registered in PMM, New Relic, Splunk" },
 };
 
 export default function ObserveWorkspace({ styles, world, view, onViewChange, onWorldChange, demoView }) {
@@ -40,8 +39,7 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
     : current === "discover" ? <DiscoverPanel styles={styles} />
     : current === "activity" ? <ActivityPanel styles={styles} />
     : current === "assess" ? <AssessPanel styles={styles} />
-    : current === "monitor" ? <MonitorPanel styles={styles} mode="monitor" />
-    : current === "collector" ? <MonitorPanel styles={styles} mode="collector" />
+    : current === "monitor" ? <MonitorPanel styles={styles} />
     : null;
 
   return (

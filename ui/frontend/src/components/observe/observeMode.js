@@ -9,10 +9,9 @@
 // An old link with view=environment opens DEMO Databases.
 
 export const APP_MODES = ["build", "observe"];
-export const SHARED_VIEWS = ["connect", "discover", "activity", "assess", "monitor", "collector"];
+export const SHARED_VIEWS = ["connect", "discover", "activity", "assess", "monitor"];
 export const DEMO_ONLY_VIEWS = ["workload", "failover"];
-// Menu order: Collector (shared) comes after the DEMO-only Workload and Failover / PITR.
-export const OBSERVE_VIEWS = ["connect", "discover", "activity", "assess", "monitor", "workload", "failover", "collector"];
+export const OBSERVE_VIEWS = [...SHARED_VIEWS, ...DEMO_ONLY_VIEWS];
 
 export const isLive = (mode) => mode === "observe";
 export const defaultView = () => "connect";
@@ -32,7 +31,8 @@ export function readAppMode() {
 }
 
 export function readObserveView(mode = readAppMode()) {
-  const view = (params().get("view") || "").toLowerCase();
+  let view = (params().get("view") || "").toLowerCase();
+  if (view === "collector") view = "monitor"; // Collector is part of Monitor now (old links)
   return OBSERVE_VIEWS.includes(view) ? view : defaultView(mode);
 }
 
