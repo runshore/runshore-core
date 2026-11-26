@@ -303,6 +303,7 @@ func runCustomerDBScript(root string, rec customerDB, action string) ([]customer
 		"CDB_HOST="+rec.Host,
 		"CDB_PORT="+strconv.Itoa(rec.Port),
 		"CDB_USER="+rec.User,
+		"CDB_OWNER="+normaliseDBOwner(rec.Owner),
 		"CDB_SECRET_FILE="+customerDBSecretPath(root, rec.Name),
 	)
 	cmd.WaitDelay = time.Second

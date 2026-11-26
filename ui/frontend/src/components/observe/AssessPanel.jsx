@@ -99,18 +99,19 @@ export default function AssessPanel({ styles }) {
   const [report, setReport] = useState(null);
   const [checks, setChecks] = useState([]);
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState(false); // a 409 answer is a notice ("not available yet"), not an error
   const [busy, setBusy] = useState(false);
 
   const loadSaved = useCallback(async (name) => {
     setReport(null);
     setChecks([]);
-    setMessage("");
+    setMessage(""); setNotice(false);
     if (!name) return;
     try {
       const data = await getCustomerDatabaseAssessment(name);
       setReport(data.assessment || null);
     } catch (error) {
-      if (error.status !== 404) setMessage(error.message);
+      if (error.status !== 404) { setMessage(error.message); setNotice(error.status === 409); }
     }
   }, []);
 
@@ -125,7 +126,7 @@ export default function AssessPanel({ styles }) {
           loadSaved(items[0].name);
         }
       } catch (error) {
-        setMessage(error.message);
+        setMessage(error.message); setNotice(error.status === 409);
       }
     }, 0);
     return () => clearTimeout(timer);
@@ -134,14 +135,14 @@ export default function AssessPanel({ styles }) {
   const run = async () => {
     if (!selected) return;
     setBusy(true);
-    setMessage("");
+    setMessage(""); setNotice(false);
     setChecks([]);
     try {
       const data = await runCustomerDatabaseAssessment(selected);
       setReport(data.assessment || null);
       setChecks(data.checks || []);
     } catch (error) {
-      setMessage(error.message);
+      setMessage(error.message); setNotice(error.status === 409);
       setChecks(error.checks || []);
     } finally {
       setBusy(false);
@@ -174,7 +175,7 @@ export default function AssessPanel({ styles }) {
           {checks.map((line, i) => (
             <div key={i}><span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}</div>
           ))}
-          {message && <div style={{ color: "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
+          {message && <div style={{ color: notice ? "#C9CED5" : "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
         </section>
       )}
 

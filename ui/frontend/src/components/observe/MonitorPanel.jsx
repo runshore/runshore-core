@@ -30,12 +30,13 @@ export default function MonitorPanel({ styles }) {
   const [state, setState] = useState(null);
   const [checks, setChecks] = useState([]);
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState(false); // a 409 answer is a notice ("not available yet"), not an error
   const [busy, setBusy] = useState(false);
 
   const check = useCallback(async (name) => {
     if (!name) return;
     setBusy(true);
-    setMessage("");
+    setMessage(""); setNotice(false);
     setChecks([]);
     try {
       const data = await checkCustomerDatabaseMonitoring(name);
@@ -43,7 +44,7 @@ export default function MonitorPanel({ styles }) {
       setChecks(data.checks || []);
     } catch (error) {
       setState(error.monitor || null);
-      setMessage(error.message);
+      setMessage(error.message); setNotice(error.status === 409);
       setChecks(error.checks || []);
     } finally {
       setBusy(false);
@@ -61,7 +62,7 @@ export default function MonitorPanel({ styles }) {
           check(items[0].name);
         }
       } catch (error) {
-        setMessage(error.message);
+        setMessage(error.message); setNotice(error.status === 409);
       }
     }, 0);
     return () => clearTimeout(timer);
@@ -72,7 +73,7 @@ export default function MonitorPanel({ styles }) {
     try {
       await openPMM(path);
     } catch (error) {
-      setMessage(error.message);
+      setMessage(error.message); setNotice(error.status === 409);
     }
   };
   const svc = encodeURIComponent(selected);
@@ -94,7 +95,7 @@ export default function MonitorPanel({ styles }) {
         <ContextBadge db={databases.find((d) => d.name === selected)} />
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
         <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/mysql-instance-summary/mysql-instance-summary?var-service_name=${svc}`)}>Open MySQL dashboard</button>
-        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=customer&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
+        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
         <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks PMM only. The customer database is not touched.</span>
       </section>
 
@@ -103,7 +104,7 @@ export default function MonitorPanel({ styles }) {
           {checks.map((line, i) => (
             <div key={i}><span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}</div>
           ))}
-          {message && <div style={{ color: "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
+          {message && <div style={{ color: notice ? "#C9CED5" : "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
         </section>
       )}
 
@@ -138,7 +139,7 @@ export default function MonitorPanel({ styles }) {
       )}
 
       <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.7 }}>
-        Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment=customer, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM.
+        Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM.
       </div>
     </div>
   );

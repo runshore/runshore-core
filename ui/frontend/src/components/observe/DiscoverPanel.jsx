@@ -4,6 +4,7 @@
 // accounts (user@host only). Nothing in the customer database is changed.
 import { useCallback, useEffect, useState } from "react";
 import { discoverCustomerDatabase, getCustomerDatabaseDiscovery, listCustomerDatabases } from "./observeApi";
+import { dbOptionLabel } from "./dbContext";
 
 const btn = {
   height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A",
@@ -41,19 +42,20 @@ export default function DiscoverPanel({ styles }) {
   const [selected, setSelected] = useState("");
   const [discovery, setDiscovery] = useState(null);
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState(false); // a 409 answer is a notice ("not available yet"), not an error
   const [checks, setChecks] = useState([]);
   const [busy, setBusy] = useState(false);
 
   const loadSaved = useCallback(async (name) => {
     setDiscovery(null);
     setChecks([]);
-    setMessage("");
+    setMessage(""); setNotice(false);
     if (!name) return;
     try {
       const data = await getCustomerDatabaseDiscovery(name);
       setDiscovery(data.discovery || null);
     } catch (error) {
-      if (error.status !== 404) setMessage(error.message); // 404 here just means "not read yet"
+      if (error.status !== 404) { setMessage(error.message); setNotice(error.status === 409); } // 404 here just means "not read yet"
     }
   }, []);
 
@@ -68,7 +70,7 @@ export default function DiscoverPanel({ styles }) {
           loadSaved(list[0].name);
         }
       } catch (error) {
-        setMessage(error.message);
+        setMessage(error.message); setNotice(error.status === 409);
       }
     }, 0);
     return () => clearTimeout(timer);
@@ -77,14 +79,14 @@ export default function DiscoverPanel({ styles }) {
   const run = async () => {
     if (!selected) return;
     setBusy(true);
-    setMessage("");
+    setMessage(""); setNotice(false);
     setChecks([]);
     try {
       const data = await discoverCustomerDatabase(selected);
       setDiscovery(data.discovery || null);
       setChecks(data.checks || []);
     } catch (error) {
-      setMessage(error.message);
+      setMessage(error.message); setNotice(error.status === 409);
       setChecks(error.checks || []);
     } finally {
       setBusy(false);
@@ -109,7 +111,7 @@ export default function DiscoverPanel({ styles }) {
           <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected}
             onChange={(e) => { setSelected(e.target.value); loadSaved(e.target.value); }}>
             {databases.length === 0 && <option value="">None yet: add one under Connect</option>}
-            {databases.map((d) => <option key={d.name} value={d.name}>{d.customer} / {d.name}</option>)}
+            {databases.map((d) => <option key={d.name} value={d.name}>{dbOptionLabel(d)}</option>)}
           </select>
         </label>
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={run}>{busy ? "Reading..." : "Run discovery"}</button>
@@ -125,7 +127,7 @@ export default function DiscoverPanel({ styles }) {
               <span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}
             </div>
           ))}
-          {message && <div style={{ color: "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
+          {message && <div style={{ color: notice ? "#C9CED5" : "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
         </section>
       )}
 

@@ -4,6 +4,7 @@
 // generates load here and never resets the statistics (a reset is a write).
 import { useCallback, useEffect, useState } from "react";
 import { getCustomerDatabaseActivity, listCustomerDatabases, readCustomerDatabaseActivity } from "./observeApi";
+import { dbOptionLabel } from "./dbContext";
 
 const btnMain = {
   height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #2F81F7", background: "#1F6FEB",
@@ -85,20 +86,21 @@ export default function ActivityPanel({ styles }) {
   const [selected, setSelected] = useState("");
   const [reading, setReading] = useState(null);
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState(false); // a 409 answer is a notice ("not available yet"), not an error
   const [checks, setChecks] = useState([]);
   const [busy, setBusy] = useState(false);
 
   const loadSaved = useCallback(async (name) => {
     setReading(null);
     setChecks([]);
-    setMessage("");
+    setMessage(""); setNotice(false);
     if (!name) return;
     try {
       const data = await getCustomerDatabaseActivity(name);
       setReading(data.activity || null);
       setChecks(data.activity?.checks || []);
     } catch (error) {
-      if (error.status !== 404) setMessage(error.message); // 404 here just means "not read yet"
+      if (error.status !== 404) { setMessage(error.message); setNotice(error.status === 409); } // 404 here just means "not read yet"
     }
   }, []);
 
@@ -113,7 +115,7 @@ export default function ActivityPanel({ styles }) {
           loadSaved(list[0].name);
         }
       } catch (error) {
-        setMessage(error.message);
+        setMessage(error.message); setNotice(error.status === 409);
       }
     }, 0);
     return () => clearTimeout(timer);
@@ -122,14 +124,14 @@ export default function ActivityPanel({ styles }) {
   const run = async () => {
     if (!selected) return;
     setBusy(true);
-    setMessage("");
+    setMessage(""); setNotice(false);
     setChecks([]);
     try {
       const data = await readCustomerDatabaseActivity(selected);
       setReading(data.activity || null);
       setChecks(data.checks || []);
     } catch (error) {
-      setMessage(error.message);
+      setMessage(error.message); setNotice(error.status === 409);
       setChecks(error.checks || []);
     } finally {
       setBusy(false);
@@ -142,6 +144,7 @@ export default function ActivityPanel({ styles }) {
   const byTime = a.top_by_time || [];
   const byCount = a.top_by_count || [];
   const waits = a.waits || [];
+  const adminRows = a.admin_statements || [];
   const noIndex = byTime.concat(byCount).filter((q, i, all) => Number(q.no_index_used) > 0 && all.findIndex((x) => x.digest === q.digest) === i);
 
   return (
@@ -152,7 +155,7 @@ export default function ActivityPanel({ styles }) {
           <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected}
             onChange={(e) => { setSelected(e.target.value); loadSaved(e.target.value); }}>
             {databases.length === 0 && <option value="">None yet: add one under Connect</option>}
-            {databases.map((d) => <option key={d.name} value={d.name}>{d.customer} / {d.name}</option>)}
+            {databases.map((d) => <option key={d.name} value={d.name}>{dbOptionLabel(d)}</option>)}
           </select>
         </label>
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={run}>{busy ? "Reading (about 10 s)..." : "Take a reading"}</button>
@@ -168,7 +171,7 @@ export default function ActivityPanel({ styles }) {
               <span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}
             </div>
           ))}
-          {message && <div style={{ color: "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
+          {message && <div style={{ color: notice ? "#C9CED5" : "#F28B82", fontFamily: "var(--font-sans)" }}>{message}</div>}
         </section>
       )}
 
@@ -208,6 +211,11 @@ export default function ActivityPanel({ styles }) {
           <Section styles={styles} title="Top statements by number of runs" note="What the application runs most">
             <QueryTable rows={byCount} />
           </Section>
+          {adminRows.length > 0 && (
+            <Section styles={styles} title="Administration and maintenance" note="Accounts, grants, flushes, backup locks, health checks: kept apart from the application's statements">
+              <QueryTable rows={adminRows} />
+            </Section>
+          )}
           <Section styles={styles} title="Waits" note="Top wait events since MySQL started">
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead><tr><th style={head}>Event</th><th style={{ ...head, textAlign: "right" }}>Count</th><th style={{ ...head, textAlign: "right" }}>Total</th></tr></thead>

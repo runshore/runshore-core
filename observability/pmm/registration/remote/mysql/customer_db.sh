@@ -7,6 +7,7 @@
 # Usage: customer_db.sh test|register|unregister|discover|activity|monitor
 # Input (environment, set by the backend):
 #   CDB_NAME CDB_CUSTOMER CDB_LOCATION(this|another) CDB_HOST CDB_PORT CDB_USER
+#   CDB_OWNER (customer|runshore; PMM environment label customer|demo)
 #   CDB_SECRET_FILE   file with CUSTOMER_DB_PASS_B64=<base64 password> (mode 600)
 # Output protocol (read by the backend):
 #   CHECK PASS|WARN|FAIL <text>
@@ -35,6 +36,9 @@ done
 [[ "$CDB_NAME" =~ ^[a-z0-9][a-z0-9-]{1,40}$ ]] || { fail "invalid name"; finish; }
 [[ "$CDB_PORT" =~ ^[0-9]{1,5}$ ]] || { fail "invalid port"; finish; }
 SVC="$CDB_NAME"
+# PMM's environment label follows the owner: RunShore's own demo databases are "demo", the customer's "customer",
+# so DEMO and LIVE stay apart in PMM's dashboards and Query Analytics.
+case "${CDB_OWNER:-customer}" in runshore) PMM_ENV=demo;; *) PMM_ENV=customer;; esac
 LABEL_CUSTOMER="$(printf '%s' "$CDB_CUSTOMER" | tr -c 'A-Za-z0-9_-' '_' | cut -c1-60)"
 
 # PMM settings: read values only (sourcing pmm.env would switch on "set -e").
@@ -277,12 +281,22 @@ DIGEST_TEXT IS NOT NULL
  AND DIGEST_TEXT NOT LIKE 'SELECT VERSION%' AND DIGEST_TEXT NOT LIKE 'SELECT CURRENT_USER%' AND DIGEST_TEXT NOT LIKE '%mysql%.%user%'
  AND DIGEST_TEXT NOT LIKE 'SELECT `VERSION`%' AND DIGEST_TEXT NOT LIKE 'SELECT `CURRENT_USER`%' AND DIGEST_TEXT NOT LIKE 'SELECT `JSON_%'
 SQL_EOF
-  top() {  # top <ORDER BY column>
+  # Administration and maintenance statements (accounts, grants, flushes, backup locks, health checks,
+  # replication heartbeat) are kept apart from the application's own statements: shown in their own list,
+  # and left out of the application lists the assessment reads.
+  ADMINMATCH="(DIGEST_TEXT LIKE 'CREATE %USER%' OR DIGEST_TEXT LIKE 'ALTER %USER%' OR DIGEST_TEXT LIKE 'DROP %USER%' OR DIGEST_TEXT LIKE 'RENAME USER%'
+ OR DIGEST_TEXT LIKE 'GRANT %' OR DIGEST_TEXT LIKE 'REVOKE %' OR DIGEST_TEXT LIKE 'FLUSH %' OR DIGEST_TEXT LIKE 'LOCK TABLES FOR BACKUP%'
+ OR DIGEST_TEXT LIKE 'LOCK INSTANCE FOR BACKUP%' OR DIGEST_TEXT LIKE 'UNLOCK %' OR DIGEST_TEXT LIKE 'KILL %' OR DIGEST_TEXT = 'SELECT ?'
+ OR DIGEST_TEXT LIKE 'SELECT \`UUID\` ( )%' OR DIGEST_TEXT LIKE '%\`heartbeat\` . \`heartbeat\`%')"
+  BASEFILTER="$APPFILTER"
+  APPFILTER="($BASEFILTER) AND NOT $ADMINMATCH"
+  ADMINFILTER="($BASEFILTER) AND $ADMINMATCH"
+  top() {  # top <ORDER BY column> [WHERE filter] [limit]
     q "SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('digest', d, 'schema', sc, 'count', c, 'total_s', t, 'avg_ms', a, 'rows_examined', re, 'rows_sent', rs, 'no_index_used', ni, 'first_seen', fs, 'last_seen', ls)), JSON_ARRAY())
        FROM (SELECT LEFT(DIGEST_TEXT, 400) d, SCHEMA_NAME sc, COUNT_STAR c, ROUND(SUM_TIMER_WAIT/1e12, 3) t, ROUND(AVG_TIMER_WAIT/1e9, 3) a,
                     SUM_ROWS_EXAMINED re, SUM_ROWS_SENT rs, SUM_NO_INDEX_USED ni,
                     DATE_FORMAT(FIRST_SEEN, '%Y-%m-%d %H:%i:%s') fs, DATE_FORMAT(LAST_SEEN, '%Y-%m-%d %H:%i:%s') ls
-             FROM performance_schema.events_statements_summary_by_digest WHERE $APPFILTER ORDER BY $1 DESC LIMIT 15) x"
+             FROM performance_schema.events_statements_summary_by_digest WHERE ${2:-$APPFILTER} ORDER BY $1 DESC LIMIT ${3:-15}) x"
   }
   # SHOW GLOBAL STATUS (not performance_schema.global_status, which leaves out the Com_* counters in MySQL 8)
   STATUS_SQL="SHOW GLOBAL STATUS WHERE Variable_name IN ('Uptime','Questions','Com_select','Com_insert','Com_update','Com_delete','Com_commit','Com_rollback','Threads_connected','Threads_running','Max_used_connections','Innodb_row_lock_waits','Innodb_row_lock_time','Slow_queries','Bytes_received','Bytes_sent','Aborted_connects','Created_tmp_disk_tables','Created_tmp_tables','Innodb_os_log_written','Innodb_data_fsyncs','Select_full_join','Sort_merge_passes')"
@@ -297,6 +311,8 @@ SQL_EOF
   S2="$(status_json)"
   show "events_statements_summary_by_digest: top 15 by total time and top 15 by count (application statements only)"
   TT="$(top SUM_TIMER_WAIT 2>&1)"; TC="$(top COUNT_STAR 2>&1)"
+  show "events_statements_summary_by_digest: top 10 administration and maintenance statements (kept apart)"
+  TA="$(top SUM_TIMER_WAIT "$ADMINFILTER" 10 2>&1)"; printf '%s' "$TA" | grep -qE '^\[' || TA='[]'
   show "events_waits_summary_global_by_event_name (top 10), data_lock_waits (now)"
   WT="$(q "SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('event', e, 'count', c, 'total_s', t)), JSON_ARRAY()) FROM (SELECT EVENT_NAME e, COUNT_STAR c, ROUND(SUM_TIMER_WAIT/1e12, 3) t FROM performance_schema.events_waits_summary_global_by_event_name WHERE EVENT_NAME <> 'idle' AND COUNT_STAR > 0 ORDER BY SUM_TIMER_WAIT DESC LIMIT 10) x" 2>&1)"
   LW="$(q "SELECT COUNT(*) FROM performance_schema.data_lock_waits" 2>/dev/null)"; [[ "$LW" =~ ^[0-9]+$ ]] || LW=null
@@ -315,8 +331,8 @@ SQL_EOF
     pass "Activity read: application statements, load over 5 seconds, waits$( [ "$REPLICA" = true ] && echo ', replication')"
     [ "$NQ" -gt 0 ] || warn "No application statements recorded yet (statistics start when MySQL starts; let the application run)"
     warn "Host CPU and memory are not visible over a database connection (needs a PMM client on the customer host, or the cloud provider's metrics)"
-    printf 'ACTIVITY_JSON {"collected_at":"%s","interval_s":5,"statistics_since":"%s","status_before":%s,"status_after":%s,"top_by_time":%s,"top_by_count":%s,"waits":%s,"lock_waits_now":%s,"replica":%s,"replica_lag_s":%s}\n' \
-      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$OLDEST" "$S1" "$S2" "$TT" "$TC" "$WT" "$LW" "$REPLICA" "$LAG"
+    printf 'ACTIVITY_JSON {"collected_at":"%s","interval_s":5,"statistics_since":"%s","status_before":%s,"status_after":%s,"top_by_time":%s,"top_by_count":%s,"admin_statements":%s,"waits":%s,"lock_waits_now":%s,"replica":%s,"replica_lag_s":%s}\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$OLDEST" "$S1" "$S2" "$TT" "$TC" "$TA" "$WT" "$LW" "$REPLICA" "$LAG"
   else
     fail "Activity query failed: $(printf '%s\n%s\n%s' "$S1" "$TT" "$WT" | grep -m1 ERROR | sed 's/^ERROR [0-9]* ([0-9A-Z]*): //')"
   fi
@@ -335,14 +351,14 @@ QX=""
 if kubectl exec -n "$NS" "$POD" -- pmm-admin add mysql --help 2>&1 | grep -q -- '--disable-queryexamples'; then QX="--disable-queryexamples"; fi
 show "pmm-admin remove mysql $SVC   (clean start)"
 kubectl exec -n "$NS" "$POD" -- pmm-admin remove mysql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
-show "pmm-admin add mysql --service-name=$SVC --host=$HOST --port=$CDB_PORT --username=$CDB_USER --password=<stored> --query-source=perfschema ${QX:+$QX }--environment=customer --custom-labels=customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe"
+show "pmm-admin add mysql --service-name=$SVC --host=$HOST --port=$CDB_PORT --username=$CDB_USER --password=<stored> --query-source=perfschema ${QX:+$QX }--environment=$PMM_ENV --custom-labels=customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe"
 OUT="$(kubectl exec -n "$NS" "$POD" -- pmm-admin add mysql --server-url="$PMM_URL" --server-insecure-tls \
         --service-name="$SVC" --host="$HOST" --port="$CDB_PORT" --username="$CDB_USER" --password="$PASS" \
-        --query-source=perfschema ${QX:+"$QX"} --environment=customer \
+        --query-source=perfschema ${QX:+"$QX"} --environment="$PMM_ENV" \
         --custom-labels="customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe" 2>&1)"
 printf '%s\n' "$OUT" | grep -vi password | sed 's/^/    /' | head -6
 if printf '%s' "$OUT" | grep -qi 'added\|Service ID' && in_pmm; then
-  pass "Registered in PMM as $SVC (environment customer, customer=$LABEL_CUSTOMER)"
+  pass "Registered in PMM as $SVC (environment $PMM_ENV, customer=$LABEL_CUSTOMER)"
   if [ -n "$QX" ]; then
     pass "Query examples are off: PMM keeps statement shapes (values replaced by ?), not real values"
   else
