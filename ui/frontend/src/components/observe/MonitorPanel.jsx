@@ -3,6 +3,7 @@
 // whether the database is up and when PMM last collected from it, plus links
 // to the PMM dashboards filtered to this database and customer.
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { checkCustomerDatabaseMonitoring, listCustomerDatabases, openPMM } from "./observeApi";
 import ContextBadge from "./ContextBadge";
 import { dbOptionLabel } from "./dbContext";
@@ -24,10 +25,22 @@ function sampleAge(state) {
   return `${Math.round(s / 3600)} h before the check`;
 }
 
-export default function MonitorPanel({ styles }) {
+// Collector status words and colours (one line per observability tool, from the backend).
+const COLLECTOR_STATUS = {
+  registered: ["Registered", "#56D364"],
+  not_registered: ["Not registered", "#F28B82"],
+  unknown: ["-", "#A4AAB3"],
+  not_connected: ["Not connected", "#A4AAB3"],
+  not_supported: ["Not supported", "#6B7280"],
+};
+
+// navSlot: a box under the left menu (from ObserveWorkspace). The Collector box and the
+// dashboard note go there, so the Monitor screen itself stays short.
+export default function MonitorPanel({ styles, navSlot = null }) {
   const [databases, setDatabases] = useState([]);
   const [selected, setSelected] = useState("");
   const [state, setState] = useState(null);
+  const [collectors, setCollectors] = useState([]);
   const [checks, setChecks] = useState([]);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState(false); // a 409 answer is a notice ("not available yet"), not an error
@@ -41,9 +54,11 @@ export default function MonitorPanel({ styles }) {
     try {
       const data = await checkCustomerDatabaseMonitoring(name);
       setState(data.monitor || null);
+      setCollectors(Array.isArray(data.collectors) ? data.collectors : []);
       setChecks(data.checks || []);
     } catch (error) {
       setState(error.monitor || null);
+      setCollectors(Array.isArray(error.collectors) ? error.collectors : []);
       setMessage(error.message); setNotice(error.status === 409);
       setChecks(error.checks || []);
     } finally {
@@ -83,6 +98,38 @@ export default function MonitorPanel({ styles }) {
   const agents = state?.agents || [];
   const running = agents.filter((a) => a.status === "Running").length;
   const panel = styles?.panel || {};
+
+  // Under the left menu: where this database's monitoring goes, one line per observability tool
+  // (PMM, New Relic, Splunk, ... as the backend lists them), refreshed by each "Check monitoring".
+  const side = selected ? (
+    <>
+      <div style={{ ...card, fontSize: "12px", lineHeight: 1.7 }}>
+        <div style={{ color: "#A4AAB3", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: "4px" }} title="Where RunShore sends this database's monitoring, as of the last check">Collector</div>
+        {collectors.length === 0 && <div style={{ color: "#A4AAB3" }}>Press Check monitoring.</div>}
+        {collectors.map((c) => {
+          const [word, color] = COLLECTOR_STATUS[c.status] || [c.status, "#A4AAB3"];
+          return (
+            <div key={c.tool}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }} title={c.detail || undefined}>
+                <span>{c.label}</span>
+                <span style={{ color, whiteSpace: "nowrap" }}>{word}</span>
+              </div>
+              {(Array.isArray(c.agents) ? c.agents : []).map((a) => (
+                <div key={a.type} style={{ display: "flex", justifyContent: "space-between", gap: "8px", paddingLeft: "10px" }} title={`${c.label} collector; reads the database with the read-only account`}>
+                  <span style={{ ...mono, overflowWrap: "anywhere", color: "#C9CED5" }}>{a.type}</span>
+                  <span style={{ color: a.status === "Running" ? "#56D364" : "#E3B341", whiteSpace: "nowrap" }}>{a.status}</span>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+        {state && state.checked_at ? <div style={{ color: "#A4AAB3", marginTop: "2px" }}>checked at {clock(state.checked_at)}</div> : null}
+      </div>
+      <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.6 }}>
+        Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM.
+      </div>
+    </>
+  ) : null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -127,22 +174,7 @@ export default function MonitorPanel({ styles }) {
         </div>
       )}
 
-      {agents.length > 0 && (
-        <section style={panel}>
-          <div style={styles?.panelHeader || {}}><h3 style={styles?.panelTitle || {}}>PMM collectors</h3><span style={{ color: "#A4AAB3", fontSize: "12px" }}>Running inside PMM; they read the customer database with the read-only account</span></div>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
-            <tbody>
-              {agents.map((a) => (
-                <tr key={a.type}><td style={{ padding: "7px 12px", borderTop: "1px solid #313742", ...mono }}>{a.type}</td><td style={{ padding: "7px 12px", borderTop: "1px solid #313742", color: a.status === "Running" ? "#56D364" : "#E3B341" }}>{a.status}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.7 }}>
-        Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM.
-      </div>
+      {navSlot ? createPortal(side, navSlot) : side}
     </div>
   );
 }

@@ -41,6 +41,7 @@ async function call(path, options = {}) {
     failure.status = response.status;
     failure.checks = Array.isArray(data.checks) ? data.checks : [];
     failure.monitor = data.monitor || null;
+    failure.collectors = Array.isArray(data.collectors) ? data.collectors : [];
     throw failure;
   }
   return data;

@@ -13,6 +13,7 @@ import AssessPanel from "./AssessPanel";
 import MonitorPanel from "./MonitorPanel";
 import { DEMO_ONLY_VIEWS, OBSERVE_VIEWS } from "./observeMode";
 import { CONTEXTS } from "./dbContext";
+import { useState } from "react";
 
 const MENU = {
   connect: { label: "Databases", live: "Add, test and register customer databases", demo: "Databases RunShore deployed" },
@@ -28,6 +29,8 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
   const live = world !== "demo";
   const ctx = CONTEXTS[live ? "LIVE" : "DEMO"];
   const current = OBSERVE_VIEWS.includes(view) ? view : "connect";
+  // A box under the menu that a screen may fill (Monitor puts its PMM collectors and note there).
+  const [navSlot, setNavSlot] = useState(null);
   // DEMO actions for this menu item (from App), shown under the shared panel.
   const demoExtra = !live && demoView ? demoView(current) : null;
   const locked = live && DEMO_ONLY_VIEWS.includes(current);
@@ -39,7 +42,7 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
     : current === "discover" ? <DiscoverPanel styles={styles} />
     : current === "activity" ? <ActivityPanel styles={styles} />
     : current === "assess" ? <AssessPanel styles={styles} />
-    : current === "monitor" ? <MonitorPanel styles={styles} />
+    : current === "monitor" ? <MonitorPanel styles={styles} navSlot={navSlot} />
     : null;
 
   return (
@@ -75,6 +78,7 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
             ? "Read only. RunShore never changes customer databases: no deploy, workload, failover or destroy."
             : "RunShore's own databases. Safe to change: deploy, load, fail over and destroy."}
         </div>
+        <div ref={setNavSlot} style={{ display: "flex", flexDirection: "column", gap: "6px" }} />
       </nav>
 
       <div style={{ flex: "999 1 560px", minWidth: 0 }}>

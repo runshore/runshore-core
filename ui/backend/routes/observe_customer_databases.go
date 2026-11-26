@@ -283,8 +283,11 @@ func customerDatabaseActionHandler(c *gin.Context) {
 	var discovery *customerDBDiscovery
 	var activity *customerDBActivity
 	var monitor json.RawMessage
+	var collectors []collectorStatus
 	if action == "monitor" {
 		monitor = parseCustomerDBJSONLine(output, "MONITOR_JSON ")
+		// One line per observability tool (PMM, New Relic, Splunk, ...) for the Collector box.
+		collectors = customerDBCollectors(rec.Engine, monitor)
 	}
 	if action == "activity" && result == "OK" {
 		act := parseCustomerDBActivity(output)
@@ -339,10 +342,10 @@ func customerDatabaseActionHandler(c *gin.Context) {
 		if len(checks) == 0 {
 			msg = actionLabel(action) + " failed: " + customerDBLastLines(output, 3)
 		}
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": msg, "checks": checks, "monitor": monitor})
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": msg, "checks": checks, "monitor": monitor, "collectors": collectors})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": actionLabel(action) + " completed for " + name + ".", "checks": checks, "discovery": discovery, "activity": activity, "monitor": monitor})
+	c.JSON(http.StatusOK, gin.H{"message": actionLabel(action) + " completed for " + name + ".", "checks": checks, "discovery": discovery, "activity": activity, "monitor": monitor, "collectors": collectors})
 }
 
 // editCustomerDatabaseHandler changes host, port, account, password or customer
