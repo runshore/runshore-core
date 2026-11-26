@@ -21,7 +21,7 @@ import ContextBadge from "./ContextBadge";
 
 const ENGINES = [
   { id: "mysql", label: "MySQL", port: 3306, short: "mysql" },
-  { id: "postgresql", label: "PostgreSQL (coming)", port: 5432, short: "pg" },
+  { id: "postgresql", label: "PostgreSQL", port: 5432, short: "pg" },
   { id: "mongodb", label: "MongoDB (coming)", port: 27017, short: "mongo" },
   { id: "sybase", label: "Sybase ASE (coming)", port: 5000, short: "ase" },
 ];
@@ -42,6 +42,7 @@ const EMPTY_FORM = {
   location: "another",
   host: "",
   port: "3306",
+  database: "",
   user: "runshore_monitor",
   password: "",
 };
@@ -158,7 +159,7 @@ export default function CustomerDatabasesPanel({ styles }) {
     }
     run("Save", async () => {
       const data = editing
-        ? await editCustomerDatabase(editing, { customer: form.customer, location: form.location, host: form.host, port: Number(form.port), user: form.user, password: form.password })
+        ? await editCustomerDatabase(editing, { customer: form.customer, location: form.location, host: form.host, port: Number(form.port), database: form.database, user: form.user, password: form.password })
         : await addCustomerDatabase({ ...form, port: Number(form.port) });
       setForm(EMPTY_FORM);
       setNameTouched(false);
@@ -171,7 +172,7 @@ export default function CustomerDatabasesPanel({ styles }) {
     setEditing(db.name);
     setNameTouched(true);
     setFormError("");
-    setForm({ customer: db.customer, name: db.name, engine: db.engine, direction: db.direction, location: db.location, host: db.host || "", port: String(db.port), user: db.user, password: "" });
+    setForm({ customer: db.customer, name: db.name, engine: db.engine, direction: db.direction, location: db.location, host: db.host || "", port: String(db.port), database: db.database || "", user: db.user, password: "" });
   };
 
   const cancelEdit = () => {
@@ -304,12 +305,15 @@ export default function CustomerDatabasesPanel({ styles }) {
               <label style={label}>Host name or IP address<input style={styles?.formSelect} value={form.host} onChange={update("host")} placeholder="for example 192.0.2.10" /></label>
             )}
             <label style={label}>Port<input style={styles?.formSelect} value={form.port} onChange={update("port")} inputMode="numeric" /></label>
+            {form.engine === "postgresql" && (
+              <label style={label}>Database<input style={styles?.formSelect} value={form.database} onChange={update("database")} placeholder="for example appdb (empty = postgres)" autoComplete="off" /></label>
+            )}
             <label style={label}>Monitoring account (cannot change data)<input style={styles?.formSelect} value={form.user} onChange={update("user")} autoComplete="off" /></label>
             <label style={label}>Password<input style={styles?.formSelect} type="password" value={form.password} onChange={update("password")} autoComplete="new-password" placeholder={editing ? "leave empty to keep the current password" : ""} /></label>
           </div>
           <div style={{ padding: "0 12px 14px", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.6 }}>
             {form.direction === "pull"
-              ? "RunShore tests the connection from inside its cluster, checks the account cannot change data, then registers it with PMM (query examples off, so real values are not kept)."
+              ? `RunShore tests the connection from inside its cluster${form.engine === "postgresql" ? " over TLS (a database without TLS is refused)" : ""}, checks the account cannot change data, then registers it with PMM (query examples off, so real values are not kept).${form.engine === "postgresql" ? " The account needs LOGIN and pg_monitor only." : ""}`
               : "RunShore creates a customer agent pack. The customer runs one command on the database host; the agent connects out to RunShore over HTTPS. Their database port is never opened."}
           </div>
           <div style={{ padding: "10px 12px", borderTop: "1px solid #313742", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>

@@ -73,7 +73,7 @@ func runCustomerDBAssessment(root string, rec customerDB) ([]customerDBCheck, *c
 	}
 	_ = saveCustomerDBActivity(root, customerDBActivity{Name: rec.Name, Activity: act, Checks: aChecks})
 	if rec.Engine != "mysql" {
-		return checks, nil, "Assessment rules exist for MySQL only in this version."
+		return checks, nil, "Assessment rules exist for MySQL only in this version; PostgreSQL rules arrive next. Discover and Activity already work for " + rec.Name + "."
 	}
 	a := assessMySQL(inv, acc, act, time.Now())
 	a.Name, a.Customer = rec.Name, rec.Customer
@@ -147,6 +147,7 @@ func addCustomerDatabaseHandler(c *gin.Context) {
 	in.User = strings.TrimSpace(in.User)
 	in.Environment = strings.TrimSpace(in.Environment)
 	in.Owner = normaliseDBOwner(strings.TrimSpace(in.Owner))
+	in.Database = normaliseCustomerDBDatabase(in.Engine, in.Database)
 	if in.Location == "this" {
 		in.Host = ""
 	}

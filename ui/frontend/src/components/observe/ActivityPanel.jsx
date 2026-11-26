@@ -196,7 +196,7 @@ export default function ActivityPanel({ styles }) {
           </div>
 
           <div style={{ ...card, fontSize: "12px", color: "#C9CED5", lineHeight: 1.7 }}>
-            Rates are from two readings 5 seconds apart. Statement totals below are counted since {a.statistics_since || "MySQL started"} (they start again when MySQL restarts; RunShore never resets them).
+            Rates are from two readings 5 seconds apart. Statement totals below are counted since {a.statistics_since || "the database started"} ({a.engine === "postgresql" ? "pg_stat_statements; they start again when its statistics are reset" : "they start again when MySQL restarts"}; RunShore never resets them).
             {a.replica ? ` This database is a replica${a.replica_lag_s !== null && a.replica_lag_s !== undefined ? `, ${a.replica_lag_s} s behind its source` : ""}.` : " This database is not a replica."}
           </div>
 
@@ -216,7 +216,7 @@ export default function ActivityPanel({ styles }) {
               <QueryTable rows={adminRows} />
             </Section>
           )}
-          <Section styles={styles} title="Waits" note="Top wait events since MySQL started">
+          <Section styles={styles} title="Waits" note={a.engine === "postgresql" ? "Sessions waiting now, by wait event" : "Top wait events since MySQL started"}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead><tr><th style={head}>Event</th><th style={{ ...head, textAlign: "right" }}>Count</th><th style={{ ...head, textAlign: "right" }}>Total</th></tr></thead>
               <tbody>

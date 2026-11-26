@@ -190,7 +190,10 @@ export default function DiscoverPanel({ styles }) {
             <Section styles={styles} title="Settings">
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
                 <tbody>
-                  {[
+                  {(inv.engine === "postgresql"
+                    ? [["Database", inv.database || "-"], ["Connections now", fmtInt(server.threads_connected)], ["Read-only standby", server.in_recovery ? "yes" : "no"],
+                       ...Object.entries(settings).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, String(v ?? "-")])]
+                    : [
                     ["Buffer pool", `${fmtInt(settings.innodb_buffer_pool_size_mb)} MB`],
                     ["Max connections", fmtInt(settings.max_connections)],
                     ["Connections now", fmtInt(server.threads_connected)],
@@ -201,7 +204,7 @@ export default function DiscoverPanel({ styles }) {
                     ["innodb_flush_log_at_trx_commit", String(settings.innodb_flush_log_at_trx_commit ?? "-")],
                     ["Time zone", settings.time_zone || "-"],
                     ["SQL mode", settings.sql_mode || "-"],
-                  ].map(([k, v]) => (
+                  ]).map(([k, v]) => (
                     <tr key={k}><td style={{ ...cell, color: "#A4AAB3", width: "45%" }}>{k}</td><td style={{ ...cell, wordBreak: "break-word" }}>{v}</td></tr>
                   ))}
                 </tbody>

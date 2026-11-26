@@ -302,3 +302,31 @@ func TestCustomerDBEditCannotChangeOwner(t *testing.T) {
 		t.Error("a customer test database must still refuse destroy")
 	}
 }
+
+func TestCustomerDBPostgreSQLDatabase(t *testing.T) {
+	in := customerDBInput{customerDB: customerDB{Customer: "acme", Name: "acme-pg", Engine: "postgresql", Direction: "pull", Location: "another", Host: "192.0.2.11", Port: 5432, User: "runshore_monitor"}, Password: "x"}
+	in.Database = normaliseCustomerDBDatabase(in.Engine, "")
+	if in.Database != "postgres" {
+		t.Fatalf("PostgreSQL without a database name must default to postgres, got %q", in.Database)
+	}
+	if problem := validateCustomerDB(in, nil); problem != "" {
+		t.Fatalf("PostgreSQL must be accepted: %s", problem)
+	}
+	in.Database = "appdb; DROP"
+	if problem := validateCustomerDB(in, nil); problem == "" {
+		t.Fatal("a bad database name must be refused")
+	}
+	if got := normaliseCustomerDBDatabase("mysql", "appdb"); got != "" {
+		t.Fatalf("MySQL keeps no database name, got %q", got)
+	}
+	in.Engine, in.Database = "mongodb", ""
+	if problem := validateCustomerDB(in, nil); problem == "" {
+		t.Fatal("MongoDB is not accepted yet")
+	}
+	rec := in.customerDB
+	rec.Engine, rec.Database = "postgresql", "appdb"
+	out, problem := applyCustomerDBEdit(rec, customerDBEdit{Customer: "acme", Location: "another", Host: "192.0.2.11", Port: 5432, User: "runshore_monitor", Database: "salesdb"})
+	if problem != "" || out.Database != "salesdb" {
+		t.Fatalf("edit must change the database: %q %+v", problem, out)
+	}
+}

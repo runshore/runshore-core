@@ -72,7 +72,7 @@ func TestCustomerDBValidation(t *testing.T) {
 	cases := map[string]string{
 		"reserved name":   strings.Replace(cdbGood, `"acme-wordpress"`, `"mysql"`, 1),
 		"bad name":        strings.Replace(cdbGood, `"acme-wordpress"`, `"Acme WordPress"`, 1),
-		"engine not yet":  strings.Replace(cdbGood, `"engine":"mysql"`, `"engine":"postgresql"`, 1),
+		"engine not yet":  strings.Replace(cdbGood, `"engine":"mysql"`, `"engine":"mongodb"`, 1),
 		"push not yet":    strings.Replace(cdbGood, `"direction":"pull"`, `"direction":"push"`, 1),
 		"no host":         strings.Replace(cdbGood, `"192.0.2.10"`, `""`, 1),
 		"bad host":        strings.Replace(cdbGood, `"192.0.2.10"`, `"a b;rm"`, 1),

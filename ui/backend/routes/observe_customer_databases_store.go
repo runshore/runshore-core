@@ -43,9 +43,9 @@ const (
 	customerDBActivityDir = "shared/runtime/observe/activity"
 )
 
-// customerDBEngines lists the engines OBSERVE accepts today. PostgreSQL,
-// MongoDB and Sybase ASE follow the same contract (customer_db.sh per engine).
-var customerDBEngines = map[string]bool{"mysql": true}
+// customerDBEngines lists the engines OBSERVE accepts today. MongoDB and
+// Sybase ASE follow the same contract (customer_db.sh per engine).
+var customerDBEngines = map[string]bool{"mysql": true, "postgresql": true}
 
 // customerDBReserved are BUILD names; a customer database may never use one,
 // so a BUILD action can never be pointed at a customer database by name.
@@ -58,19 +58,36 @@ var customerDBNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,40}$`)
 var customerDBHostPattern = regexp.MustCompile(`^[A-Za-z0-9.:\-]{1,253}$`)
 var customerDBUserPattern = regexp.MustCompile(`^[A-Za-z0-9_.@\-]{1,64}$`)
 
+// customerDBDatabasePattern is a database name PostgreSQL connects to (MySQL needs none).
+var customerDBDatabasePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_$\-]{0,62}$`)
+
+// normaliseCustomerDBDatabase gives PostgreSQL its default database and clears the field for engines that do not use it.
+func normaliseCustomerDBDatabase(engine, database string) string {
+	database = strings.TrimSpace(database)
+	if engine != "postgresql" {
+		return ""
+	}
+	if database == "" {
+		return "postgres"
+	}
+	return database
+}
+
 // customerDBRoot is a variable so tests can point it at a temporary folder.
 var customerDBRoot = execution.RepositoryRoot
 
 var customerDBMu sync.Mutex
 
 type customerDB struct {
-	Customer    string `json:"customer"`
-	Name        string `json:"name"`
-	Engine      string `json:"engine"`
-	Direction   string `json:"direction"`
-	Location    string `json:"location"`
-	Host        string `json:"host,omitempty"`
-	Port        int    `json:"port"`
+	Customer  string `json:"customer"`
+	Name      string `json:"name"`
+	Engine    string `json:"engine"`
+	Direction string `json:"direction"`
+	Location  string `json:"location"`
+	Host      string `json:"host,omitempty"`
+	Port      int    `json:"port"`
+	// Database is the database to connect to (PostgreSQL; empty for MySQL).
+	Database    string `json:"database,omitempty"`
 	User        string `json:"user"`
 	Registered  bool   `json:"registered"`
 	LastChecked string `json:"lastChecked,omitempty"`
@@ -262,7 +279,10 @@ func validateCustomerDB(in customerDBInput, existing []customerDB) string {
 		return "Environment must be production, staging, test or development (or left empty)."
 	}
 	if !customerDBEngines[in.Engine] {
-		return "Only MySQL can be added in this version. PostgreSQL, MongoDB and Sybase ASE follow."
+		return "Only MySQL and PostgreSQL can be added in this version. MongoDB and Sybase ASE follow."
+	}
+	if in.Engine == "postgresql" && !customerDBDatabasePattern.MatchString(in.Database) {
+		return "Enter the database name (letters, digits, _ $ -; up to 63 characters)."
 	}
 	if in.Direction != "pull" {
 		return "Only \"RunShore connects to it (pull)\" works in this version. Push follows."
@@ -303,6 +323,7 @@ func runCustomerDBScript(root string, rec customerDB, action string) ([]customer
 		"CDB_HOST="+rec.Host,
 		"CDB_PORT="+strconv.Itoa(rec.Port),
 		"CDB_USER="+rec.User,
+		"CDB_DATABASE="+rec.Database,
 		"CDB_OWNER="+normaliseDBOwner(rec.Owner),
 		"CDB_SECRET_FILE="+customerDBSecretPath(root, rec.Name),
 	)
@@ -487,6 +508,7 @@ type customerDBEdit struct {
 	Location    string `json:"location"`
 	Host        string `json:"host"`
 	Port        int    `json:"port"`
+	Database    string `json:"database"`
 	User        string `json:"user"`
 	Password    string `json:"password"`
 }
@@ -499,6 +521,7 @@ func applyCustomerDBEdit(rec customerDB, e customerDBEdit) (customerDB, string) 
 	in.Host = strings.TrimSpace(e.Host)
 	in.Port = e.Port
 	in.User = strings.TrimSpace(e.User)
+	in.Database = normaliseCustomerDBDatabase(rec.Engine, e.Database)
 	in.Environment = strings.TrimSpace(e.Environment)
 	if in.Location == "this" {
 		in.Host = ""
