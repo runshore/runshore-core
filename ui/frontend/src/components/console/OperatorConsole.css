@@ -1,0 +1,61 @@
+.operator-console{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:16px;
+
+}
+
+.operator-console-tabs{
+
+    display:flex;
+
+    gap:8px;
+
+}
+
+.operator-console-tabs button{
+
+    min-width:78px;
+
+    height:30px;
+
+    font-size:12px;
+
+}
+
+.console-table{
+
+    width:100%;
+
+    border-collapse:collapse;
+
+}
+
+.console-table th{
+
+    text-align:left;
+
+    font-size:12px;
+
+    font-weight:600;
+
+    color:#A4AAB3;
+
+    padding:8px 0;
+
+}
+
+.console-table td{
+
+    text-align:left;
+
+    font-size:13px;
+
+    font-weight:400;
+
+    padding:6px 0;
+
+}

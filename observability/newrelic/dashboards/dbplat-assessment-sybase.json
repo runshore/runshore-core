@@ -1,0 +1,185 @@
+{
+ "name": "Assessment - Sybase ASE",
+ "database": "sybase",
+ "label": "Sybase ASE",
+ "kind": "assessment",
+ "up": "SELECT count(*) FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) SINCE 1 month ago",
+ "description": "Every test check with its test ID and platform version (dbplat-assessment-dashboards). Built by observability/newrelic/dashboards/build_assessment_dashboards.py.",
+ "variables": [
+  {
+   "name": "scope",
+   "title": "Scope",
+   "type": "ENUM",
+   "isMultiSelection": true,
+   "replacementStrategy": "STRING",
+   "items": [
+    {
+     "title": "Docker",
+     "value": "docker"
+    },
+    {
+     "title": "Kubernetes",
+     "value": "kubernetes"
+    },
+    {
+     "title": "AWS",
+     "value": "aws"
+    },
+    {
+     "title": "Azure",
+     "value": "azure"
+    },
+    {
+     "title": "GCP",
+     "value": "gcp"
+    }
+   ],
+   "defaultValues": [
+    {
+     "value": {
+      "string": "docker"
+     }
+    },
+    {
+     "value": {
+      "string": "kubernetes"
+     }
+    },
+    {
+     "value": {
+      "string": "aws"
+     }
+    },
+    {
+     "value": {
+      "string": "azure"
+     }
+    },
+    {
+     "value": {
+      "string": "gcp"
+     }
+    }
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "name": "Assessment",
+   "widgets": [
+    {
+     "title": "Last result (per test)",
+     "viz": "viz.table",
+     "column": 1,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT latest(outcome) AS result, latest(scope) AS scope FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) AND `check` = 'OVERALL' FACET test SINCE 1 month ago",
+       "probe": "SELECT latest(outcome) AS result, latest(scope) AS scope FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' FACET test SINCE 1 month ago"
+      }
+     ]
+    },
+    {
+     "title": "Pass rate (runs)",
+     "viz": "viz.billboard",
+     "column": 4,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT percentage(count(*), WHERE outcome = 'PASS') AS pass_rate FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) AND `check` = 'OVERALL' SINCE 1 month ago",
+       "probe": "SELECT percentage(count(*), WHERE outcome = 'PASS') AS pass_rate FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' SINCE 1 month ago"
+      }
+     ]
+    },
+    {
+     "title": "Last run duration (s)",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT latest(duration_s) AS seconds FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) AND `check` = 'OVERALL' FACET test SINCE 1 month ago",
+       "probe": "SELECT latest(duration_s) AS seconds FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' FACET test SINCE 1 month ago"
+      }
+     ]
+    },
+    {
+     "title": "Runs",
+     "viz": "viz.billboard",
+     "column": 10,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT count(*) AS runs FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) AND `check` = 'OVERALL' SINCE 1 month ago",
+       "probe": "SELECT count(*) AS runs FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' SINCE 1 month ago"
+      }
+     ]
+    },
+    {
+     "title": "Results over time (runs per day)",
+     "viz": "viz.bar",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT count(*) FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) AND `check` = 'OVERALL' FACET outcome SINCE 1 month ago TIMESERIES 1 day",
+       "probe": "SELECT count(*) FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' FACET outcome SINCE 1 month ago"
+      }
+     ]
+    },
+    {
+     "title": "Duration by test (s)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT average(duration_s) FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) AND `check` = 'OVERALL' FACET test SINCE 1 month ago TIMESERIES 1 day",
+       "probe": "SELECT average(duration_s) FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' FACET test SINCE 1 month ago"
+      }
+     ]
+    },
+    {
+     "title": "Latest checks",
+     "viz": "viz.table",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 4,
+     "candidates": [
+      {
+       "nrql": "SELECT latest(outcome) AS result, latest(detail) AS detail, latest(platform_version) AS version FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) FACET check_id SINCE 1 month ago LIMIT 100",
+       "probe": "SELECT latest(outcome) AS result, latest(detail) AS detail, latest(platform_version) AS version FROM DbplatTestResult WHERE database = 'sybase' FACET check_id SINCE 1 month ago"
+      }
+     ]
+    },
+    {
+     "title": "History by platform version",
+     "viz": "viz.table",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 4,
+     "candidates": [
+      {
+       "nrql": "SELECT filter(count(*), WHERE outcome = 'PASS') AS passed, filter(count(*), WHERE outcome = 'FAIL') AS failed, latest(timestamp) AS last FROM DbplatTestResult WHERE database = 'sybase' AND scope IN ({{scope}}) AND `check` = 'OVERALL' FACET platform_version, test SINCE 1 month ago",
+       "probe": "SELECT filter(count(*), WHERE outcome = 'PASS') AS passed, filter(count(*), WHERE outcome = 'FAIL') AS failed, latest(timestamp) AS last FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' FACET platform_version, test SINCE 1 month ago"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

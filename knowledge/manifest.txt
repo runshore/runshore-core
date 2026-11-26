@@ -1,0 +1,77 @@
+# Reviewed, text-only source allowlist for the RunShore Ask AI runtime bundle.
+# Paths are relative to the repository root; do not replace entries with globs.
+# The bundle builder rejects paths outside this list, binary files, oversized
+# files, and detected credential patterns. Search never executes bundled code.
+
+# Platform documentation and runbooks
+docs/CLIENT_SETUP.md
+docs/architecture/platform-architecture.md
+docs/architecture/runtime-state.md
+docs/deployment-guides/aws-kubernetes-deployment.md
+docs/deployment-guides/newrelic-deployment.md
+docs/deployment-guides/postgresql-deployment.md
+docs/runbooks/disaster-recovery-runbook.md
+docs/runbooks/platform-rebuild-runbook.md
+docs/sybase-image.md
+# Environments (Mac / Linux Lima / Windows WSL2) and repository sync - 21 Nov 2026
+docs/repo-sync/README.md
+docs/windows-wsl/Windows-WSL2-Runbook.md
+docs/history/2026-W47-environments-and-repo-sync.md
+docs/history/2026-W48-linux-windows-install-and-v2.6.1.md
+docs/design-decisions/cloud-ownership-guard.md
+docs/design-decisions/customer-database-integration.md
+docs/design-decisions/build-observe-scopes.md
+docs/troubleshooting/common-failures.md
+docs/troubleshooting/README.md
+docs/troubleshooting/2026-10-09/00-INDEX.md
+docs/troubleshooting/2026-10-09/02-validate-doubled-path-gcp-azure.md
+docs/troubleshooting/2026-10-09/03-validate-not-deployed-clouds.md
+docs/troubleshooting/2026-10-09/04-log-header-status-running.md
+docs/troubleshooting/2026-10-09/05-validate-not-deployed-kubernetes-docker.md
+docs/troubleshooting/2026-10-09/06-validate-exit-85-strict-mode.md
+docs/troubleshooting/2026-10-09/07-deploy-identity-check.md
+docs/troubleshooting/2026-10-09/08-gcp-cost-checks.md
+docs/troubleshooting/2026-10-09/09-operator-lessons.md
+
+# Incident notes (docs/troubleshooting/) and support scripts (tools/support/)
+docs/troubleshooting/mongodb-data-ownership-incident.md
+docs/troubleshooting/postgres-otel-blocks-read-splunk-runbook.md
+docs/troubleshooting/sybase-splunk-telemetry-issues.md
+tools/support/fix_docker_space.sh
+tools/support/free_docker_space.sh
+tools/support/fix_gke_stuck_destroy.sh
+tools/support/k8s_pg_backup_check.sh
+
+# SQL examples (schema and query examples only; no sample database dumps)
+tools/support/sql/create_table.sql
+tools/support/sql/q_creating+the+movies+table+with+a+foreign+key.sql
+tools/support/sql/q_creating+the+directors+table.sql
+tools/support/sql/q_creating+the+movies_revenues+table.sql
+tools/support/sql/q_creating+movies+database+and+actors+table.sql
+
+# Reviewed read-only diagnostic and cost-check scripts. These are reference
+# text only. Credential-flagged MySQL scripts remain explicitly excluded.
+tools/check_aws_clean.sh
+tools/check_azure_clean.sh
+tools/check_gcp_clean.sh
+tools/check_mysql.sh
+tools/check_postgres_replication.sh
+tools/check_terraform_state.sh
+tools/aws/check_aws_cost_sources.sh
+tools/aws/check_aws_charge.sh
+tools/aws/check_eks.sh
+tools/aws/s3/check_s3_versions.sh
+
+# LEARN structured lessons (learning/README.md). List every lesson file:
+# the tab reads learning/ beside docs/ in the installed bundle.
+learning/curriculum/curriculum.yaml
+learning/curriculum/operating-systems/bash/01-scripting-basics.md
+learning/curriculum/operating-systems/bash/02-safe-idempotent-scripts.md
+learning/curriculum/operating-systems/linux/01-filesystem-and-shell.md
+learning/curriculum/operating-systems/linux/02-users-processes-systemd.md
+learning/curriculum/operating-systems/linux/03-packages-networking-storage.md
+learning/curriculum/operating-systems/macos-vs-linux/01-bsd-vs-gnu.md
+learning/curriculum/operating-systems/macos/01-terminal-and-shells.md
+learning/curriculum/operating-systems/macos/02-files-permissions-processes.md
+learning/curriculum/operating-systems/macos/03-homebrew-launchd-logs.md
+learning/curriculum/operating-systems/zsh/01-zsh-essentials.md

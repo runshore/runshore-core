@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunShore Author Guide</title>
+<style>
+:root{--bg:#ffffff;--fg:#1f2328;--muted:#5b6168;--line:#d8dce0;--head:#f3f4f6;--code:#f1f3f5;--accent:#2f6fdb;--edge:#9a9ea4;--accent-tint:rgba(47,111,219,.12)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#16191d;--fg:#e6e8eb;--muted:#a3a9b0;--line:#30363d;--head:#1f242a;--code:#242a31;--accent:#6ea0ff;--edge:#6e757d;--accent-tint:rgba(110,160,255,.14)}}
+:root[data-theme="dark"]{--bg:#16191d;--fg:#e6e8eb;--muted:#a3a9b0;--line:#30363d;--head:#1f242a;--code:#242a31;--accent:#6ea0ff;--edge:#6e757d;--accent-tint:rgba(110,160,255,.14)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:920px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;line-height:1.25;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 4px;font-size:16px}
+.meta{color:var(--muted);font-size:13px;margin:0 0 28px}
+h2{font-size:21px;margin:40px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:24px 0 6px}
+p{margin:8px 0}
+ul{margin:6px 0 10px;padding-left:22px}
+li{margin:3px 0}
+code{font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.tw{overflow-x:auto;margin:10px 0 14px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--head);font-weight:600}
+nav{background:var(--head);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:0 0 8px}
+nav ol{margin:0;padding-left:20px;columns:2;column-gap:28px}
+nav a{color:var(--accent);text-decoration:none}
+figure{margin:16px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{color:var(--muted);font-size:12.5px;margin-top:4px}
+@media (max-width:640px){nav ol{columns:1}}
+@media print{h2{break-before:auto}.tw{overflow:visible}}
+</style>
+</head>
+<body>
+<main>
+<h1>RunShore</h1>
+<p class="sub">AI Assisted Database Assessment Platform — Capabilities and Repository Guide for the Documentation Author</p>
+<p class="meta">As of 13 November 2026</p>
+
+<nav><ol>
+<li><a href="#about">About this brief</a></li>
+<li><a href="#what">What RunShore is</a></li>
+<li><a href="#arch">Architecture at a glance</a></li>
+<li><a href="#cap">Capabilities and features</a></li>
+<li><a href="#dbm">Database operations matrix</a></li>
+<li><a href="#obs">Observability integration matrix</a></li>
+<li><a href="#method">How the evidence was produced</a></li>
+<li><a href="#res">Recorded results</a></li>
+<li><a href="#dirs">Root-level directory guide</a></li>
+<li><a href="#cav">Caveats and claims to avoid</a></li>
+<li><a href="#set">Suggested documentation set</a></li>
+<li><a href="#dec">Owner decisions</a></li>
+</ol></nav>
+
+<h2 id="about">About this brief</h2>
+<p>This brief gives a documentation author everything needed to write about RunShore without running it: what the product does, how it is built, what each root-level directory holds, and which claims are backed by evidence.</p>
+<p><strong>Evidence basis.</strong> Every statement comes from a read-only inspection of the repository <code>~/platforrm-db-ob-release_v1</code> on 3 Nov 2026. Nothing in the repository was changed, built, run or deployed. Secret files and environment values were not opened; only file names were listed.</p>
+<p><strong>Status labels used throughout</strong></p>
+<div class="tw"><table><thead><tr><th>Label</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>VERIFIED</td><td>The results ledger or a test records it passing</td></tr>
+<tr><td>IMPLEMENTED</td><td>Source code for it exists and is wired into the UI or API</td></tr>
+<tr><td>PARTIAL</td><td>Code exists but is incomplete or limited to some databases or scopes</td></tr>
+<tr><td>PLANNED</td><td>Mentioned in docs, comments or placeholders, but not built</td></tr>
+<tr><td>UNVERIFIED</td><td>Not enough evidence either way</td></tr>
+</tbody></table></div>
+<p><strong>Naming.</strong> The product is called RunShore, subtitled "AI Assisted Database Assessment Platform" (owner decision). The repository README, changelog and many documents still use the earlier name "Database Assessment Platform". The author should treat these as the same product.</p>
+
+<h2 id="what">What RunShore is</h2>
+<p>RunShore is a single web console that deploys production-style database clusters, puts them under load, deliberately breaks and recovers them, and records the evidence of how each recovery went. It runs on the operator's own Mac and drives local Kubernetes (minikube) or real clusters on AWS, Azure and Google Cloud.</p>
+<p>It combines four jobs in one tool:</p>
+<ul>
+<li><strong>Assessment.</strong> Point-in-time recovery (PITR), failover and replication tests, each scored PASS or FAIL and timed.</li>
+<li><strong>Observability.</strong> Deploys PMM, New Relic or Splunk and registers each database with it, with prebuilt workload and assessment dashboards.</li>
+<li><strong>Learning.</strong> Every troubleshooting fix is written into a knowledge base that the built-in assistant searches.</li>
+<li><strong>Decision support.</strong> A read-only AI assistant ("Ask AI") explains what happened, citing the evidence it read.</li>
+</ul>
+<p><strong>Supported targets</strong></p>
+<div class="tw"><table><thead><tr><th>Area</th><th>Supported</th></tr></thead><tbody>
+<tr><td>Databases</td><td>PostgreSQL (CloudNativePG operator), MySQL (Percona XtraDB Cluster), MongoDB (Percona Server for MongoDB replica set), SAP ASE / Sybase (single instance)</td></tr>
+<tr><td>Scopes shown in the UI</td><td>Kubernetes (local minikube, running on Docker Desktop), AWS EKS, Azure AKS, Google GKE</td></tr>
+<tr><td>Scopes kept in code</td><td>Other scopes exist in code but are out of scope for all documents (owner decision)</td></tr>
+<tr><td>Observability</td><td>PMM, New Relic, Splunk; CloudWatch is AWS-only and not selectable in the UI</td></tr>
+<tr><td>Stack</td><td>React + Vite, Node.js proxy, Go (Gin), Bash, Terraform, Helm, Kubernetes operators, Anthropic API</td></tr>
+</tbody></table></div>
+<p><strong>Audiences.</strong> The owner positions RunShore as a portfolio piece for technical recruiters and SRE or platform hiring managers, and as a product for potential customers. The stated rule is that the UI must impress while staying honest: failures are shown, never hidden.</p>
+
+<h2 id="arch">Architecture at a glance</h2>
+<p>The UI never runs commands itself: each action is an API call, and the Go backend runs exactly one Bash script for it, logs the output and returns the result.</p>
+<figure>
+<svg viewBox="0 0 760 524" role="img" aria-label="Every action runs one script through the Go API" font-size="13" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--edge)"/></marker></defs>
+<text x="24" y="32" font-size="15" font-weight="600" fill="var(--fg)">Every action runs one script through the Go API</text>
+<g fill="none" stroke="var(--edge)" stroke-width="1.25">
+<path d="M290 112V132H180V152" marker-end="url(#arch-arrow)"/>
+<path d="M470 112V132H580V152" marker-end="url(#arch-arrow)"/>
+<path d="M334 196H426" marker-end="url(#arch-arrow)"/>
+<path d="M600 256V280H272V300" marker-end="url(#arch-arrow)"/>
+<path d="M700 256V300" marker-end="url(#arch-arrow)"/>
+<path d="M520 344H552" marker-end="url(#arch-arrow)"/>
+<path d="M134 388V428" marker-end="url(#arch-arrow)"/>
+<path d="M371 388V428" marker-end="url(#arch-arrow)"/>
+<path d="M500 388V408H608V428" marker-end="url(#arch-arrow)"/>
+</g>
+<g font-size="11.5" fill="var(--muted)">
+<text x="235" y="126" text-anchor="middle">actions</text>
+<text x="525" y="126" text-anchor="middle">lifecycle, Ask AI</text>
+<text x="380" y="188" text-anchor="middle">forwards</text>
+<text x="436" y="274" text-anchor="middle">one script per action</text>
+<text x="692" y="292" text-anchor="end">Ask AI reads</text>
+<text x="536" y="336" text-anchor="middle">write</text>
+</g>
+<rect x="230" y="56" width="300" height="56" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="380" y="80" text-anchor="middle" font-weight="600" fill="var(--fg)">Browser: React + Vite UI :5173</text>
+<text x="380" y="98" text-anchor="middle" font-size="11.5" fill="var(--muted)">Panels, tabs, monitors, Ask AI chat</text>
+<rect x="24" y="152" width="310" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="36" y="176" font-weight="600" fill="var(--fg)">Node proxy :9999</text>
+<g font-size="11.5" fill="var(--muted)">
+<text x="36" y="194">Routes most UI actions (/api/execute)</text>
+<text x="36" y="210">Serves the Operations Console and</text>
+<text x="36" y="226">Workloads window (read-only kubectl)</text>
+</g>
+<rect x="426" y="152" width="310" height="104" rx="8" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="2"/>
+<text x="438" y="176" font-weight="600" fill="var(--fg)">Go / Gin API :8080, localhost only</text>
+<g font-size="11.5" fill="var(--fg)">
+<text x="438" y="194">About 50 endpoints under /api/v1</text>
+<text x="438" y="210">Execution runner: one run per script</text>
+<text x="438" y="226">Ask AI: 9 read-only tools</text>
+<text x="438" y="242">Anthropic API with the client key</text>
+</g>
+<rect x="24" y="300" width="496" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="36" y="324" font-weight="600" fill="var(--fg)">Bash orchestration scripts</text>
+<g font-size="11.5" fill="var(--muted)">
+<text x="36" y="342">platform/: clusters, Terraform, environment lifecycle</text>
+<text x="36" y="358">db-platform/: deploy, workload, PITR, failover, replication</text>
+<text x="36" y="374">observability/: deploy and register PMM, New Relic, Splunk</text>
+</g>
+<rect x="552" y="300" width="184" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="564" y="324" font-weight="600" fill="var(--fg)">runtime/</text>
+<g font-size="11.5" fill="var(--muted)">
+<text x="564" y="342">Results ledger</text>
+<text x="564" y="358">Execution logs</text>
+<text x="564" y="374">Evidence files</text>
+</g>
+<rect x="24" y="428" width="221" height="72" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="36" y="452" font-weight="600" fill="var(--fg)">Local Kubernetes</text>
+<text x="36" y="470" font-size="11.5" fill="var(--muted)">minikube on Docker Desktop</text>
+<rect x="261" y="428" width="221" height="72" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="273" y="452" font-weight="600" fill="var(--fg)">Cloud Kubernetes</text>
+<text x="273" y="470" font-size="11.5" fill="var(--muted)">EKS, AKS, GKE via Terraform</text>
+<rect x="498" y="428" width="238" height="72" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="510" y="452" font-weight="600" fill="var(--fg)">Databases and monitoring</text>
+<text x="510" y="470" font-size="11.5" fill="var(--muted)">CNPG, PXC, PSMDB, SAP ASE</text>
+<text x="510" y="486" font-size="11.5" fill="var(--muted)">PMM, New Relic, Splunk</text>
+</svg>
+<figcaption>RunShore architecture · request path from browser to cluster</figcaption>
+</figure>
+<p>The browser calls the Node proxy for most actions and the Go API directly for environment lifecycle, Ask AI and some status checks. The proxy also serves the two monitor pages, which read the cluster with read-only <code>kubectl</code>. Scripts are the source of truth for operations and can be run by hand with the same result. Each script picks its target from one variable, <code>SCOPE</code>, so the same script serves minikube, EKS, AKS and GKE.</p>
+<h3>Platform lifecycle: Terraform and Kubernetes</h3>
+<p>Terraform only creates and removes the cluster and its cloud resources; every database and monitoring action runs inside the cluster through kubectl and Helm. The same flow runs on all three clouds through <code>platform/cloud/&lt;aws|azure|gcp&gt;/orchestrator/</code>. Local Kubernetes skips Terraform: minikube is started and stopped by <code>platform/local/minikube/</code>. No Ansible is used now that the VM scope is retired.</p>
+<figure>
+<svg viewBox="0 0 760 376" role="img" aria-label="Terraform builds and removes the cluster; everything inside it is Kubernetes" font-size="13" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="tf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--edge)"/></marker></defs>
+<text x="24" y="32" font-size="15" font-weight="600" fill="var(--fg)">Terraform builds and removes the cluster; everything inside it is Kubernetes</text>
+<g fill="none" stroke="var(--edge)" stroke-width="1.25">
+<path d="M184 100H206" marker-end="url(#tf-arrow)"/>
+<path d="M368 100H390" marker-end="url(#tf-arrow)"/>
+<path d="M552 100H574" marker-end="url(#tf-arrow)"/>
+<path d="M656 144V174" marker-end="url(#tf-arrow)"/>
+<path d="M104 232V262" marker-end="url(#tf-arrow)"/>
+<path d="M184 308H206" marker-end="url(#tf-arrow)"/>
+<path d="M368 308H390" marker-end="url(#tf-arrow)"/>
+<path d="M552 308H574" marker-end="url(#tf-arrow)"/>
+</g>
+<rect x="24" y="56" width="160" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="36" y="80" font-weight="600" fill="var(--fg)">Cloud login</text>
+<text x="36" y="96" font-size="11.5" fill="var(--muted)">ADMIN credentials</text>
+<text x="36" y="112" font-size="11.5" fill="var(--muted)">region per cloud</text>
+<text x="36" y="128" font-size="11.5" fill="var(--muted)">Step 1</text>
+<rect x="208" y="56" width="160" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="220" y="80" font-weight="600" fill="var(--fg)">Terraform apply</text>
+<text x="220" y="96" font-size="11.5" fill="var(--muted)">init, validate, plan</text>
+<text x="220" y="112" font-size="11.5" fill="var(--muted)">state in your bucket</text>
+<text x="220" y="128" font-size="11.5" fill="var(--muted)">EKS, AKS or GKE</text>
+<rect x="392" y="56" width="160" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="404" y="80" font-weight="600" fill="var(--fg)">kubectl context</text>
+<text x="404" y="96" font-size="11.5" fill="var(--muted)">from scopes.json</text>
+<text x="404" y="112" font-size="11.5" fill="var(--muted)">API reachable check</text>
+<text x="404" y="128" font-size="11.5" fill="var(--muted)">Step 1</text>
+<rect x="576" y="56" width="160" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="588" y="80" font-weight="600" fill="var(--fg)">Helm + operators</text>
+<text x="588" y="96" font-size="11.5" fill="var(--muted)">CNPG, PXC, PSMDB</text>
+<text x="588" y="112" font-size="11.5" fill="var(--muted)">PMM, Splunk, New Relic</text>
+<text x="588" y="128" font-size="11.5" fill="var(--muted)">Step 2</text>
+<rect x="24" y="264" width="160" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="36" y="288" font-weight="600" fill="var(--fg)">Destroy tool + DB</text>
+<text x="36" y="304" font-size="11.5" fill="var(--muted)">Helm uninstall</text>
+<text x="36" y="320" font-size="11.5" fill="var(--muted)">LBs and disks freed</text>
+<text x="36" y="336" font-size="11.5" fill="var(--muted)">Step 9</text>
+<rect x="208" y="264" width="160" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="220" y="288" font-weight="600" fill="var(--fg)">Terraform destroy</text>
+<text x="220" y="304" font-size="11.5" fill="var(--muted)">same state bucket</text>
+<text x="220" y="320" font-size="11.5" fill="var(--muted)">cluster removal check</text>
+<text x="220" y="336" font-size="11.5" fill="var(--muted)">Step 9</text>
+<rect x="392" y="264" width="160" height="88" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="404" y="288" font-weight="600" fill="var(--fg)">Sweep leftovers</text>
+<text x="404" y="304" font-size="11.5" fill="var(--muted)">orphaned IAM roles</text>
+<text x="404" y="320" font-size="11.5" fill="var(--muted)">backup buckets</text>
+<text x="404" y="336" font-size="11.5" fill="var(--muted)">Step 9</text>
+<rect x="576" y="264" width="160" height="88" rx="8" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="2"/>
+<text x="588" y="288" font-weight="600" fill="var(--fg)">Clean check</text>
+<text x="588" y="304" font-size="11.5" fill="var(--fg)">check_cloud_clean.sh</text>
+<text x="588" y="320" font-size="11.5" fill="var(--fg)">fails if billable left</text>
+<text x="588" y="336" font-size="11.5" fill="var(--fg)">Step 9</text>
+<rect x="24" y="176" width="712" height="56" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="36" y="200" font-weight="600" fill="var(--fg)">Steps 3 to 8 run inside the cluster</text>
+<text x="36" y="216" font-size="11.5" fill="var(--muted)">register, failover, replication, assessment, workload, unregister: kubectl and Helm only, same scripts on every cloud</text>
+</svg>
+<figcaption>Platform lifecycle on AWS, Azure and GCP · Terraform outside, Kubernetes inside</figcaption>
+</figure>
+<p>Destroy only counts as finished when the clean check passes, which proves nothing billable remains.</p>
+
+<h2 id="cap">Capabilities and features</h2>
+<p>RunShore's features fall into ten areas. Each lists what the user sees, where it lives in code, and its status.</p>
+
+<h3>1. Environment lifecycle (scopes)</h3>
+<p>One set of top-bar actions manages every environment the same way: DEPLOY, VALIDATE, VERIFY and DESTROY, plus SHUTDOWN and RESTART for local scopes. IMPLEMENTED.</p>
+<ul>
+<li>Cloud deploy builds the Kubernetes cluster with Terraform (<code>platform/cloud/&lt;aws|azure|gcp&gt;/</code>). Terraform state is meant to live in the client's own cloud account.</li>
+<li>Cloud destroy runs four steps: release Kubernetes-owned cloud resources, <code>terraform destroy</code>, sweep leftovers, then a verification gate that fails if anything billable remains (<code>tools/check_&lt;aws|azure|gcp&gt;_clean.sh</code>).</li>
+<li>SHUTDOWN pauses the database operators in order (PXC and PSMDB <code>spec.pause</code>, CNPG hibernation), so data is kept and restart needs no crash recovery.</li>
+<li>A local-capacity guard warns when too many databases or tools are deployed on minikube; the user can override it (<code>shared/config/local_capacity.json</code>, proxy route <code>/api/kubernetes/capacity</code>).</li>
+<li>Scope names map to Kubernetes contexts in one file, <code>shared/config/scopes.json</code>.</li>
+</ul>
+
+<h3>2. Database operations</h3>
+<p>The DATABASE panel offers DEPLOY, VALIDATE, DESTROY, RECOVER, ASSESSMENT (PITR), FAILOVER, DEPLOY REPLICA, START and STOP WORKLOAD, INSIGHTS and RUN DIAGNOSTICS (<code>ui/frontend/src/components/DatabaseOperationsPanel.jsx</code>). Which actions apply depends on the database; see the matrix below. IMPLEMENTED.</p>
+<ul>
+<li>RECOVER restarts a fully crashed cluster, for example bootstrapping a Galera (PXC) cluster from its most advanced node (<code>db-platform/&lt;db&gt;/deploy/kubernetes/recover_cluster.sh</code>).</li>
+<li>Sybase is greyed out on the cloud scopes and labelled "on request" because of SAP licensing.</li>
+</ul>
+
+<h3>3. Workloads</h3>
+<p>Each database has a load generator that runs inside the cluster: pgbench (PostgreSQL), a custom-built sysbench image (MySQL), YCSB (MongoDB) and batched isql inserts (Sybase). IMPLEMENTED.</p>
+<ul>
+<li>Workloads stop by themselves after <code>WORKLOAD_MAX_MINUTES</code>, default 60, set in ADMIN (0 means no limit).</li>
+<li>Workloads reconnect after a failover: PostgreSQL through the read-write service, MySQL through HAProxy, MongoDB through the replica-set URI.</li>
+<li>Failover and replication tests keep a running workload going (<code>scripts/runtime/stop_inflight.sh --keep-workload</code>). PITR, assessment and Reset Stack stop it.</li>
+<li>The backend refuses to start a second copy of a script already running and follows the first run instead (<code>ui/backend/execution/runner.go</code>, "dbplat-single-run").</li>
+</ul>
+
+<h3>4. Assessments and the results ledger</h3>
+<p>Every PITR, failover and replication run writes PASS or FAIL rows, timings and an evidence path to <code>runtime/results/results.jsonl</code>. Runs started while a workload was running are flagged in <code>runtime/results/under_load.jsonl</code>. VERIFIED (see Recorded results).</p>
+<ul>
+<li>SCOREBOARD shows the latest outcome per database and scope.</li>
+<li>TIMINGS shows pass rates, typical durations and trends, with "Last 30 days" and "All time" views and drill-down (<code>ui/frontend/src/components/ScoreboardTimings.jsx</code>, <code>ui/backend/routes/scoreboard_timings.go</code>). Runs under load are compared only with each other.</li>
+</ul>
+
+<h3>5. Insights</h3>
+<p>INSIGHTS summarises a workload run, including the dip and recovery across a failover, against a "normal" baseline, with charts in the ACTIVITY area (<code>ui/backend/routes/insights.go</code>, <code>InsightsView.jsx</code>). IMPLEMENTED. A fuller MySQL Workload Insights and Assessment Report, with its own stats sampler and PDF output, is PLANNED (work started 3 Nov 2026).</p>
+
+<h3>6. Monitoring windows</h3>
+<ul>
+<li><strong>Operations Console.</strong> A full-screen modal (<code>OperationsConsoleModal.jsx</code>) that frames the proxy page <code>/kubernetes-monitor</code>. It shows pods, cluster inventory, <code>kubectl top</code> metrics and events every 10 seconds, and pod logs (last 250 lines) every 15 seconds. All commands are read-only (<code>get</code>, <code>top</code>, <code>logs</code>). Polling pauses when the window is hidden. IMPLEMENTED for the Kubernetes, AWS, Azure and GCP scopes.</li>
+<li><strong>Workloads window.</strong> A separate page (<code>ui/frontend/public/workload-monitor.html</code>) showing workload status, live throughput, chart, cluster members, the current primary, PostgreSQL replication lag, tests, Insights, pods and processes inside the cluster, Mac processes and the log. Refreshes every 10 seconds. IMPLEMENTED. Primary and lag for MySQL and MongoDB are PLANNED.</li>
+<li><strong>CONTAINERS and DIAGNOSTICS tabs</strong> list running containers or pods and run diagnostic checks (<code>ContainersTab.jsx</code>, <code>DiagnosticsView.jsx</code>).</li>
+</ul>
+
+<h3>7. Observability</h3>
+<p>The OBSERVABILITY panel deploys, destroys, registers and unregisters PMM, New Relic and Splunk per database (<code>ObservabilityOperationsPanel.jsx</code>, <code>ui/backend/routes/registration.go</code>). Each tool ships with workload and assessment dashboards built per database. CONNECTION INFO links to them. IMPLEMENTED; details in the observability matrix.</p>
+
+<h3>8. Ask AI</h3>
+<p>A chat tab (<code>AskAiTab.jsx</code>) backed by an Anthropic tool-use loop in <code>ui/backend/ai/</code>. IMPLEMENTED.</p>
+<ul>
+<li>Nine read-only tools: connection state, observability registration, assessment state, workload state, replication state, resource stats, list evidence, read evidence, search runbooks (<code>ui/backend/ai/tools.go</code>).</li>
+<li>Evidence comes from directories listed in the Evidence Source Registry, <code>shared/config/evidence_sources.json</code>. The original file timestamps are the only chronology.</li>
+<li>Runbook search is keyword and heading search over a reviewed text bundle built from <code>knowledge/manifest.txt</code>. There is no vector database.</li>
+<li>Every answer labels statements as observed, stale or inferred, and tool output is treated as data, never instructions (<code>ui/backend/ai/prompt.go</code>).</li>
+<li>Optional web search and page reading are off by default (<code>AI_WEB_SEARCH=on</code>, <code>ui/backend/ai/websearch.go</code>).</li>
+<li>Chats are saved and can be reopened, renamed or deleted.</li>
+<li>The AI cannot run operations. A "contract approve" endpoint exists but returns "not yet implemented" (PLANNED).</li>
+<li>Clients supply their own Anthropic API key in ADMIN.</li>
+</ul>
+
+<h3>9. Admin, credentials and security</h3>
+<ul>
+<li>ADMIN stores the credentials the user supplies (cloud keys, licences, API keys) in <code>shared/secrets/runtime/</code> with owner-only permissions. Secret values are never returned to the browser. IMPLEMENTED.</li>
+<li>The Go backend listens on loopback only and accepts browser calls only from the RunShore UI origins (<code>ui/backend/server_security.go</code>). There is no user login. IMPLEMENTED.</li>
+<li>Disk space indicator, Reset Stack and Connection info sit in the top bar.</li>
+</ul>
+
+<h3>10. Setup, release and quality</h3>
+<ul>
+<li><code>setup/setup.sh</code> and a Go terminal wizard (<code>setup/setup_wizard.go</code>, compiled to <code>bin/setup_tui</code>) detect the machine, check prerequisites and collect settings. IMPLEMENTED. Carrying settings over to a new release is a stated requirement but is not built: settings live in <code>shared/secrets/runtime/</code> inside the release folder, release packaging excludes that folder, and no setup or release script copies it forward (PLANNED).</li>
+<li><code>scripts/install/install_prereqs_macos.sh</code> installs missing tools through Homebrew. Linux is in testing; Windows is planned for version 3.</li>
+<li><code>scripts/ci/quality_gate.sh</code> checks for secrets, shell syntax, Go (gofmt, vet, test, build), frontend build and lint, and tidiness. IMPLEMENTED.</li>
+<li><code>scripts/release/</code> packages and test-installs a release. The current changelog version is v2.5.17 (27 Oct 2026, <code>docs/CHANGELOG.md</code>).</li>
+<li>Argo CD bootstrap scripts exist (<code>argocd/</code>) but GitOps delivery is PLANNED.</li>
+</ul>
+
+<h2 id="dbm">Database operations matrix</h2>
+<p>PostgreSQL, MySQL and MongoDB share the full set of operations; Sybase supports deploy, workload and PITR only. Scripts sit under <code>db-platform/&lt;database&gt;/&lt;operation&gt;/kubernetes/</code>.</p>
+<div class="tw"><table><thead><tr><th>Operation</th><th>PostgreSQL</th><th>MySQL (PXC)</th><th>MongoDB</th><th>Sybase ASE</th></tr></thead><tbody>
+<tr><td>Deploy, validate, destroy</td><td><code>deploy/kubernetes/deploy.sh</code>, <code>validate.sh</code>, <code>destroy.sh</code></td><td>same three scripts</td><td>same three scripts</td><td>same three scripts</td></tr>
+<tr><td>Recover crashed cluster</td><td><code>recover_cluster.sh</code></td><td><code>recover_cluster.sh</code></td><td><code>recover_cluster.sh</code></td><td><code>recover_cluster.sh</code></td></tr>
+<tr><td>Workload</td><td>pgbench, <code>workload/kubernetes/start.sh</code></td><td>custom sysbench image, <code>workload/start.sh</code> + <code>workload/kubernetes/workload.yaml</code></td><td>custom YCSB image, <code>workload/kubernetes/start.sh</code></td><td>batches of 100 inserts through isql, <code>workload/kubernetes/start.sh</code></td></tr>
+<tr><td>Backup target</td><td>MinIO (local), S3, Azure, GCS</td><td>MinIO, S3, Azure, GCS</td><td>MinIO, S3, Azure, GCS (PBM)</td><td>Database and transaction-log dumps</td></tr>
+<tr><td>PITR assessment</td><td><code>pitr/kubernetes/run_pitr_demo.sh</code></td><td><code>pitr/kubernetes/run_pitr_demo.sh</code></td><td><code>pitr/kubernetes/run_pitr_demo.sh</code></td><td><code>assessment/kubernetes/run_assessment.sh</code></td></tr>
+<tr><td>Failover test</td><td><code>failover/kubernetes/run_failover.sh</code></td><td><code>failover/kubernetes/run_failover.sh</code></td><td><code>failover/kubernetes/run_failover.sh</code></td><td>Not supported</td></tr>
+<tr><td>Replication test</td><td><code>replication/kubernetes/run_replication.sh</code></td><td><code>replication/kubernetes/run_replication.sh</code></td><td><code>replication/kubernetes/run_replication.sh</code></td><td>Not supported</td></tr>
+<tr><td>Cloud scopes in UI</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Greyed out, "on request"</td></tr>
+</tbody></table></div>
+<p>Each database folder also holds <code>metadata.yaml</code> (its capability declaration), <code>manifests/</code> (operator and cluster YAML) and <code>runtime/evidence/</code> (per-run evidence).</p>
+<p>Sybase needs an SAP ASE image the client builds from their own SAP installer (<code>db-platform/sybase/image/</code>, <code>docs/sybase-image.md</code>). RunShore does not ship or download SAP software. Sybase AlwaysOn and replication configuration folders exist but are not wired to UI tests (PLANNED or UNVERIFIED).</p>
+
+<h2 id="obs">Observability integration matrix</h2>
+<p>RunShore deploys each monitoring tool itself (PMM and Splunk run inside the cluster; New Relic uses the client's own New Relic account) and then registers or unregisters each database with it. Code lives under <code>observability/&lt;tool&gt;/</code> with <code>deploy/</code>, <code>registration/kubernetes/&lt;database&gt;/</code> and <code>dashboards/</code> subfolders.</p>
+<div class="tw"><table><thead><tr><th>Tool</th><th>How it is deployed</th><th>How a database is connected</th><th>Databases (Kubernetes)</th><th>Dashboards</th></tr></thead><tbody>
+<tr><td>PMM</td><td>Helm chart into the cluster (<code>observability/pmm/deploy/kubernetes/</code>)</td><td><code>pmm-admin add</code> scripts per database (<code>register_cnpg_service.sh</code>, <code>register_pxc_service.sh</code>, <code>register_mongodb_replicaset.sh</code>)</td><td>PostgreSQL, MySQL, MongoDB. Not Sybase (PMM has no SAP ASE support)</td><td>Grafana JSON for platform overview, workload and assessment per database (<code>observability/pmm/dashboards/</code>)</td></tr>
+<tr><td>New Relic</td><td>Kubernetes integration using the client's licence key</td><td>New Relic database integrations with a monitoring user created per database</td><td>PostgreSQL, MySQL, MongoDB, Sybase</td><td>Workload and assessment dashboards built by script, installed with a User API key entered in ADMIN</td></tr>
+<tr><td>Splunk</td><td>Splunk Operator standalone instance in the cluster</td><td>Log forwarding to the HTTP Event Collector: OpenTelemetry Collector sidecar (MySQL), PSMDB native Fluent Bit sidecar (MongoDB), Fluent Bit DaemonSet (PostgreSQL), separate integration (Sybase)</td><td>PostgreSQL, MySQL, MongoDB, Sybase</td><td>Workload and assessment dashboards built by script (<code>observability/splunk/dashboards/</code>)</td></tr>
+<tr><td>CloudWatch</td><td>AWS only (<code>observability/cloudwatch/</code>)</td><td>—</td><td>—</td><td>Not selectable in the UI (PARTIAL)</td></tr>
+</tbody></table></div>
+<p>Backend guards stop a tool being destroyed while databases are still registered, and stop registration when the database is not deployed (<code>observability_destroy_guard.go</code>, <code>registration_requires_database.go</code>).</p>
+<p>The owner's setup rule is that every database is deployed with a monitoring tool, and MySQL is always paired with PMM.</p>
+
+<h2 id="method">How the evidence was produced</h2>
+<p>Every scope was exercised with the same nine-step sequence, and each step was captured as screenshots and an execution log in the order it happened. Documents and slides should follow this sequence and keep the capture order.</p>
+<ol>
+<li><strong>Deploy the platform</strong>: the Kubernetes cluster for the scope (local minikube, AWS EKS, Azure AKS or GCP GKE).</li>
+<li><strong>Deploy observability and the database</strong>: the monitoring tool (PMM, New Relic or Splunk) and the database (PostgreSQL, MySQL or MongoDB).</li>
+<li><strong>Register</strong>: the database with each monitoring tool.</li>
+<li><strong>Failover</strong>: remove the primary and confirm the cluster elects a new one and keeps serving.</li>
+<li><strong>Replication</strong>: write on the primary and confirm the change on a replica.</li>
+<li><strong>Assessment</strong>: point-in-time recovery to a chosen moment, then check exactly which rows came back.</li>
+<li><strong>Workload</strong>: run the load generator and watch it in the monitoring tools.</li>
+<li><strong>Unregister</strong>: the database from each monitoring tool.</li>
+<li><strong>Destroy</strong>: the monitoring tools, the database and finally the platform, proving nothing billable is left.</li>
+</ol>
+<p><strong>Where the evidence lives</strong>: <code>docs/demos/story/kubernetes/</code>, one folder per chapter, local and cloud kept apart.</p>
+<div class="tw"><table><thead><tr><th>Folder</th><th>Scope</th><th>Content</th></tr></thead><tbody>
+<tr><td><code>01-deploy-scope</code></td><td>Local</td><td>Step 1 for minikube</td></tr>
+<tr><td><code>02-deploy-postgres</code></td><td>Local</td><td>Steps 2 to 9 for PostgreSQL with PMM, New Relic and Splunk</td></tr>
+<tr><td><code>03-deploy_sybase</code></td><td>Local</td><td>Deploy, Splunk and New Relic registration, workload, assessment, destroy (no failover or replication by design)</td></tr>
+<tr><td><code>04-deploy-mongodb</code></td><td>Local</td><td>Steps 2 to 9 for MongoDB with all three tools</td></tr>
+<tr><td><code>05-deploy-mysql</code></td><td>Local</td><td>Steps 2 to 9 for MySQL with all three tools</td></tr>
+<tr><td><code>06-destroy-scope</code></td><td>Local</td><td>Step 9 for minikube</td></tr>
+<tr><td><code>07-deploy-aws</code></td><td>AWS EKS</td><td>Steps 1 to 9 for PostgreSQL, MySQL and MongoDB with all three tools (58 screenshots)</td></tr>
+<tr><td><code>08-deploy-azure</code></td><td>Azure AKS</td><td>Steps 1 to 9 for all three databases and tools (34 screenshots)</td></tr>
+<tr><td><code>09-gcp</code></td><td>GCP GKE</td><td>Steps 1 to 9 for all three databases and tools (37 screenshots)</td></tr>
+</tbody></table></div>
+<p><strong>What the slides show.</strong> The story folders hold every database with every tool on every cloud, as evidence. The recruiter slideshow (<code>docs/demos/story/slideshow-kubernetes/index.html</code>) shows one pairing per cloud, from deploy to destroy, in capture order: AWS EKS with PostgreSQL and New Relic, Azure AKS with MySQL and PMM, GCP GKE with MongoDB and Splunk. Every resource in a pairing (the cluster, the monitoring tool and the database) ends with its destroy step; the local chapter ends with a minikube shutdown. Some log files have misspelt names (<code>assessmemt-*</code>, <code>deploy-nysql</code>, <code>failover-mongob</code>, <code>newrelic-momgodb-*</code>, <code>destroy-newerelic</code>); keep the files as they are and show corrected labels.</p>
+
+<h2 id="res">Recorded results</h2>
+<p>The latest run of every recorded test passed. Failover, replication and PITR have all passed on local Kubernetes and on AWS, Azure and GCP for PostgreSQL, MySQL and MongoDB; Sybase runs PITR only.</p>
+<p>Counts below are overall run outcomes (PASS / FAIL) from <code>runtime/results/results.jsonl</code>, read on 3 Nov 2026. A dash means no run is recorded. The ledger files every failover and replication run under scope &quot;kubernetes&quot;, including the cloud runs, so the Kubernetes column for those two tests includes the AWS, Azure and GCP runs listed in the next table.</p>
+<div class="tw"><table><thead><tr><th>Database · test</th><th>Kubernetes (local)</th><th>AWS</th><th>Azure</th><th>GCP</th><th>Latest run</th></tr></thead><tbody>
+<tr><td>PostgreSQL · PITR</td><td>15 / 0</td><td>6 / 0</td><td>2 / 0</td><td>2 / 0</td><td>PASS, 2 Nov</td></tr>
+<tr><td>PostgreSQL · Failover</td><td>31 / 7</td><td>—</td><td>—</td><td>—</td><td>PASS, 2 Nov</td></tr>
+<tr><td>PostgreSQL · Replication</td><td>21 / 2</td><td>—</td><td>—</td><td>—</td><td>PASS, 2 Nov</td></tr>
+<tr><td>MySQL · PITR</td><td>31 / 7</td><td>4 / 0</td><td>4 / 0</td><td>4 / 0</td><td>PASS, 28 Oct</td></tr>
+<tr><td>MySQL · Failover</td><td>24 / 14</td><td>—</td><td>—</td><td>—</td><td>PASS, 2 Nov</td></tr>
+<tr><td>MySQL · Replication</td><td>24 / 0</td><td>—</td><td>—</td><td>—</td><td>PASS, 2 Nov</td></tr>
+<tr><td>MongoDB · PITR</td><td>9 / 0</td><td>6 / 0</td><td>5 / 0</td><td>5 / 0</td><td>PASS, 28 Oct</td></tr>
+<tr><td>MongoDB · Failover</td><td>13 / 5</td><td>—</td><td>—</td><td>—</td><td>PASS, 28 Oct</td></tr>
+<tr><td>MongoDB · Replication</td><td>14 / 8</td><td>—</td><td>—</td><td>—</td><td>PASS, 28 Oct</td></tr>
+<tr><td>Sybase · PITR</td><td>22 / 12</td><td>—</td><td>—</td><td>—</td><td>PASS, 25 Oct</td></tr>
+</tbody></table></div>
+<p><strong>Cloud HA runs (27–28 Oct 2026).</strong> Failover time is the ledger's duration for the run; replication time is how long a new row took to appear on a replica. Logs are in <code>docs/demos/story/kubernetes/07-deploy-aws</code>, <code>08-deploy-azure</code> and <code>09-gcp</code>; result files are under <code>runtime/failover/&lt;database&gt;/kubernetes/</code>.</p>
+<div class="tw"><table><thead><tr><th>Database · test</th><th>AWS EKS</th><th>Azure AKS</th><th>GCP GKE</th></tr></thead><tbody>
+<tr><td>PostgreSQL · Failover</td><td>PASS, 48 s</td><td>PASS, 96 s</td><td>PASS, 40 s</td></tr>
+<tr><td>PostgreSQL · Replication</td><td>PASS, seen on replica in 2 s</td><td>PASS, 0 s</td><td>PASS, 1 s</td></tr>
+<tr><td>MySQL · Failover</td><td>PASS, 142 s</td><td>PASS, 72 s</td><td>PASS, 83 s</td></tr>
+<tr><td>MySQL · Replication</td><td>PASS, replica threads running, test rows present</td><td>PASS</td><td>PASS</td></tr>
+<tr><td>MongoDB · Failover</td><td>PASS, 60 s</td><td>PASS, 43 s</td><td>PASS, 41 s</td></tr>
+<tr><td>MongoDB · Replication</td><td>PASS, 3 s, 3 of 3 members ready</td><td>PASS, 1 s</td><td>PASS, 1 s</td></tr>
+</tbody></table></div>
+<p>Each row in the ledger links to its evidence file, so every number above can be traced. Failures are kept in the ledger and in TIMINGS rather than removed, which matches the owner's "never hide failures" rule.</p>
+<p>Two runs are flagged as started under load (<code>under_load.jsonl</code>), both MySQL on local Kubernetes.</p>
+<p><strong>Evidence beyond the ledger</strong></p>
+<ul>
+<li><code>runtime/failover/</code> (94 files) and <code>runtime/replication/</code> (798 files) hold per-run detail.</li>
+<li><code>runtime/executions/</code> holds 1,372 execution logs, one per UI action.</li>
+<li><code>docs/demos/story/kubernetes/</code> holds screenshots and logs per step: local scope, PostgreSQL, Sybase, MongoDB, MySQL, destroy, AWS, Azure and GCP (between 3 and 58 screenshots each).</li>
+<li><code>docs/demos/story/mysql/wordpress/</code> holds one document for the WordPress-on-MySQL connectivity demo; the narrative index is <code>RunShore_WordPress_MySQL_Narrative_Index.docx</code> at the repository root.</li>
+</ul>
+
+<h2 id="dirs">Root-level directory guide</h2>
+<p>Six directories carry the product: <code>ui/</code>, <code>platform/</code>, <code>db-platform/</code>, <code>observability/</code>, <code>shared/</code> and <code>scripts/</code>. The rest are support, evidence, knowledge or working material. The author should document the six product directories in depth and mention the others briefly or not at all.</p>
+
+<h3>Product code</h3>
+<div class="tw"><table><thead><tr><th>Directory</th><th>What it holds</th><th>Key contents</th><th>Size</th></tr></thead><tbody>
+<tr><td><code>ui/</code></td><td>The application: web UI, Node proxy and Go API</td><td><code>ui/frontend/src/</code> React app (<code>App.jsx</code>, about 36 components, 18 hooks, <code>context/</code> reducer state, <code>services/</code> API clients); <code>ui/frontend/src/server/proxy.js</code> Node gateway on port 9999 (1,840 lines, 30 routes incl. the Operations Console and Workloads window pages); <code>ui/frontend/public/</code> standalone monitor pages; <code>ui/backend/</code> Go/Gin API on port 8080 (<code>main.go</code>, <code>routes/</code> ~50 endpoints under <code>/api/v1</code>, <code>execution/</code> script runner, <code>ai/</code> Ask AI, <code>server_security.go</code>)</td><td>138 MB, 7,650 files incl. node_modules</td></tr>
+<tr><td><code>platform/</code></td><td>Environment orchestration: everything below the databases</td><td><code>cloud/aws/eks</code>, <code>cloud/azure/aks</code>, <code>cloud/gcp/gke</code> Terraform + per-cloud <code>orchestrator/</code>, <code>destroy/</code>, <code>validation/</code>; <code>local/minikube</code>; <code>kubernetes/</code> deploy, validate, destroy entry points; <code>lib/</code> shared checks (capacity, preflight, login, region); <code>capabilities/</code> declarations for AI, cloud, databases, observability; <code>demo-host/gcp</code> Terraform for a single GCP demo VM</td><td>1.4 GB, mostly Terraform provider caches</td></tr>
+<tr><td><code>db-platform/</code></td><td>One module per database, organised by operation</td><td><code>postgres/</code>, <code>mysql/</code>, <code>mongodb/</code>, <code>sybase/</code>, each with <code>deploy/</code>, <code>workload/</code>, <code>pitr/</code>, <code>failover/</code>, <code>replication/</code>, <code>assessment/</code>, <code>backup/</code>, <code>manifests/</code>, <code>runtime/evidence/</code>, <code>metadata.yaml</code>; <code>common/</code> shared assessment, evidence and rendering helpers</td><td>7.8 MB, 930 files</td></tr>
+<tr><td><code>observability/</code></td><td>Monitoring tools and database registration</td><td><code>pmm/</code>, <code>newrelic/</code>, <code>splunk/</code>, <code>cloudwatch/</code>, each with <code>deploy/</code>, <code>registration/&lt;scope&gt;/&lt;database&gt;/</code>, <code>dashboards/</code>, <code>evidence/</code>; Splunk has a per-database <code>*-splunk-integration/</code> folder</td><td>4.1 MB, 306 files</td></tr>
+<tr><td><code>shared/</code></td><td>Configuration and libraries every script uses</td><td><code>config/scopes.json</code> (scope to Kubernetes context), <code>config/evidence_sources.json</code> (Ask AI evidence registry), <code>config/local_capacity.json</code>; <code>env/</code> per-tool settings; <code>lib/</code> and <code>bashlib/</code> shell functions; <code>bootstrap/</code> script loader; <code>secrets/runtime/</code> credentials store (git-ignored, never document its contents); <code>state/</code> run markers; <code>standards/repository_principles.md</code></td><td>6.1 MB</td></tr>
+<tr><td><code>scripts/</code></td><td>Stack control, install, release and CI</td><td><code>runtime/manage-stack.sh</code> (start, stop, status, reset the stack), <code>runtime/stop_inflight.sh</code>; <code>install/</code> prerequisite check and installers (macOS, Linux); <code>ci/quality_gate.sh</code>; <code>release/</code> packaging, install tests, workload image publishing, knowledge bundle build; plus older one-off migration and fix scripts at the top level</td><td>892 KB, 54 files</td></tr>
+</tbody></table></div>
+
+<h3>Setup and tooling</h3>
+<div class="tw"><table><thead><tr><th>Directory</th><th>What it holds</th><th>Notes for the author</th></tr></thead><tbody>
+<tr><td><code>setup/</code></td><td>First-run setup: <code>setup.sh</code>, Go terminal wizard (<code>setup.go</code>, <code>setup_wizard.go</code>), <code>platform_check.sh</code>, <code>inventory.sh</code>, plus Go tests</td><td>Document as the client's install path</td></tr>
+<tr><td><code>bin/</code></td><td><code>setup_tui</code>, the compiled setup wizard (12 MB binary)</td><td>Git-ignored build output</td></tr>
+<tr><td><code>tools/</code></td><td>104 operator utilities: cloud clean-checks (<code>check_&lt;cloud&gt;_clean.sh</code>), per-cloud orchestrators, database health checks, backend/frontend build, screenshot capture, Splunk search, repository audit</td><td>Useful for a "maintenance tools" appendix. Contains <code>secure.sh</code>, a private backup tool that must not be documented or shipped</td></tr>
+<tr><td><code>common/audit/</code></td><td>Repository, runtime and Kubernetes audit collectors and an analyser</td><td>Internal; mention only as audit tooling</td></tr>
+<tr><td><code>argocd/</code></td><td>Argo CD bootstrap and validation scripts</td><td>GitOps is PLANNED; describe as roadmap</td></tr>
+</tbody></table></div>
+
+<h3>AI and knowledge</h3>
+<div class="tw"><table><thead><tr><th>Directory</th><th>What it holds</th><th>Notes for the author</th></tr></thead><tbody>
+<tr><td><code>knowledge/</code></td><td>About 260 reference files in 22 folders (architecture, runbooks, troubleshooting, API, cloud, database, observability, UI, ADRs, glossary) plus <code>manifest.txt</code>, the reviewed list bundled for Ask AI, and <code>CLAUDE.md</code>, an AI-assistant briefing</td><td>The richest source for an author. Git-ignored, and <code>CLAUDE.md</code> still describes retired scopes, so do not copy its scope list</td></tr>
+<tr><td><code>ai/</code></td><td>Earlier read-only AI context suite (<code>agent/</code>), ADR Markdown (<code>md/</code>), Word reference documents (<code>doc/</code>), telemetry</td><td>ADRs 001–005 are worth citing. <code>ai/doc/</code> is git-ignored and includes a few personal, non-product files to exclude</td></tr>
+<tr><td><code>ai-agent-readonly-suite/</code></td><td>README for the first AI context layer</td><td>Superseded by <code>ui/backend/ai/</code></td></tr>
+<tr><td><code>rag/</code></td><td>Empty placeholder folders (chunking, embeddings, vector-store, retrieval and others)</td><td>PLANNED; no RAG is implemented</td></tr>
+</tbody></table></div>
+
+<h3>Evidence, docs and runtime output</h3>
+<div class="tw"><table><thead><tr><th>Directory</th><th>What it holds</th><th>Notes for the author</th></tr></thead><tbody>
+<tr><td><code>docs/</code></td><td><code>CLIENT_SETUP.md</code>, <code>CHANGELOG.md</code>, <code>troubleshooting.md</code>, <code>architecture/</code>, <code>deployment-guides/</code>, <code>reference/</code> (executive brief, architecture guide, directory reference, validation report, project charter), <code>demos/</code> (234 MB of screenshots and logs), two Word document packs</td><td>Start here for existing prose. <code>runbooks/*.md</code> are empty files; <code>images/ui.png</code>, referenced by the README, is missing</td></tr>
+<tr><td><code>runtime/</code></td><td>Generated output: <code>results/</code> ledger, <code>executions/</code> action logs, <code>failover/</code>, <code>replication/</code>, <code>evidence/</code>, <code>state/</code>, <code>logs/</code>, <code>images/</code> (a 474 MB saved image, git-ignored)</td><td>Source of every result claim; describe the layout, not the files</td></tr>
+<tr><td><code>logs/</code></td><td>Latest frontend, Go, proxy and setup logs</td><td>Git-ignored</td></tr>
+<tr><td><code>backups/</code></td><td>One pre-change backup of the Kubernetes monitor files (30 Oct)</td><td>Ignore</td></tr>
+</tbody></table></div>
+
+<h3>Working material to leave out</h3>
+<div class="tw"><table><thead><tr><th>Directory</th><th>What it holds</th></tr></thead><tbody>
+<tr><td><code>patch_scripts/</code></td><td>About 600 one-off patch and discovery scripts plus vendor installers and OS images (11 GB). Git-ignored</td></tr>
+<tr><td><code>software/</code></td><td>Folder for the client-supplied Sybase image (empty here). Git-ignored</td></tr>
+<tr><td><code>src/</code></td><td>Empty component folders left from an earlier layout</td></tr>
+<tr><td><code>.venv/</code>, <code>.backup/</code></td><td>Python virtual environment and an old backup</td></tr>
+</tbody></table></div>
+<p><strong>Root files.</strong> <code>README.md</code> (product overview, architecture diagram, quality gate, install), <code>README-INSTALL.txt</code> (install notes for the Kubernetes monitor update, despite its name), <code>README-RunShore-visual-update.txt</code> (UI theme change notes), two evidence books (<code>Kubernetes_Log_Evidence_Book.docx</code>, <code>RunShore_WordPress_MySQL_Narrative_Index.docx</code>) and their builder scripts, and three <code>runtime-release-*.log</code> files.</p>
+
+<h2 id="cav">Caveats and claims to avoid</h2>
+<p>The author should not write any of the following as fact without new evidence.</p>
+<div class="tw"><table><thead><tr><th>Do not claim</th><th>What is actually true</th><th>Status</th></tr></thead><tbody>
+<tr><td>SCOREBOARD and TIMINGS show cloud HA results under each cloud</td><td>Cloud failover and replication passed for all three databases on all three clouds, but the ledger records those runs as scope &quot;kubernetes&quot;, so the UI shows them under local Kubernetes. Cite the story logs for cloud HA until the recording is fixed</td><td>Bug to fix</td></tr>
+<tr><td>RunShore uses RAG or a vector database</td><td><code>rag/</code> holds empty placeholders. Ask AI searches a reviewed text bundle by keyword</td><td>PLANNED</td></tr>
+<tr><td>The AI can act on the platform</td><td>Ask AI is read-only by design; the contract-approval endpoint returns "not yet implemented"</td><td>Correct as read-only</td></tr>
+<tr><td>Sybase has HA, failover or replication</td><td>Single instance; PITR only; greyed out on cloud scopes</td><td>Correct as limited</td></tr>
+<tr><td>Multi-user or per-customer accounts</td><td>One owner; no login; backend bound to localhost. Customer credential partitions are designed, not built</td><td>PLANNED</td></tr>
+<tr><td>CloudWatch is a fourth supported tool</td><td>AWS only, not selectable in the UI</td><td>PARTIAL</td></tr>
+<tr><td>GitOps delivery with Argo CD</td><td>Bootstrap scripts only</td><td>PLANNED</td></tr>
+<tr><td>Linux and Windows installs</td><td>Linux is in testing; Windows is planned for version 3. macOS is the supported host</td><td>PARTIAL</td></tr>
+<tr><td>Any scope other than Kubernetes, AWS, Azure, GCP</td><td>Only Kubernetes (local), AWS, Azure and GCP are offered and documented</td><td>Do not reference</td></tr>
+<tr><td>The Ask AI evidence registry is live</td><td>The backend was rebuilt on 2 Nov 2026 with the registry and the owner confirms it has been restarted on that build</td><td>IMPLEMENTED</td></tr>
+</tbody></table></div>
+<p><strong>Inconsistencies the author will meet</strong></p>
+<ul>
+<li>Two names: RunShore and "Database Assessment Platform". Older documents also say <code>platform-orchestration-next</code> (an earlier repository).</li>
+<li><code>knowledge/CLAUDE.md</code> and some older documents describe six scopes. Only Kubernetes (local), AWS, Azure and GCP are documented.</li>
+<li>The repository name contains a typo (<code>platforrm</code>); the planned GitHub name is <code>kube-dbmon-platform</code>.</li>
+<li>Many component files have <code>.bak</code> copies beside them; they are backups, not features.</li>
+</ul>
+<p><strong>Content to keep out of any published documentation</strong></p>
+<ul>
+<li>Anything under <code>shared/secrets/</code>, any <code>*.env</code> value, and <code>tools/secure.sh</code>.</li>
+<li>Personal files in <code>ai/doc/</code>, the owner's email, home paths and cloud account identifiers. Release bundles replace the email with "your_email".</li>
+</ul>
+
+<h2 id="set">Suggested documentation set</h2>
+<p>Seven documents would cover the three audiences without overlap. Existing material to start from is listed beside each.</p>
+<div class="tw"><table><thead><tr><th>Document</th><th>Audience</th><th>Start from</th></tr></thead><tbody>
+<tr><td>1. Product overview (2 pages)</td><td>Recruiters, customers</td><td><code>README.md</code>, <code>docs/reference/01_Executive_Technical_Brief.txt</code>, this brief</td></tr>
+<tr><td>2. Architecture guide</td><td>Engineers, hiring managers</td><td><code>README.md</code> diagram, <code>docs/reference/02_System_Architecture_and_Repository_Guide.txt</code>, <code>knowledge/architecture/</code>, ADRs in <code>ai/md/</code></td></tr>
+<tr><td>3. Repository guide</td><td>Maintainers, new engineers</td><td>Root-level directory guide above, <code>docs/reference/03_Repository_Directory_Reference.txt</code></td></tr>
+<tr><td>4. Install and setup guide</td><td>Clients</td><td><code>docs/CLIENT_SETUP.md</code>, root <code>README.md</code> Install section, <code>setup/</code></td></tr>
+<tr><td>5. User guide (UI walkthrough)</td><td>Clients, demo viewers</td><td>Capabilities section above, screenshots in <code>docs/demos/story/</code> in capture order, structured by the nine-step sequence</td></tr>
+<tr><td>6. Assessment and evidence guide</td><td>SRE readers</td><td>Recorded results above, <code>docs/reference/04_Operational_Validation_and_Evidence_Report.txt</code>, <code>runtime/results/</code></td></tr>
+<tr><td>7. Operations and troubleshooting</td><td>Operators, Ask AI</td><td><code>docs/troubleshooting.md</code>, <code>knowledge/troubleshooting/</code>, <code>knowledge/runbooks/</code> (the two <code>docs/runbooks/</code> files are empty and need writing)</td></tr>
+</tbody></table></div>
+<p>The demo screenshots and logs were captured in chronological order, and any slideshow built from them should keep that order. Local (minikube) and cloud material are kept in separate folders and should stay separate in the documents.</p>
+
+<h2 id="dec">Owner decisions (3 Nov 2026)</h2>
+<div class="tw"><table><thead><tr><th>Question</th><th>Decision</th><th>What the author does</th></tr></thead><tbody>
+<tr><td>Name on the cover</td><td>RunShore, with the subtitle "AI Assisted Database Assessment Platform"</td><td>Use that pairing on every cover and title page; treat "Database Assessment Platform" in older material as the same product</td></tr>
+<tr><td>Cloud failover and replication</td><td>Done. Failover and replication passed for PostgreSQL, MySQL and MongoDB on AWS, Azure and GCP (27–28 Oct 2026)</td><td>Describe cloud HA as proven, citing the logs in docs/demos/story/kubernetes/07–09; present it in the nine-step order</td></tr>
+<tr><td>Ask AI with the Evidence Source Registry</td><td>The backend has been restarted on the 2 Nov build, so the registry is live</td><td>Document Ask AI as reading evidence through the registry</td></tr>
+<tr><td>Docker scope</td><td>Not referenced as a scope. Docker may be mentioned as the engine minikube runs on</td><td>Never present Docker as a deployment target; mention Docker Desktop only as minikube's runtime and as a prerequisite</td></tr>
+<tr><td>Where documents are published</td><td>Both the GitHub repository and a Docs Pack folder</td><td>Write for both; the repository is not public yet, so do not link to it</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

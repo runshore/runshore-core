@@ -1,0 +1,6 @@
+id: mysql
+type: database
+name: MySQL
+supported_targets:
+  - docker
+  - kubernetes

@@ -1,0 +1,7 @@
+project_id = "your-gcp-project-id"
+
+region       = "europe-west2"
+cluster_name = "database-assessment-platform-gke"
+
+node_count   = 1   # per zone: regional cluster, 3 zones = 3 nodes
+machine_type = "e2-standard-4"

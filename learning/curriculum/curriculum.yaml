@@ -1,0 +1,245 @@
+# RunShore LEARN curriculum: areas and subjects.
+#
+# Each subject's lessons are Markdown files in <area>/<subject>/NN-slug.md
+# (format: learning/README.md). A subject with no lesson files is shown as
+# "planned". Every "official" link is the documentation published by the
+# product's owner or maintainer, checked when it was added (2026-11-12).
+
+version: 1
+areas:
+  - id: operating-systems
+    title: Operating systems
+    summary: The macOS and Linux command line, Bash and zsh, and how the two systems differ.
+    subjects:
+      - id: macos
+        title: macOS
+        summary: Terminal and iTerm2, files and permissions, processes, Homebrew, launchd and logs.
+        official:
+          title: Terminal User Guide
+          owner: Apple
+          url: https://support.apple.com/guide/terminal/welcome/mac
+      - id: linux
+        title: Linux
+        summary: The filesystem, GNU tools, users and permissions, processes, systemd, packages, networking and storage.
+        official:
+          title: Filesystem Hierarchy Standard
+          owner: The Linux Foundation
+          url: https://refspecs.linuxfoundation.org/fhs
+          note: Linux has no single owner; each tool is documented by its own project (GNU, systemd, iproute2, the Linux man-pages project).
+      - id: bash
+        title: Bash
+        summary: Writing safe, idempotent Bash scripts that run on macOS and Linux.
+        official:
+          title: Bash Reference Manual
+          owner: GNU Project
+          url: https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html
+      - id: zsh
+        title: zsh
+        summary: The default macOS shell, its startup files and how it differs from Bash.
+        official:
+          title: The Z Shell Manual
+          owner: Zsh project
+          url: https://zsh.sourceforge.io/Doc/Release/Files.html
+      - id: macos-vs-linux
+        title: macOS and Linux compared
+        summary: BSD versus GNU tools, services, packages and paths, and writing scripts that work on both.
+        official:
+          title: GNU Coreutils manual
+          owner: GNU Project
+          url: https://www.gnu.org/software/coreutils/manual/html_node/index.html
+          note: macOS uses BSD versions of many tools; their manuals are installed on the Mac (man <command>).
+
+  - id: programming
+    title: Programming
+    summary: The languages RunShore is built with, and the scripting that glues it together.
+    subjects:
+      - id: go
+        title: Go
+        summary: The language of RunShore's backend.
+        official:
+          title: Go documentation
+          owner: The Go project (Google)
+          url: https://go.dev/doc/
+      - id: javascript
+        title: JavaScript
+        summary: The language of the frontend and the Node proxy.
+        official:
+          title: ECMAScript Language Specification (ECMA-262)
+          owner: Ecma International TC39
+          url: https://tc39.es/ecma262/
+      - id: react
+        title: React
+        summary: Components, state and effects, as used by RunShore's screens.
+        official:
+          title: React documentation
+          owner: Meta and the React community
+          url: https://react.dev/learn
+      - id: python
+        title: Python
+        summary: Helper scripts and data tools.
+        official:
+          title: Python documentation
+          owner: Python Software Foundation
+          url: https://docs.python.org/3/
+
+  - id: containers
+    title: Containers
+    summary: Images, containers and Kubernetes, the way RunShore runs its databases.
+    subjects:
+      - id: docker
+        title: Docker
+        summary: Images, containers, networks and volumes.
+        official:
+          title: Docker Docs - Get started
+          owner: Docker Inc.
+          url: https://docs.docker.com/get-started
+      - id: kubernetes
+        title: Kubernetes
+        summary: Pods, deployments, services, storage, operators and kubectl.
+        official:
+          title: Kubernetes Documentation
+          owner: Kubernetes project (CNCF)
+          url: https://kubernetes.io/docs/home/
+      - id: helm
+        title: Helm
+        summary: Packaging and installing Kubernetes applications with charts.
+        official:
+          title: Helm commands reference
+          owner: Helm project (CNCF)
+          url: https://helm.sh/docs/helm/helm/
+
+  - id: cloud-engineering
+    title: Cloud engineering
+    summary: Infrastructure as code and the three clouds RunShore deploys to.
+    subjects:
+      - id: terraform
+        title: Terraform
+        summary: Providers, modules, variables, state, plans and applies.
+        official:
+          title: Terraform documentation
+          owner: HashiCorp
+          url: https://developer.hashicorp.com/terraform/docs
+      - id: aws
+        title: AWS
+        summary: EKS, networking, IAM and storage on Amazon Web Services.
+        official:
+          title: AWS Documentation
+          owner: Amazon Web Services
+          url: https://aws.amazon.com/documentation/
+      - id: azure
+        title: Azure
+        summary: AKS, networking, identity and storage on Microsoft Azure.
+        official:
+          title: Azure documentation
+          owner: Microsoft
+          url: https://learn.microsoft.com/en-us/azure
+      - id: gcp
+        title: Google Cloud
+        summary: GKE, networking, IAM and storage on Google Cloud.
+        official:
+          title: Google Cloud Documentation
+          owner: Google
+          url: https://docs.cloud.google.com/docs
+
+  - id: databases
+    title: Databases
+    summary: The four database engines RunShore deploys, backs up, recovers and assesses.
+    subjects:
+      - id: postgresql
+        title: PostgreSQL
+        summary: Architecture, replication, backup and point-in-time recovery (CloudNativePG on Kubernetes).
+        official:
+          title: PostgreSQL documentation (current)
+          owner: PostgreSQL Global Development Group
+          url: https://www.postgresql.org/docs/current/
+      - id: mysql
+        title: MySQL
+        summary: InnoDB, replication and Percona XtraDB Cluster.
+        official:
+          title: MySQL 8.4 Reference Manual
+          owner: Oracle
+          url: https://dev.mysql.com/doc/refman/8.4/en/
+      - id: mongodb
+        title: MongoDB
+        summary: Documents, replica sets and Percona Server for MongoDB.
+        official:
+          title: MongoDB Manual
+          owner: MongoDB Inc.
+          url: https://www.mongodb.com/docs/manual/
+      - id: sybase
+        title: SAP ASE (Sybase)
+        summary: Devices, databases, isql and transaction-log backups.
+        official:
+          title: Managing SAP ASE from the Command Line (16.0 SP04)
+          owner: SAP
+          url: https://help.sap.com/doc/5c55f04829f24c058f2b44135a373a00/16.0.4.2/en-US/Managing_SAP_ASE_from_the_Command_Line.pdf
+
+  - id: observability
+    title: Observability
+    summary: Metrics, logs and alerts for the databases RunShore runs.
+    subjects:
+      - id: pmm
+        title: Percona Monitoring and Management
+        summary: Database metrics and query analytics.
+        official:
+          title: PMM documentation (FAQ)
+          owner: Percona
+          url: https://docs.percona.com/percona-monitoring-and-management/faq.html
+      - id: splunk
+        title: Splunk
+        summary: Log collection, HEC and searching.
+        official:
+          title: Splunk Enterprise documentation
+          owner: Splunk (Cisco)
+          url: https://help.splunk.com/en/splunk-enterprise
+      - id: newrelic
+        title: New Relic
+        summary: Infrastructure agents, database integrations and NRQL.
+        official:
+          title: New Relic glossary and getting started
+          owner: New Relic
+          url: https://docs.newrelic.com/docs/new-relic-solutions/get-started/glossary/
+      - id: prometheus
+        title: Prometheus
+        summary: Metrics collection and PromQL.
+        official:
+          title: Prometheus documentation
+          owner: Prometheus project (CNCF)
+          url: https://prometheus.io/docs/
+
+  - id: runshore
+    title: RunShore engineering
+    summary: How RunShore itself works, from the screens to the scripts.
+    subjects:
+      - id: frontend
+        title: Frontend
+        summary: The React screens and how they call the backend.
+        official:
+          title: React documentation
+          owner: Meta and the React community
+          url: https://react.dev/learn
+          note: RunShore-specific lessons are taught from the repository itself.
+      - id: backend
+        title: Backend
+        summary: The Go/Gin API, script execution and runtime state.
+        official:
+          title: Go documentation
+          owner: The Go project (Google)
+          url: https://go.dev/doc/
+          note: RunShore-specific lessons are taught from the repository itself.
+      - id: apis
+        title: APIs
+        summary: The REST contracts between the screens, the backend and the scripts.
+        official:
+          title: Go documentation
+          owner: The Go project (Google)
+          url: https://go.dev/doc/
+          note: RunShore-specific lessons are taught from the repository itself.
+      - id: orchestration
+        title: Orchestration
+        summary: Deploy, validate, register and destroy, across local and cloud scopes.
+        official:
+          title: Kubernetes Documentation
+          owner: Kubernetes project (CNCF)
+          url: https://kubernetes.io/docs/home/
+          note: RunShore-specific lessons are taught from the repository itself.

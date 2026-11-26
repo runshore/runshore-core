@@ -1,0 +1,506 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+BACKEND_DIR="${ROOT_DIR}/ui/backend"
+FRONTEND_DIR="${ROOT_DIR}/ui/frontend"
+
+BACKEND_BINARY="${BACKEND_DIR}/database-assessment-platform"
+
+TOOLS_DIR="${ROOT_DIR}/tools"
+RUNTIME_DIR="${TOOLS_DIR}/runtime"
+
+BACKEND_PID_FILE="${RUNTIME_DIR}/backend.pid"
+FRONTEND_PID_FILE="${RUNTIME_DIR}/frontend.pid"
+
+BACKEND_LOG="${RUNTIME_DIR}/backend.log"
+FRONTEND_LOG="${RUNTIME_DIR}/frontend.log"
+
+BACKEND_HOST="${BACKEND_HOST:-127.0.0.1}"
+BACKEND_PORT="${BACKEND_PORT:-8080}"
+
+FRONTEND_HOST="${FRONTEND_HOST:-127.0.0.1}"
+FRONTEND_PORT="${FRONTEND_PORT:-5173}"
+
+mkdir -p "${RUNTIME_DIR}"
+
+die() {
+    echo "[ERROR] $*" >&2
+    exit 1
+}
+
+require_command() {
+    command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
+}
+
+pid_is_running() {
+    local pid="$1"
+
+    kill -0 "${pid}" >/dev/null 2>&1
+}
+
+read_pid() {
+    local pid_file="$1"
+
+    [[ -f "${pid_file}" ]] || return 1
+
+    cat "${pid_file}"
+}
+
+process_matches() {
+    local pid="$1"
+    local expected="$2"
+
+    ps -p "${pid}" -o command= 2>/dev/null |
+        grep -F -- "${expected}" >/dev/null 2>&1
+}
+
+cleanup_stale_pid() {
+    local pid_file="$1"
+
+    if [[ ! -f "${pid_file}" ]]; then
+        return 0
+    fi
+
+    local pid
+
+    pid="$(cat "${pid_file}")"
+
+    if ! pid_is_running "${pid}"; then
+        rm -f "${pid_file}"
+        return 0
+    fi
+
+    return 1
+}
+
+backend_running() {
+    local pid
+
+    if ! pid="$(read_pid "${BACKEND_PID_FILE}")"; then
+        return 1
+    fi
+
+    pid_is_running "${pid}" &&
+        process_matches "${pid}" "${BACKEND_BINARY}"
+}
+
+frontend_running() {
+    local pid
+
+    if ! pid="$(read_pid "${FRONTEND_PID_FILE}")"; then
+        return 1
+    fi
+
+    pid_is_running "${pid}" &&
+        process_matches "${pid}" "vite"
+}
+
+stop_backend() {
+    local pid
+
+    if ! pid="$(read_pid "${BACKEND_PID_FILE}")"; then
+        echo "[INFO] Go backend is not running"
+        return 0
+    fi
+
+    if ! pid_is_running "${pid}"; then
+        echo "[INFO] Removing stale Go backend PID file"
+        rm -f "${BACKEND_PID_FILE}"
+        return 0
+    fi
+
+    if ! process_matches "${pid}" "${BACKEND_BINARY}"; then
+        echo "[ERROR] PID ${pid} is not the expected Go backend process"
+        echo "[ERROR] Refusing to terminate it"
+        return 1
+    fi
+
+    echo "[INFO] Stopping Go backend (PID ${pid})"
+
+    kill "${pid}" 2>/dev/null || true
+
+    for _ in {1..20}; do
+        if ! pid_is_running "${pid}"; then
+            break
+        fi
+
+        sleep 0.25
+    done
+
+    if pid_is_running "${pid}"; then
+        echo "[WARN] Go backend did not stop gracefully; sending SIGKILL"
+        kill -9 "${pid}" 2>/dev/null || true
+    fi
+
+    rm -f "${BACKEND_PID_FILE}"
+
+    echo "[OK] Go backend stopped"
+}
+
+stop_frontend() {
+    local pid
+
+    if ! pid="$(read_pid "${FRONTEND_PID_FILE}")"; then
+        echo "[INFO] React/Vite frontend is not running"
+        return 0
+    fi
+
+    if ! pid_is_running "${pid}"; then
+        echo "[INFO] Removing stale React/Vite PID file"
+        rm -f "${FRONTEND_PID_FILE}"
+        return 0
+    fi
+
+    if ! process_matches "${pid}" "vite"; then
+        echo "[ERROR] PID ${pid} is not the expected Vite process"
+        echo "[ERROR] Refusing to terminate it"
+        return 1
+    fi
+
+    echo "[INFO] Stopping React/Vite frontend (PID ${pid})"
+
+    kill "${pid}" 2>/dev/null || true
+
+    for _ in {1..20}; do
+        if ! pid_is_running "${pid}"; then
+            break
+        fi
+
+        sleep 0.25
+    done
+
+    if pid_is_running "${pid}"; then
+        echo "[WARN] React/Vite frontend did not stop gracefully; sending SIGKILL"
+        kill -9 "${pid}" 2>/dev/null || true
+    fi
+
+    rm -f "${FRONTEND_PID_FILE}"
+
+    echo "[OK] React/Vite frontend stopped"
+}
+
+build_backend() {
+    require_command go
+
+    [[ -d "${BACKEND_DIR}" ]] ||
+        die "Backend directory not found: ${BACKEND_DIR}"
+
+    echo
+    echo "[BUILD] Go backend"
+    echo "[INFO] Directory: ${BACKEND_DIR}"
+
+    (
+        cd "${BACKEND_DIR}"
+        go build -o "${BACKEND_BINARY}" .
+    )
+
+    [[ -x "${BACKEND_BINARY}" ]] ||
+        die "Go backend binary was not created: ${BACKEND_BINARY}"
+
+    echo "[OK] Go backend built"
+    echo "[OK] Binary: ${BACKEND_BINARY}"
+}
+
+build_frontend() {
+    require_command npm
+
+    [[ -f "${FRONTEND_DIR}/package.json" ]] ||
+        die "Frontend package.json not found: ${FRONTEND_DIR}/package.json"
+
+    echo
+    echo "[BUILD] React frontend"
+    echo "[INFO] Directory: ${FRONTEND_DIR}"
+
+    (
+        cd "${FRONTEND_DIR}"
+        npm run build
+    )
+
+    [[ -d "${FRONTEND_DIR}/dist" ]] ||
+        die "React build directory was not created: ${FRONTEND_DIR}/dist"
+
+    echo "[OK] React frontend built"
+    echo "[OK] Build: ${FRONTEND_DIR}/dist"
+}
+
+start_backend() {
+    if backend_running; then
+        local pid
+        pid="$(read_pid "${BACKEND_PID_FILE}")"
+        echo "[OK] Go backend already running (PID ${pid})"
+        return 0
+    fi
+
+    cleanup_stale_pid "${BACKEND_PID_FILE}" || true
+
+    [[ -x "${BACKEND_BINARY}" ]] ||
+        die "Go backend binary does not exist. Run: $0 rebuild"
+
+    echo "[START] Go backend"
+    echo "[INFO] Listen address: ${BACKEND_HOST}:${BACKEND_PORT}"
+
+    (
+        cd "${BACKEND_DIR}"
+
+        nohup env \
+            HOST="${BACKEND_HOST}" \
+            PORT="${BACKEND_PORT}" \
+            "${BACKEND_BINARY}" \
+            >"${BACKEND_LOG}" 2>&1 &
+
+        echo $! > "${BACKEND_PID_FILE}"
+    )
+
+    sleep 1
+
+    local pid
+    pid="$(read_pid "${BACKEND_PID_FILE}")"
+
+    if ! pid_is_running "${pid}"; then
+        echo "[ERROR] Go backend failed to start"
+        echo "[ERROR] Log: ${BACKEND_LOG}"
+        tail -30 "${BACKEND_LOG}" 2>/dev/null || true
+        rm -f "${BACKEND_PID_FILE}"
+        return 1
+    fi
+
+    echo "[OK] Go backend started (PID ${pid})"
+}
+
+start_frontend() {
+    if frontend_running; then
+        local pid
+        pid="$(read_pid "${FRONTEND_PID_FILE}")"
+        echo "[OK] React/Vite frontend already running (PID ${pid})"
+        return 0
+    fi
+
+    cleanup_stale_pid "${FRONTEND_PID_FILE}" || true
+
+    require_command npm
+
+    [[ -f "${FRONTEND_DIR}/package.json" ]] ||
+        die "Frontend package.json not found: ${FRONTEND_DIR}/package.json"
+
+    echo "[START] React/Vite frontend"
+    echo "[INFO] Listen address: ${FRONTEND_HOST}:${FRONTEND_PORT}"
+
+    (
+        cd "${FRONTEND_DIR}"
+
+        nohup npm run dev -- \
+            --host "${FRONTEND_HOST}" \
+            --port "${FRONTEND_PORT}" \
+            >"${FRONTEND_LOG}" 2>&1 &
+
+        echo $! > "${FRONTEND_PID_FILE}"
+    )
+
+    sleep 1
+
+    local pid
+    pid="$(read_pid "${FRONTEND_PID_FILE}")"
+
+    if ! pid_is_running "${pid}"; then
+        echo "[ERROR] React/Vite frontend failed to start"
+        echo "[ERROR] Log: ${FRONTEND_LOG}"
+        tail -30 "${FRONTEND_LOG}" 2>/dev/null || true
+        rm -f "${FRONTEND_PID_FILE}"
+        return 1
+    fi
+
+    echo "[OK] React/Vite frontend started (PID ${pid})"
+}
+
+status_backend() {
+    local pid
+
+    if backend_running; then
+        pid="$(read_pid "${BACKEND_PID_FILE}")"
+
+        echo "[RUNNING] Go backend"
+        echo "          PID : ${pid}"
+        echo "          URL : http://${BACKEND_HOST}:${BACKEND_PORT}"
+        echo "          LOG : ${BACKEND_LOG}"
+        return 0
+    fi
+
+    if [[ -f "${BACKEND_PID_FILE}" ]]; then
+        echo "[STOPPED] Go backend (stale PID file removed)"
+        rm -f "${BACKEND_PID_FILE}"
+    else
+        echo "[STOPPED] Go backend"
+    fi
+
+    return 1
+}
+
+status_frontend() {
+    local pid
+
+    if frontend_running; then
+        pid="$(read_pid "${FRONTEND_PID_FILE}")"
+
+        echo "[RUNNING] React/Vite frontend"
+        echo "          PID : ${pid}"
+        echo "          URL : http://${FRONTEND_HOST}:${FRONTEND_PORT}"
+        echo "          LOG : ${FRONTEND_LOG}"
+        return 0
+    fi
+
+    if [[ -f "${FRONTEND_PID_FILE}" ]]; then
+        echo "[STOPPED] React/Vite frontend (stale PID file removed)"
+        rm -f "${FRONTEND_PID_FILE}"
+    else
+        echo "[STOPPED] React/Vite frontend"
+    fi
+
+    return 1
+}
+
+status_all() {
+    echo
+    echo "=================================================="
+    echo " DATABASE ASSESSMENT PLATFORM STATUS"
+    echo "=================================================="
+
+    local backend_status=0
+    local frontend_status=0
+
+    status_backend || backend_status=$?
+    echo
+    status_frontend || frontend_status=$?
+
+    echo
+    if [[ "${backend_status}" -eq 0 && "${frontend_status}" -eq 0 ]]; then
+        echo "[OK] All daemons are running"
+        return 0
+    fi
+
+    if [[ "${backend_status}" -eq 0 ]]; then
+        echo "[INFO] Go backend is running"
+    else
+        echo "[INFO] Go backend is stopped"
+    fi
+
+    if [[ "${frontend_status}" -eq 0 ]]; then
+        echo "[INFO] React/Vite frontend is running"
+    else
+        echo "[INFO] React/Vite frontend is stopped"
+    fi
+
+    return 1
+}
+
+rebuild_all() {
+    echo
+    echo "=================================================="
+    echo " REBUILD DATABASE ASSESSMENT PLATFORM"
+    echo "=================================================="
+
+    build_backend
+    build_frontend
+
+    echo
+    echo "[OK] Backend and frontend rebuild complete"
+}
+
+start_all() {
+    echo
+    echo "=================================================="
+    echo " START DATABASE ASSESSMENT PLATFORM"
+    echo "=================================================="
+
+    start_backend
+    start_frontend
+
+    echo
+    echo "[OK] Backend and frontend started"
+}
+
+stop_all() {
+    echo
+    echo "=================================================="
+    echo " STOP DATABASE ASSESSMENT PLATFORM"
+    echo "=================================================="
+
+    stop_frontend
+    stop_backend
+
+    echo
+    echo "[OK] Backend and frontend stopped"
+}
+
+restart_all() {
+    stop_all
+    start_all
+}
+
+usage() {
+    cat <<USAGE
+
+Usage:
+  $0 rebuild
+  $0 start
+  $0 stop
+  $0 restart
+  $0 status
+
+Commands:
+  rebuild   Build the Go backend and React frontend
+  start     Start the Go backend and React/Vite frontend
+  stop      Stop both daemons
+  restart   Stop and start both daemons
+  status    Show PID, URL and running state for both daemons
+
+Runtime files:
+  ${RUNTIME_DIR}/backend.pid
+  ${RUNTIME_DIR}/frontend.pid
+  ${BACKEND_LOG}
+  ${FRONTEND_LOG}
+
+Endpoints:
+  Go backend:       http://${BACKEND_HOST}:${BACKEND_PORT}
+  React/Vite:       http://${FRONTEND_HOST}:${FRONTEND_PORT}
+
+USAGE
+}
+
+main() {
+    local command="${1:-}"
+
+    case "${command}" in
+        rebuild)
+            rebuild_all
+            ;;
+        start)
+            start_all
+            ;;
+        stop)
+            stop_all
+            ;;
+        restart)
+            restart_all
+            ;;
+        status)
+            status_all
+            ;;
+        -h|--help|help)
+            usage
+            ;;
+        "")
+            usage
+            exit 1
+            ;;
+        *)
+            echo "[ERROR] Unknown command: ${command}"
+            usage
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"

@@ -1,0 +1,17 @@
+integrations:
+  - name: nri-postgresql
+    interval: 15s
+
+    env:
+      HOSTNAME: postgres-assessment
+      PORT: 5432
+      USERNAME: newrelic
+      PASSWORD: NewRelicPass123
+      DATABASE: assessmentdb
+
+      ENABLE_SSL: false
+      COLLECTION_LIST: '["assessmentdb"]'
+
+      ENABLE_QUERY_MONITORING: true
+      QUERY_MONITORING_RESPONSE_TIME_THRESHOLD: 500
+      QUERY_MONITORING_COUNT_THRESHOLD: 50

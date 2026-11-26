@@ -1,0 +1,37 @@
+id: mongodb
+
+name: MongoDB
+
+description: MongoDB assessment platform
+
+supports:
+
+  deploy: true
+  validate: true
+  destroy: true
+
+  assessment: true
+
+  workload: true
+
+  backup: true
+  restore: true
+  pitr: true
+
+observability:
+
+  pmm: true
+  newrelic: true
+  splunk: true
+
+scripts:
+
+  deploy: db-platform/mongodb/bootstrap/docker/deploy.sh
+  validate: db-platform/mongodb/bootstrap/docker/validate.sh
+  destroy: db-platform/mongodb/bootstrap/docker/destroy.sh
+
+  assessment: db-platform/mongodb/assessment/docker/run_assessment.sh
+
+  workload_start: db-platform/mongodb/workload/start.sh
+  workload_stop: db-platform/mongodb/workload/stop.sh
+  workload_status: db-platform/mongodb/workload/status.sh

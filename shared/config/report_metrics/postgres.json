@@ -1,0 +1,241 @@
+{
+ "database": "postgres",
+ "name": "PostgreSQL (CloudNativePG)",
+ "categories": {
+  "A": "Workload throughput",
+  "B": "Query performance",
+  "C": "Database health",
+  "D": "Infrastructure resources",
+  "E": "Storage and database activity"
+ },
+ "workload_tool": "pgbench (TPC-B like)",
+ "throughput_metric": "tps",
+ "metrics": [
+  {
+   "id": "tps",
+   "category": "A",
+   "label": "Transactions per second",
+   "unit": "tx/s",
+   "kind": "workload",
+   "field": "ops_per_sec",
+   "combine_nodes": "value",
+   "source": "pgbench (workload's own output)",
+   "method": "pgbench progress line, every 5 s"
+  },
+  {
+   "id": "commits_per_sec",
+   "category": "A",
+   "label": "Commits per second (server side)",
+   "unit": "tx/s",
+   "kind": "dbstats",
+   "field": "xact_commit_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database xact_commit",
+   "method": "change per second, all databases"
+  },
+  {
+   "id": "rollbacks_per_sec",
+   "category": "A",
+   "label": "Rollbacks per second",
+   "unit": "tx/s",
+   "kind": "dbstats",
+   "field": "xact_rollback_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database xact_rollback",
+   "method": "change per second"
+  },
+  {
+   "id": "rows_fetched_per_sec",
+   "category": "A",
+   "label": "Rows fetched per second",
+   "unit": "rows/s",
+   "kind": "dbstats",
+   "field": "tup_fetched_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database tup_fetched",
+   "method": "change per second"
+  },
+  {
+   "id": "rows_inserted_per_sec",
+   "category": "A",
+   "label": "Rows inserted per second",
+   "unit": "rows/s",
+   "kind": "dbstats",
+   "field": "tup_inserted_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database tup_inserted",
+   "method": "change per second"
+  },
+  {
+   "id": "rows_updated_per_sec",
+   "category": "A",
+   "label": "Rows updated per second",
+   "unit": "rows/s",
+   "kind": "dbstats",
+   "field": "tup_updated_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database tup_updated",
+   "method": "change per second"
+  },
+  {
+   "id": "rows_deleted_per_sec",
+   "category": "A",
+   "label": "Rows deleted per second",
+   "unit": "rows/s",
+   "kind": "dbstats",
+   "field": "tup_deleted_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database tup_deleted",
+   "method": "change per second"
+  },
+  {
+   "id": "latency_avg_ms",
+   "category": "B",
+   "label": "Transaction latency, average",
+   "unit": "ms",
+   "kind": "workload",
+   "field": "latency_ms",
+   "combine_nodes": "value",
+   "source": "pgbench",
+   "method": "pgbench 'lat' per 5 s interval"
+  },
+  {
+   "id": "latency_stddev_ms",
+   "category": "B",
+   "label": "Transaction latency, standard deviation",
+   "unit": "ms",
+   "kind": "workload",
+   "field": "latency_stddev_ms",
+   "combine_nodes": "value",
+   "source": "pgbench",
+   "method": "pgbench 'stddev'"
+  },
+  {
+   "id": "workload_errors",
+   "category": "C",
+   "label": "Workload failed transactions",
+   "unit": "transactions",
+   "kind": "workload",
+   "field": "errors",
+   "combine_nodes": "value",
+   "source": "pgbench",
+   "method": "pgbench 'failed'"
+  },
+  {
+   "id": "connections",
+   "category": "C",
+   "label": "Backends connected (primary)",
+   "unit": "connections",
+   "kind": "dbstats",
+   "field": "numbackends",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database numbackends",
+   "method": "gauge on the primary"
+  },
+  {
+   "id": "cache_hit_pct",
+   "category": "C",
+   "label": "Buffer cache hit ratio",
+   "unit": "%",
+   "kind": "dbstats",
+   "field": "cache_hit_pct",
+   "combine_nodes": "avg",
+   "source": "pg_stat_database blks_hit / (hit + read)",
+   "method": "per sample"
+  },
+  {
+   "id": "deadlocks_per_sec",
+   "category": "C",
+   "label": "Deadlocks per second",
+   "unit": "deadlocks/s",
+   "kind": "dbstats",
+   "field": "deadlocks_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database deadlocks",
+   "method": "change per second"
+  },
+  {
+   "id": "blocks_read_per_sec",
+   "category": "E",
+   "label": "Blocks read from disk per second",
+   "unit": "blocks/s",
+   "kind": "dbstats",
+   "field": "blks_read_per_sec",
+   "combine_nodes": "sum",
+   "source": "pg_stat_database blks_read",
+   "method": "change per second (8 KiB blocks)"
+  },
+  {
+   "id": "db_cpu_cores",
+   "category": "D",
+   "label": "Database CPU (all nodes)",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "CPU per container, summed over the database pods",
+   "scale": 0.001,
+   "containers": [
+    "postgres"
+   ]
+  },
+  {
+   "id": "db_memory_mib",
+   "category": "D",
+   "label": "Database memory (all nodes)",
+   "unit": "MiB",
+   "kind": "resources",
+   "field": "memory_mib",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "memory per container, summed over the database pods",
+   "containers": [
+    "postgres"
+   ]
+  },
+  {
+   "id": "db_cpu_cores_per_pod_max",
+   "category": "D",
+   "label": "Busiest database pod CPU",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "max",
+   "source": "kubectl top (metrics server)",
+   "method": "highest single database container",
+   "scale": 0.001,
+   "containers": [
+    "postgres"
+   ]
+  }
+ ],
+ "not_collected": [
+  {
+   "item": "p95 / p99 latency",
+   "category": "B",
+   "reason": "pgbench progress reports average and standard deviation only"
+  },
+  {
+   "item": "Slow queries / query analytics",
+   "category": "B",
+   "reason": "pg_stat_statements is not read by RunShore yet"
+  },
+  {
+   "item": "Maximum connections and % used",
+   "category": "C",
+   "reason": "max_connections is not collected yet"
+  },
+  {
+   "item": "Return to a baseline after the workload",
+   "category": "F",
+   "reason": "the sampler stops with the workload"
+  },
+  {
+   "item": "Workload generator CPU",
+   "category": "D",
+   "reason": "the workload runs inside the database pod, so its CPU cannot be separated"
+  }
+ ],
+ "about": "Metric map for the Workload Report (dbplat-workload-report). Each metric names the sampler kind and field it reads, how nodes are combined, its unit and source. not_collected lists what the report cannot show yet, and why."
+}

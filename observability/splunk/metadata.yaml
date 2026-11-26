@@ -1,0 +1,12 @@
+id: splunk
+type: observability
+name: Splunk
+
+capabilities:
+
+  monitor:
+    deploy: true
+    validate: true
+    destroy: true
+
+  registration: {}

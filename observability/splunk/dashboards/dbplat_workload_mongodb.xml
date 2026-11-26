@@ -1,0 +1,139 @@
+<form version="1.1" theme="dark">
+  <label>Workload - MongoDB</label>
+  <description>Same layout for every database (dbplat-workload-dashboards). Built by observability/splunk/dashboards/build_workload_dashboards.py. Times are UTC.</description>
+  <search id="wl">
+    <query>index=main sourcetype="dbplat:workload" database="mongodb" | fields _time ops_per_sec latency_ms errors</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+    <refresh>30s</refresh><refreshType>delay</refreshType>
+  </search>
+  <search id="st">
+    <query>index=main sourcetype="dbplat:dbstats" database="mongodb" | eval reads=coalesce(query_per_sec,0)+coalesce(getmore_per_sec,0), writes=coalesce(insert_per_sec,0)+coalesce(update_per_sec,0)+coalesce(delete_per_sec,0), conns=connections | fields _time node reads writes conns</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+    <refresh>30s</refresh><refreshType>delay</refreshType>
+  </search>
+  <search id="rs">
+    <query>index=main sourcetype="dbplat:resources" database="mongodb" | fields _time pod container cpu_millicores memory_mib</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+    <refresh>30s</refresh><refreshType>delay</refreshType>
+  </search>
+  <fieldset submitButton="false">
+    <input type="time" token="t">
+      <label>Time range</label>
+      <default><earliest>-15m</earliest><latest>now</latest></default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>Ops/sec now</title>
+      <single>
+        <search base="wl"><query>where _time &gt;= relative_time(now(), "-2m") | stats latest(ops_per_sec) as v | eval v=round(v,0)</query></search>
+        <option name="underLabel">last reading</option>
+        <option name="rangeColors">["0xdc4e41","0x53a051"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Latency now (ms)</title>
+      <single>
+        <search base="wl"><query>where _time &gt;= relative_time(now(), "-2m") | stats latest(latency_ms) as v | eval v=round(v,1)</query></search>
+        <option name="underLabel">average</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Errors (last 5 min)</title>
+      <single>
+        <search base="wl"><query>where _time &gt;= relative_time(now(), "-5m") | stats sum(errors) as v | fillnull value=0 v</query></search>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Connections now</title>
+      <single>
+        <search base="st"><query>where _time &gt;= relative_time(now(), "-3m") | stats latest(conns) as c by node | stats sum(c) as v</query></search>
+        <option name="underLabel">all nodes</option>
+      </single>
+    </panel>
+    <panel>
+      <title>CPU now (cores)</title>
+      <single>
+        <search base="rs"><query>where _time &gt;= relative_time(now(), "-3m") | stats latest(cpu_millicores) as m by pod container | stats sum(m) as v | eval v=round(v/1000,2)</query></search>
+        <option name="underLabel">all containers</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Memory now (GiB)</title>
+      <single>
+        <search base="rs"><query>where _time &gt;= relative_time(now(), "-3m") | stats latest(memory_mib) as m by pod container | stats sum(m) as v | eval v=round(v/1024,2)</query></search>
+        <option name="underLabel">all containers</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Throughput (ops/sec)</title>
+      <chart>
+        <search base="wl"><query>timechart span=30s avg(ops_per_sec) as ops_per_sec</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Latency (ms, average)</title>
+      <chart>
+        <search base="wl"><query>timechart span=30s avg(latency_ms) as latency_ms</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Reads and writes per second (all nodes)</title>
+      <chart>
+        <search base="st"><query>bin _time span=1m | stats avg(reads) as r avg(writes) as w by _time node | timechart span=1m sum(r) as reads sum(w) as writes</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>CPU by pod (cores)</title>
+      <chart>
+        <search base="rs"><query>bin _time span=1m | stats avg(cpu_millicores) as m by _time pod container | stats sum(m) as m by _time pod | eval cores=round(m/1000,2) | timechart span=1m sum(cores) by pod</query></search>
+        <option name="charting.chart">area</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+        <option name="charting.chart.stackMode">stacked</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Memory by pod (MiB)</title>
+      <chart>
+        <search base="rs"><query>bin _time span=1m | stats avg(memory_mib) as m by _time pod container | stats sum(m) as m by _time pod | timechart span=1m sum(m) by pod</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Connections over time</title>
+      <chart>
+        <search base="st"><query>bin _time span=1m | stats avg(conns) as c by _time node | timechart span=1m sum(c) as connections</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+  </row>
+</form>

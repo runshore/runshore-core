@@ -1,0 +1,195 @@
+<form version="1.1" theme="dark">
+  <label>Database platform - live overview</label>
+  <description>Workload, database internals and CPU/memory for every deployed database. Four searches feed every panel (changing the time or database reruns 4 searches, not 17). Times are UTC.</description>
+  <!-- dbplat-dashboard-fast: base searches + post-processing -->
+  <search id="wl">
+    <query>index=main sourcetype="dbplat:workload" database="$db$" | fields _time database ops_per_sec latency_ms errors</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+    <refresh>30s</refresh><refreshType>delay</refreshType>
+  </search>
+  <search id="st">
+    <query>index=main sourcetype="dbplat:dbstats" database="$db$" | fields _time database node state wsrep_cluster_size threads_connected threads_running questions_per_sec innodb_rows_read_per_sec innodb_rows_inserted_per_sec innodb_rows_updated_per_sec innodb_rows_deleted_per_sec buffer_pool_hit_pct innodb_buffer_pool_pages_dirty wsrep_local_recv_queue wsrep_local_send_queue wsrep_flow_control_paused innodb_row_lock_waits_per_sec xact_commit_per_sec tup_fetched_per_sec tup_inserted_per_sec tup_updated_per_sec cache_hit_pct insert_per_sec query_per_sec update_per_sec delete_per_sec command_per_sec cpu_busy_per_sec io_busy_per_sec total_read_per_sec total_write_per_sec</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+    <refresh>30s</refresh><refreshType>delay</refreshType>
+  </search>
+  <search id="rs">
+    <query>index=main sourcetype="dbplat:resources" database="$db$" | fields _time database pod container cpu_millicores memory_mib</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+    <refresh>30s</refresh><refreshType>delay</refreshType>
+  </search>
+  <search id="lg">
+    <query>index=main sourcetype="mysql:pxc" (Warning OR ERROR) | rex field=_raw "\[(?&lt;severity&gt;Warning|ERROR)\] \[(?&lt;code&gt;[^\]]+)\] \[(?&lt;subsystem&gt;[^\]]+)\] (?&lt;message&gt;[^\"\\\\]{0,200})" | where isnotnull(severity) | fields _time severity subsystem message</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+    <refresh>30s</refresh><refreshType>delay</refreshType>
+  </search>
+  <fieldset submitButton="false">
+    <input type="time" token="t">
+      <label>Time range</label>
+      <default><earliest>-30m</earliest><latest>now</latest></default>
+    </input>
+    <input type="dropdown" token="db">
+      <label>Database</label>
+      <choice value="*">All</choice>
+      <choice value="mysql">MySQL</choice>
+      <choice value="postgres">PostgreSQL</choice>
+      <choice value="mongodb">MongoDB</choice>
+      <choice value="sybase">Sybase</choice>
+      <default>*</default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>Workload now (ops/sec)</title>
+      <single>
+        <search base="wl"><query>where _time &gt;= relative_time(now(), "-2m") | stats latest(ops_per_sec) as now by database | stats sum(now) as total | eval total=round(total,0)</query></search>
+        <option name="rangeColors">["0xdc4e41","0x53a051"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Workload errors (last 5 min)</title>
+      <single>
+        <search base="wl"><query>where _time &gt;= relative_time(now(), "-5m") | stats sum(errors) as errors | fillnull value=0 errors</query></search>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Database CPU now (cores)</title>
+      <single>
+        <search base="rs"><query>where _time &gt;= relative_time(now(), "-3m") | stats latest(cpu_millicores) as m by pod container | stats sum(m) as cores | eval cores=round(cores/1000,2)</query></search>
+      </single>
+    </panel>
+    <panel>
+      <title>Database memory now (GiB)</title>
+      <single>
+        <search base="rs"><query>where _time &gt;= relative_time(now(), "-3m") | stats latest(memory_mib) as m by pod container | stats sum(m) as gib | eval gib=round(gib/1024,2)</query></search>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Workload throughput by database (ops/sec)</title>
+      <chart>
+        <search base="wl"><query>timechart span=30s avg(ops_per_sec) by database</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Workload latency by database (ms; MySQL = 95th percentile)</title>
+      <chart>
+        <search base="wl"><query>timechart span=30s avg(latency_ms) by database</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>CPU by pod (cores)</title>
+      <chart>
+        <search base="rs"><query>bin _time span=1m | stats avg(cpu_millicores) as m by _time pod container | stats sum(m) as m by _time pod | eval cores=round(m/1000,2) | timechart span=1m sum(cores) by pod</query></search>
+        <option name="charting.chart">area</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Memory by pod (MiB)</title>
+      <chart>
+        <search base="rs"><query>bin _time span=1m | stats avg(memory_mib) as m by _time pod container | stats sum(m) as m by _time pod | timechart span=1m sum(m) by pod</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>MySQL InnoDB rows per second (all nodes, log scale)</title>
+      <chart>
+        <search base="st"><query>search database=mysql | bin _time span=1m | stats avg(innodb_rows_read_per_sec) as read avg(innodb_rows_inserted_per_sec) as inserted avg(innodb_rows_updated_per_sec) as updated avg(innodb_rows_deleted_per_sec) as deleted by _time node | timechart span=1m sum(read) as read sum(inserted) as inserted sum(updated) as updated sum(deleted) as deleted</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.axisY.scale">log</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>MySQL buffer pool: hit % and dirty pages</title>
+      <chart>
+        <search base="st"><query>search database=mysql | timechart span=1m avg(buffer_pool_hit_pct) as hit_pct max(innodb_buffer_pool_pages_dirty) as dirty_pages</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisY2.enabled">1</option>
+        <option name="charting.chart.overlayFields">dirty_pages</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>MySQL queries/sec per node</title>
+      <chart>
+        <search base="st"><query>search database=mysql | timechart span=1m avg(questions_per_sec) by node</query></search>
+        <option name="charting.chart">column</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>MySQL Galera health: queues, flow control, row-lock waits</title>
+      <chart>
+        <search base="st"><query>search database=mysql | timechart span=1m max(wsrep_local_recv_queue) as recv_queue max(wsrep_local_send_queue) as send_queue max(wsrep_flow_control_paused) as flow_control_paused avg(innodb_row_lock_waits_per_sec) as lock_waits_per_sec</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>MySQL node state now</title>
+      <table>
+        <search base="st"><query>search database=mysql | where _time &gt;= relative_time(now(), "-2m") | stats latest(state) as state latest(wsrep_cluster_size) as cluster_size latest(threads_connected) as connected latest(threads_running) as running latest(questions_per_sec) as qps by node | eval qps=round(qps,0)</query></search>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>PostgreSQL: commits and rows per second</title>
+      <chart>
+        <search base="st"><query>search database=postgres | timechart span=1m avg(xact_commit_per_sec) as commits avg(tup_fetched_per_sec) as fetched avg(tup_inserted_per_sec) as inserted avg(tup_updated_per_sec) as updated avg(cache_hit_pct) as cache_hit_pct</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>MongoDB: operations per second (all members)</title>
+      <chart>
+        <search base="st"><query>search database=mongodb | bin _time span=1m | stats avg(insert_per_sec) as insert avg(query_per_sec) as query avg(update_per_sec) as update avg(delete_per_sec) as delete avg(command_per_sec) as command by _time node | timechart span=1m sum(insert) as insert sum(query) as query sum(update) as update sum(delete) as delete sum(command) as command</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Sybase ASE: CPU / IO busy and I/O per second</title>
+      <chart>
+        <search base="st"><query>search database=sybase | timechart span=1m avg(cpu_busy_per_sec) as cpu_busy avg(io_busy_per_sec) as io_busy avg(total_read_per_sec) as reads avg(total_write_per_sec) as writes</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>MySQL log: warnings and errors over time</title>
+      <chart>
+        <search base="lg"><query>timechart span=1m count by severity</query></search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>MySQL log: latest warnings and errors</title>
+      <table>
+        <search base="lg"><query>sort - _time | head 15 | table _time severity subsystem message</query></search>
+      </table>
+    </panel>
+  </row>
+</form>

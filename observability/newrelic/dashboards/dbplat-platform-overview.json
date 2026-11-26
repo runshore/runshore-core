@@ -1,0 +1,247 @@
+{
+ "name": "Platform Overview",
+ "database": "*",
+ "label": "all databases",
+ "kind": "overview",
+ "up": "",
+ "description": "Same one-screen summary in New Relic, PMM and Splunk (dbplat-platform-overview). Built by observability/newrelic/dashboards/build_platform_overview.py.",
+ "pages": [
+  {
+   "name": "Overview",
+   "widgets": [
+    {
+     "title": "PostgreSQL - ops/sec now",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`db.commitsPerSecond`) + average(`db.rollbacksPerSecond`) AS `_ops_per_sec` FROM PostgresqlDatabaseSample FACET entityName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(`db.commitsPerSecond`) + average(`db.rollbacksPerSecond`) AS `ops_per_sec` FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "label": "PostgreSQL"
+    },
+    {
+     "title": "MySQL - ops/sec now",
+     "viz": "viz.billboard",
+     "column": 4,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.queriesPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(`query.queriesPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.questionsPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(`query.questionsPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "label": "MySQL"
+    },
+    {
+     "title": "MongoDB - ops/sec now",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT derivative(mongodb_ss_opcounters, 1 second) AS `_ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') FACET legacy_op_type LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT derivative(mongodb_ss_opcounters, 1 second) AS `ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "label": "MongoDB"
+    },
+    {
+     "title": "Sybase ASE - ops/sec now",
+     "viz": "viz.billboard",
+     "column": 10,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' SINCE 5 minutes ago",
+       "probe": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "label": "Sybase ASE"
+    },
+    {
+     "title": "PostgreSQL - last test result",
+     "viz": "viz.table",
+     "column": 1,
+     "row": 4,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT latest(outcome) AS result FROM DbplatTestResult WHERE database = 'postgres' AND `check` = 'OVERALL' FACET test SINCE 1 month ago",
+       "probe": "SELECT count(*) FROM DbplatTestResult WHERE database = 'postgres' SINCE 1 month ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM DbplatTestResult WHERE database = 'postgres' SINCE 1 month ago",
+     "label": "PostgreSQL"
+    },
+    {
+     "title": "MySQL - last test result",
+     "viz": "viz.table",
+     "column": 4,
+     "row": 4,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT latest(outcome) AS result FROM DbplatTestResult WHERE database = 'mysql' AND `check` = 'OVERALL' FACET test SINCE 1 month ago",
+       "probe": "SELECT count(*) FROM DbplatTestResult WHERE database = 'mysql' SINCE 1 month ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM DbplatTestResult WHERE database = 'mysql' SINCE 1 month ago",
+     "label": "MySQL"
+    },
+    {
+     "title": "MongoDB - last test result",
+     "viz": "viz.table",
+     "column": 7,
+     "row": 4,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT latest(outcome) AS result FROM DbplatTestResult WHERE database = 'mongodb' AND `check` = 'OVERALL' FACET test SINCE 1 month ago",
+       "probe": "SELECT count(*) FROM DbplatTestResult WHERE database = 'mongodb' SINCE 1 month ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM DbplatTestResult WHERE database = 'mongodb' SINCE 1 month ago",
+     "label": "MongoDB"
+    },
+    {
+     "title": "Sybase ASE - last test result",
+     "viz": "viz.table",
+     "column": 10,
+     "row": 4,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT latest(outcome) AS result FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' FACET test SINCE 1 month ago",
+       "probe": "SELECT count(*) FROM DbplatTestResult WHERE database = 'sybase' SINCE 1 month ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM DbplatTestResult WHERE database = 'sybase' SINCE 1 month ago",
+     "label": "Sybase ASE"
+    },
+    {
+     "title": "PostgreSQL - throughput (ops/sec)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`db.commitsPerSecond`) + average(`db.rollbacksPerSecond`) AS `_ops_per_sec` FROM PostgresqlDatabaseSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`db.commitsPerSecond`) + average(`db.rollbacksPerSecond`) AS `ops_per_sec` FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "label": "PostgreSQL"
+    },
+    {
+     "title": "MySQL - throughput (ops/sec)",
+     "viz": "viz.line",
+     "column": 4,
+     "row": 7,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.queriesPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`query.queriesPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.questionsPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`query.questionsPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "label": "MySQL"
+    },
+    {
+     "title": "MongoDB - throughput (ops/sec)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT derivative(mongodb_ss_opcounters, 1 second) AS `_ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') FACET legacy_op_type TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT derivative(mongodb_ss_opcounters, 1 second) AS `ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "label": "MongoDB"
+    },
+    {
+     "title": "Sybase ASE - throughput (ops/sec)",
+     "viz": "viz.line",
+     "column": 10,
+     "row": 7,
+     "width": 3,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes",
+       "probe": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "label": "Sybase ASE"
+    },
+    {
+     "title": "CPU by database (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') FACET namespaceName, podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET namespaceName TIMESERIES 1 minute",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago",
+     "label": "these databases"
+    },
+    {
+     "title": "Memory by database (GiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_gib`) AS `gib` FROM (SELECT average(memoryWorkingSetBytes) / 1073741824 AS `_gib` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') FACET namespaceName, podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET namespaceName TIMESERIES 1 minute",
+       "probe": "SELECT average(memoryWorkingSetBytes) / 1073741824 AS `gib` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago"
+      }
+     ],
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago",
+     "label": "these databases"
+    }
+   ]
+  }
+ ]
+}

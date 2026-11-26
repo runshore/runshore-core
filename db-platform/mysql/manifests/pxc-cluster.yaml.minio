@@ -1,0 +1,68 @@
+apiVersion: pxc.percona.com/v1
+kind: PerconaXtraDBCluster
+metadata:
+  name: pxc-db
+  namespace: mysql
+spec:
+  crVersion: "1.17.0"
+  secretsName: pxc-db-secrets
+  unsafeFlags:
+    tls: true
+  tls:
+    enabled: false
+  pmm:
+    enabled: true
+    serverHost: pmm-service.pmm.svc.cluster.local
+    image: percona/pmm-client:2
+  pxc:
+    size: 3
+    image: percona/percona-xtradb-cluster:8.0
+    autoRecovery: true
+    resources:
+      requests:
+        memory: 1Gi
+        cpu: 500m
+      limits:
+        memory: 2Gi
+        cpu: 1
+    volumeSpec:
+      persistentVolumeClaim:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 20Gi
+  haproxy:
+    enabled: true
+    size: 2
+    image: percona/haproxy:2.8.26
+    resources:
+      requests:
+        memory: 256Mi
+        cpu: 250m
+      limits:
+        memory: 512Mi
+        cpu: 500m
+  backup:
+    image: percona/percona-xtradb-cluster-operator:1.17.0-pxc8.0-backup-pxb8.0.35
+    pitr:
+      enabled: true
+      storageName: minio-backup
+    storages:
+      minio-backup:
+        type: s3
+        # Real field location per the CRD (kubectl explain
+        # pxc.spec.backup.storages) -- resources is a sibling of s3/type
+        # here, not nested under backup directly.
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1"
+        s3:
+          bucket: mysql-backups
+          credentialsSecret: mysql-backup-minio-creds
+          region: eu-west-2
+          endpointUrl: http://minio.mysql.svc.cluster.local:9000

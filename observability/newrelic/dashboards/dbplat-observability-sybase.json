@@ -1,0 +1,399 @@
+{
+ "name": "K8s - SYBASE Database Observability (homelab-cluster)",
+ "database": "sybase",
+ "label": "Sybase ASE",
+ "kind": "observability",
+ "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+ "description": "Sybase ASE database and its pods (dbplat-more-dashboards). Built by observability/newrelic/dashboards/build_observability_dashboards.py.",
+ "pages": [
+  {
+   "name": "K8s - Database Observability (homelab-cluster)",
+   "widgets": [
+    {
+     "title": "Connections now",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(connections) AS 'Connections' FROM SYBASE WHERE queryName = 'monState' SINCE 5 minutes ago",
+       "probe": "SELECT latest(connections) AS 'Connections' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Transactions/s (15 min)",
+     "viz": "viz.billboard",
+     "column": 4,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' FROM SYBASE WHERE queryName = 'monState' SINCE 15 minutes ago",
+       "probe": "SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Data cache hit (%)",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' SINCE 15 minutes ago",
+       "probe": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Deadlocks and lock waits (15 min)",
+     "viz": "viz.billboard",
+     "column": 10,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(numdeadlocks) - min(numdeadlocks) AS 'Deadlocks', max(lockwaits) - min(lockwaits) AS 'Lock waits' FROM SYBASE WHERE queryName = 'monState' SINCE 15 minutes ago",
+       "probe": "SELECT max(numdeadlocks) - min(numdeadlocks) AS 'Deadlocks', max(lockwaits) - min(lockwaits) AS 'Lock waits' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections monitoring",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(connections) AS 'Connections' FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT latest(connections) AS 'Connections' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Failed transactions (rollbacks/min)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(rollbacks, 1 minute) AS 'Rollbacks/min' FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(rollbacks, 1 minute) AS 'Rollbacks/min' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Detect heavy query load (statements/min)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(selects, 1 minute) AS 'SELECT', derivative(inserts, 1 minute) AS 'INSERT', derivative(updates, 1 minute) AS 'UPDATE', derivative(deletes, 1 minute) AS 'DELETE' FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(selects, 1 minute) AS 'SELECT', derivative(inserts, 1 minute) AS 'INSERT', derivative(updates, 1 minute) AS 'UPDATE', derivative(deletes, 1 minute) AS 'DELETE' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Table scans vs index access (/min)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(tableaccesses, 1 minute) AS 'Table accesses (scans)', derivative(indexaccesses, 1 minute) AS 'Index accesses' FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(tableaccesses, 1 minute) AS 'Table accesses (scans)', derivative(indexaccesses, 1 minute) AS 'Index accesses' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Data cache hit (%) over time",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Transaction log flushes (/min)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(ulcflushes, 1 minute) AS 'ULC flushes', derivative(ulcflushfull, 1 minute) AS 'ULC full flushes' FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(ulcflushes, 1 minute) AS 'ULC flushes', derivative(ulcflushfull, 1 minute) AS 'ULC full flushes' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Locks held by type (per sample)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT count(*) FROM SYBASE WHERE queryName = 'monLocks' FACET locktype TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT count(*) FROM SYBASE WHERE queryName = 'monLocks' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Blocked sessions",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT uniqueCount(spid) AS 'Blocked sessions' FROM SYBASE WHERE queryName = 'monLocks' AND blockedby > 0 TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT count(*) FROM SYBASE WHERE queryName = 'monLocks' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Top sessions by CPU (last 5 min)",
+     "viz": "viz.table",
+     "column": 1,
+     "row": 16,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(cputime) AS 'CPU ms', latest(waittime) AS 'Wait ms', latest(logicalreads) AS 'Logical reads', latest(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessActivity' FACET spid SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT latest(cputime) AS 'CPU ms', latest(waittime) AS 'Wait ms', latest(logicalreads) AS 'Logical reads', latest(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessActivity' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Most read tables (last 5 min)",
+     "viz": "viz.table",
+     "column": 7,
+     "row": 16,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(logicalreads) AS 'Logical reads', max(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessObject' FACET dbname, objectname SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT max(logicalreads) AS 'Logical reads', max(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessObject' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Engine threads busy (%)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 19,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 * derivative(busyticks, 1 minute) / derivative(totalticks, 1 minute) AS 'Busy %' FROM SYBASE WHERE queryName = 'monThread' FACET threadid TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT 100 * derivative(busyticks, 1 minute) / derivative(totalticks, 1 minute) AS 'Busy %' FROM SYBASE WHERE queryName = 'monThread' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Network (KiB/s)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 19,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(bytessent, 1 second) / 1024 AS 'Sent', derivative(bytesreceived, 1 second) / 1024 AS 'Received' FROM SYBASE WHERE queryName = 'monNetworkIO' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(bytessent, 1 second) / 1024 AS 'Sent', derivative(bytesreceived, 1 second) / 1024 AS 'Received' FROM SYBASE WHERE queryName = 'monNetworkIO' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "tempdb activity (/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 22,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(logicalreads, 1 second) AS 'Logical reads', derivative(pageswritten, 1 second) AS 'Pages written' FROM SYBASE WHERE queryName = 'monTempdbActivity' FACET dbname TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(logicalreads, 1 second) AS 'Logical reads', derivative(pageswritten, 1 second) AS 'Pages written' FROM SYBASE WHERE queryName = 'monTempdbActivity' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Time per server operation (ms/s)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 22,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(executiontime, 1 second) FROM SYBASE WHERE queryName = 'monSysExecutionTime' FACET operationname TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(executiontime, 1 second) FROM SYBASE WHERE queryName = 'monSysExecutionTime' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Pod CPU usage (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 25,
+     "width": 3,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT average(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Pod memory usage (MiB)",
+     "viz": "viz.line",
+     "column": 4,
+     "row": 25,
+     "width": 3,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(memoryWorkingSetBytes) / 1048576 FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT average(memoryWorkingSetBytes) / 1048576 FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Pod restarts (last day)",
+     "viz": "viz.bar",
+     "column": 7,
+     "row": 25,
+     "width": 3,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(restartCount) FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName SINCE 1 day ago",
+       "probe": "SELECT max(restartCount) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Pod status",
+     "viz": "viz.table",
+     "column": 10,
+     "row": 25,
+     "width": 3,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(status) AS 'Status' FROM K8sPodSample WHERE namespaceName = 'sybase' FACET podName SINCE 10 minutes ago",
+       "probe": "SELECT count(*) FROM K8sPodSample WHERE namespaceName = 'sybase' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Kubernetes (resource pressure)",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 28,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(cpuUsedCores) AS 'cores' FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT average(cpuUsedCores) AS 'cores' FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Pod CPU (top consumers, all namespaces)",
+     "viz": "viz.bar",
+     "column": 7,
+     "row": 28,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(cpuUsedCores) FROM K8sContainerSample FACET podName SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT average(cpuUsedCores) FROM K8sContainerSample SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

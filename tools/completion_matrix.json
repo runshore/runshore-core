@@ -1,0 +1,275 @@
+{
+  "categories": {
+    "deploy": {
+      "label": "Deploy",
+      "databases": {
+        "mongodb": {
+          "docker": "untested",
+          "kubernetes": "pass",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "pass"
+        },
+        "mysql": {
+          "docker": "untested",
+          "kubernetes": "pass",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "postgres": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "pass"
+        },
+        "sybase": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        }
+      }
+    },
+    "destroy": {
+      "label": "Destroy",
+      "databases": {
+        "mongodb": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "mysql": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "postgres": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "sybase": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        }
+      }
+    },
+    "validate": {
+      "label": "Validate",
+      "databases": {
+        "mongodb": {
+          "docker": "untested",
+          "kubernetes": "pass",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "pass"
+        },
+        "mysql": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "postgres": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "sybase": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        }
+      }
+    },
+    "register": {
+      "label": "Register (observability)",
+      "databases": {
+        "mongodb": {
+          "docker": "untested",
+          "kubernetes": "pass",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "pass"
+        },
+        "mysql": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "postgres": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "sybase": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        }
+      }
+    },
+    "unregister": {
+      "label": "Unregister",
+      "databases": {
+        "mongodb": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "mysql": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "postgres": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "sybase": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        }
+      }
+    },
+    "workload": {
+      "label": "Workload (start/stop/status)",
+      "databases": {
+        "mongodb": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "mysql": {
+          "docker": "untested",
+          "kubernetes": "pass",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "postgres": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "sybase": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        }
+      }
+    },
+    "assessment": {
+      "label": "Assessment (backup/PITR)",
+      "databases": {
+        "mongodb": {
+          "docker": "untested",
+          "kubernetes": "pass",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "pass"
+        },
+        "mysql": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        },
+        "postgres": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "fail"
+        },
+        "sybase": {
+          "docker": "untested",
+          "kubernetes": "untested",
+          "vm": "untested",
+          "aws": "untested",
+          "azure": "untested",
+          "gcp": "untested"
+        }
+      }
+    }
+  },
+  "scopes": [
+    "docker",
+    "kubernetes",
+    "vm",
+    "aws",
+    "azure",
+    "gcp"
+  ],
+  "notes": {
+    "register:mongodb": "PMM: pass (local + GCP). New Relic: registered on GCP but monitor-user creation silently failed on an Unauthorized error the script didn't catch -- needs re-verification.",
+    "assessment:postgres": "GCP: stuck in walArchivingFailing phase -- backup never completes, root cause not yet found (likely GCS credential/permission issue)."
+  }
+}

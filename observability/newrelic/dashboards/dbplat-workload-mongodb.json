@@ -1,0 +1,224 @@
+{
+ "name": "Workload - MongoDB",
+ "database": "mongodb",
+ "label": "MongoDB",
+ "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+ "description": "Same layout for every database (dbplat-workload-dashboards). Built by observability/newrelic/dashboards/build_workload_dashboards.py.",
+ "pages": [
+  {
+   "name": "Workload",
+   "widgets": [
+    {
+     "title": "Ops/sec now",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT derivative(mongodb_ss_opcounters, 1 second) AS `_ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') FACET legacy_op_type LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT derivative(mongodb_ss_opcounters, 1 second) AS `ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Latency now (ms)",
+     "viz": "viz.billboard",
+     "column": 3,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(mongodb_ss_opLatencies_latency, 1 second) / derivative(mongodb_ss_opLatencies_ops, 1 second) / 1000 AS `write_latency_ms` FROM Metric WHERE rs_state = '1' AND op_type = 'writes' SINCE 5 minutes ago",
+       "probe": "SELECT derivative(mongodb_ss_opLatencies_latency, 1 second) / derivative(mongodb_ss_opLatencies_ops, 1 second) / 1000 AS `write_latency_ms` FROM Metric WHERE rs_state = '1' AND op_type = 'writes' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Errors/sec now",
+     "viz": "viz.billboard",
+     "column": 5,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_errors_per_sec`) AS `errors_per_sec` FROM (SELECT derivative(mongodb_ss_asserts, 1 second) AS `_errors_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_asserts' AND assert_type IS NOT NULL FACET assert_type LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT derivative(mongodb_ss_asserts, 1 second) AS `errors_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_asserts' AND assert_type IS NOT NULL SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections now",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_connections`) AS `connections` FROM (SELECT average(mongodb_ss_connections) AS `_connections` FROM Metric WHERE conn_type = 'current' FACET instance LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(mongodb_ss_connections) AS `connections` FROM Metric WHERE conn_type = 'current' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT average(mongodb_ss_connections) AS `connections` FROM Metric WHERE conn_type = 'current' SINCE 5 minutes ago",
+       "probe": "SELECT average(mongodb_ss_connections) AS `connections` FROM Metric WHERE conn_type = 'current' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU now (cores)",
+     "viz": "viz.billboard",
+     "column": 9,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM K8sContainerSample WHERE namespaceName = 'mongodb' FACET podName, containerName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM K8sContainerSample WHERE namespaceName = 'mongodb' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' FACET name LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory now (GiB)",
+     "viz": "viz.billboard",
+     "column": 11,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_gib`) AS `gib` FROM (SELECT average(memoryWorkingSetBytes) / 1073741824 AS `_gib` FROM K8sContainerSample WHERE namespaceName = 'mongodb' FACET podName, containerName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(memoryWorkingSetBytes) / 1073741824 AS `gib` FROM K8sContainerSample WHERE namespaceName = 'mongodb' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_gib`) AS `gib` FROM (SELECT average(memoryUsageBytes) / 1073741824 AS `_gib` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' FACET name LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(memoryUsageBytes) / 1073741824 AS `gib` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Throughput (ops/sec)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 4,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT derivative(mongodb_ss_opcounters, 1 second) AS `_ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') FACET legacy_op_type TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT derivative(mongodb_ss_opcounters, 1 second) AS `ops_per_sec` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Latency (ms)",
+     "viz": "viz.line",
+     "column": 5,
+     "row": 4,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(mongodb_ss_opLatencies_latency, 1 second) / derivative(mongodb_ss_opLatencies_ops, 1 second) / 1000 AS `write_latency_ms` FROM Metric WHERE rs_state = '1' AND op_type = 'writes' TIMESERIES 1 minute",
+       "probe": "SELECT derivative(mongodb_ss_opLatencies_latency, 1 second) / derivative(mongodb_ss_opLatencies_ops, 1 second) / 1000 AS `write_latency_ms` FROM Metric WHERE rs_state = '1' AND op_type = 'writes' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Reads and writes per second (all nodes)",
+     "viz": "viz.line",
+     "column": 9,
+     "row": 4,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_reads`) AS `reads`, sum(`_writes`) AS `writes` FROM (SELECT filter(derivative(mongodb_ss_opcounters, 1 second), WHERE legacy_op_type = 'query') AS `_reads`, filter(derivative(mongodb_ss_opcounters, 1 second), WHERE legacy_op_type IN ('insert', 'update', 'delete')) AS `_writes` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') FACET legacy_op_type TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT filter(derivative(mongodb_ss_opcounters, 1 second), WHERE legacy_op_type = 'query') AS `reads`, filter(derivative(mongodb_ss_opcounters, 1 second), WHERE legacy_op_type IN ('insert', 'update', 'delete')) AS `writes` FROM Metric WHERE rs_state = '1' AND metricName = 'mongodb_ss_opcounters' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU by pod (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM K8sContainerSample WHERE namespaceName = 'mongodb' FACET podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET podName TIMESERIES 1 minute",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM K8sContainerSample WHERE namespaceName = 'mongodb' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' FACET name TIMESERIES 1 minute LIMIT MAX) FACET name TIMESERIES 1 minute",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory by pod (MiB)",
+     "viz": "viz.line",
+     "column": 5,
+     "row": 7,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_mib`) AS `mib` FROM (SELECT average(memoryWorkingSetBytes) / 1048576 AS `_mib` FROM K8sContainerSample WHERE namespaceName = 'mongodb' FACET podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET podName TIMESERIES 1 minute",
+       "probe": "SELECT average(memoryWorkingSetBytes) / 1048576 AS `mib` FROM K8sContainerSample WHERE namespaceName = 'mongodb' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_mib`) AS `mib` FROM (SELECT average(memoryUsageBytes) / 1048576 AS `_mib` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' FACET name TIMESERIES 1 minute LIMIT MAX) FACET name TIMESERIES 1 minute",
+       "probe": "SELECT average(memoryUsageBytes) / 1048576 AS `mib` FROM ContainerSample WHERE name LIKE 'mongodb-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections over time",
+     "viz": "viz.line",
+     "column": 9,
+     "row": 7,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_connections`) AS `connections` FROM (SELECT average(mongodb_ss_connections) AS `_connections` FROM Metric WHERE conn_type = 'current' FACET instance TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(mongodb_ss_connections) AS `connections` FROM Metric WHERE conn_type = 'current' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT average(mongodb_ss_connections) AS `connections` FROM Metric WHERE conn_type = 'current' TIMESERIES 1 minute",
+       "probe": "SELECT average(mongodb_ss_connections) AS `connections` FROM Metric WHERE conn_type = 'current' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Cache hit (%)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "candidates": []
+    },
+    {
+     "title": "Slow queries",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "candidates": []
+    }
+   ]
+  }
+ ]
+}

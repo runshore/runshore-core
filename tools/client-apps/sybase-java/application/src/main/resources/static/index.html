@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunShore | Customer Orders</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #101827;
+  --panel: #192638;
+  --border: #2b3d52;
+  --text: #edf3fa;
+  --muted: #9aacc0;
+  --accent: #48c6a5;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+header {
+  padding: 22px 5%; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.brand { font-weight: 750; letter-spacing: 2px; }
+.status { color: var(--accent); font-size: 13px; }
+main { max-width: 1200px; margin: 38px auto; padding: 0 22px; }
+h1 { margin-bottom: 8px; font-size: 30px; }
+.subtitle { color: var(--muted); margin-bottom: 28px; }
+.metrics {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
+}
+.metric-detail { color: var(--muted); font-size: 12px; margin-top: 8px; min-height: 15px; }
+@media(max-width:950px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+.card, .orders {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 22px;
+}
+.metric-label { color: var(--muted); font-size: 13px; }
+.metric-value { font-size: 30px; font-weight: 700; margin-top: 12px; }
+h2 { font-size: 19px; margin: 0 0 18px; }
+.orders { margin-top: 22px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 14px 12px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+td { font-size: 14px; }
+footer { color: var(--muted); font-size: 12px; margin-top: 20px; }
+@media(max-width:650px) {
+  .metrics { grid-template-columns: 1fr; }
+  header { padding: 18px; }
+  main { margin-top: 24px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">RUNSHORE</div>
+  <div class="status" id="connection">Checking database...</div>
+</header>
+<main>
+  <h1>Customer Orders</h1>
+  <div class="subtitle">SAP ASE application database · runshore_app <span id="schemaNote" style="color: var(--accent)"></span></div>
+
+  <section class="metrics">
+    <div class="card">
+      <div class="metric-label">TOTAL ORDERS</div>
+      <div class="metric-value" id="orderCount">—</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">TOTAL ORDER VALUE</div>
+      <div class="metric-value" id="orderValue">—</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">DATABASE STATUS</div>
+      <div class="metric-value" id="dbStatus">Checking</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">WORKLOAD</div>
+      <div class="metric-value" id="workloadState">—</div>
+      <div class="metric-detail" id="workloadDetail"></div>
+    </div>
+  </section>
+
+  <section class="orders">
+    <h2>Recent customer orders <span class="metric-label">(newest 20)</span></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Order ID</th><th>Customer</th>
+          <th>Order date</th><th>Order total</th>
+        </tr>
+      </thead>
+      <tbody id="orders">
+        <tr><td colspan="4">Loading orders...</td></tr>
+      </tbody>
+    </table>
+    <footer id="updated">Waiting for first refresh.</footer>
+  </section>
+</main>
+<script>
+const money = value => new Intl.NumberFormat("en-GB", {
+  style: "currency", currency: "GBP"
+}).format(Number(value || 0));
+
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+// Totals come from /api/summary (computed by ASE), the table from
+// /api/orders/recent (newest 20), so the page stays fast however many orders
+// the workload adds. The workload card reads /api/workload (status only).
+// Order of one refresh: read the orders, THEN the workload status, then draw
+// both together (workload first). The workload records RUNNING before its first
+// commit and FINISHED after its last, so a status read taken after the totals
+// can never be older than them: new orders never appear before "Running".
+async function refreshOrders() {
+  const connection = document.getElementById("connection");
+  let data = null, ordersError = null;
+  try {
+    const [healthResponse, summaryResponse, ordersResponse] = await Promise.all([
+      fetch("/api/health", {cache:"no-store"}),
+      fetch("/api/summary", {cache:"no-store"}),
+      fetch("/api/orders/recent?limit=20", {cache:"no-store"})
+    ]);
+    if (!healthResponse.ok || !summaryResponse.ok || !ordersResponse.ok)
+      throw new Error("API request failed");
+    data = {
+      health: await healthResponse.json(),
+      summary: await summaryResponse.json(),
+      orders: await ordersResponse.json()
+    };
+    if (!Array.isArray(data.orders)) throw new Error("Unexpected orders response");
+  } catch (error) {
+    ordersError = error;
+  }
+  const workload = await fetchWorkload();
+  renderWorkload(workload);
+  if (ordersError) {
+    connection.textContent = "● CONNECTION ERROR";
+    document.getElementById("dbStatus").textContent = "Unavailable";
+    document.getElementById("updated").textContent = ordersError.message;
+    return;
+  }
+  const {health, summary, orders} = data;
+  document.getElementById("orderCount").textContent =
+    Number(summary.order_count || 0).toLocaleString("en-GB");
+  document.getElementById("orderValue").textContent = money(summary.order_value);
+  document.getElementById("schemaNote").textContent = summary.ready === false
+    ? "· waiting for the Customer Orders tables (deployment in progress)" : "";
+  document.getElementById("dbStatus").textContent =
+    health.database === "connected" ? "Connected" : "Unavailable";
+  connection.textContent = "● " + health.database.toUpperCase();
+  document.getElementById("orders").innerHTML = orders.length
+    ? orders.map(order => `<tr>
+        <td>${safe(order.order_id)}</td>
+        <td>${safe(order.customer_name)}</td>
+        <td>${safe(order.created_at)}</td>
+        <td>${money(order.order_total)}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="4">No orders yet.</td></tr>';
+  document.getElementById("updated").textContent =
+    "Last refreshed: " + new Date().toLocaleTimeString();
+}
+// Returns {w} or {error}; never throws, so the orders still draw if it fails.
+async function fetchWorkload() {
+  try {
+    const response = await fetch("/api/workload", {cache:"no-store"});
+    if (!response.ok) throw new Error("status unavailable");
+    return {w: await response.json()};
+  } catch (error) {
+    return {error};
+  }
+}
+function renderWorkload(result) {
+  const state = document.getElementById("workloadState");
+  const detail = document.getElementById("workloadDetail");
+  if (result.error) {
+    state.textContent = "Unknown";
+    detail.textContent = result.error.message;
+    return;
+  }
+  const w = result.w;
+  // SEEDING / SEEDED / SEED_FAILED are written by deploy.sh phase 8 (seed data),
+  // before any workload has run.
+  const seedLabels = {SEEDING: "Seeding", SEEDED: "Seeded", SEED_FAILED: "Seed failed"};
+  if (seedLabels[w.state]) {
+    state.textContent = seedLabels[w.state];
+    detail.textContent = w.detail || "";
+    return;
+  }
+  if (w.state === "NEVER_RUN") {
+    state.textContent = "Not run";
+    detail.textContent = "";
+    return;
+  }
+  state.textContent = w.running ? "Running" : (w.state || "Stopped").charAt(0) + (w.state || "Stopped").slice(1).toLowerCase();
+  detail.textContent = `${w.commits || 0} commits · ${w.rollbacks || 0} rollbacks · `
+    + `${w.failures || 0} failed · ${w.tx_per_sec || "0.00"} tx/s`;
+}
+// Refresh every second, so the Workload card changes within about 1 s of the
+// workload starting or finishing. A tick is skipped while the previous refresh is
+// still in flight, so slow responses never pile up.
+let refreshing = false;
+async function tick() {
+  if (refreshing) return;
+  refreshing = true;
+  try { await refreshOrders(); } finally { refreshing = false; }
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

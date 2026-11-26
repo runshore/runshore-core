@@ -1,0 +1,39 @@
+version: 1
+
+required:
+  - name
+  - version
+  - description
+  - supported_platforms
+  - phases
+  - success_criteria
+
+supported_platforms:
+  - sybase
+  - mysql
+  - postgres
+  - mongodb
+
+supported_environments:
+  - utm
+  - ec2
+  - eks
+
+supported_failures:
+  - logical
+  - catastrophic
+
+supported_phases:
+  - deploy
+  - schema
+  - seed
+  - oltp_workload
+  - reporting_workload
+  - backup
+  - pitr_marker
+  - post_pitr
+  - logical_failure
+  - restore
+  - validation
+  - evidence
+  - destroy

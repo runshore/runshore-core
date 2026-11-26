@@ -1,0 +1,396 @@
+{
+  "uid": "dbplat-overview",
+  "title": "Database Assessment Overview",
+  "tags": [
+    "dbplat"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "editable": true,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "CPU (busiest host)",
+      "description": "Highest host CPU use across monitored nodes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_METRICS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "expr": "max(100 * (1 - avg by (node_name) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))))",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Transactions / sec (all databases)",
+      "description": "MySQL + PostgreSQL commits and rollbacks, MongoDB operations.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_METRICS}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "expr": "sum((sum by (service_name) (rate(mysql_global_status_commands_total{command=~\"commit|rollback\"}[$__rate_interval]))) or (sum by (service_name) (rate(pg_stat_database_xact_commit[$__rate_interval]) + rate(pg_stat_database_xact_rollback[$__rate_interval]))) or (sum by (service_name) (rate(mongodb_op_counters_total{type=~\"insert|update|delete|query|getmore|command\"}[$__rate_interval]))))",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Errors / sec (all databases)",
+      "description": "Rollbacks, aborted connections, deadlocks/conflicts, MongoDB asserts.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_METRICS}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "expr": "sum((sum by (service_name) (rate(mysql_global_status_commands_total{command=\"rollback\"}[$__rate_interval]))) or (sum by (service_name) (rate(mysql_global_status_aborted_connects[$__rate_interval]) + rate(mysql_global_status_aborted_clients[$__rate_interval]))) or (sum by (service_name) (rate(pg_stat_database_xact_rollback[$__rate_interval]))) or (sum by (service_name) (rate(pg_stat_database_deadlocks[$__rate_interval]) + rate(pg_stat_database_conflicts[$__rate_interval]))) or (sum by (service_name) (rate(mongodb_asserts_total{type=~\"regular|user|msg\"}[$__rate_interval]))))",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "CPU %",
+      "description": "Host CPU use per monitored node (where the database or its monitoring agent runs).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_METRICS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "100 * (1 - avg by (node_name) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval])))",
+          "legendFormat": "{{node_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Transactions / sec",
+      "description": "MySQL and PostgreSQL: commits + rollbacks per second. MongoDB: operations per second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_METRICS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (service_name) (rate(mysql_global_status_commands_total{command=~\"commit|rollback\"}[$__rate_interval]))",
+          "legendFormat": "MySQL {{service_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (service_name) (rate(pg_stat_database_xact_commit[$__rate_interval]) + rate(pg_stat_database_xact_rollback[$__rate_interval]))",
+          "legendFormat": "PostgreSQL {{service_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "B"
+        },
+        {
+          "expr": "sum by (service_name) (rate(mongodb_op_counters_total{type=~\"insert|update|delete|query|getmore|command\"}[$__rate_interval]))",
+          "legendFormat": "MongoDB {{service_name}} (operations)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Errors / sec",
+      "description": "Rollbacks, aborted connections, deadlocks and conflicts, MongoDB asserts per second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_METRICS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (service_name) (rate(mysql_global_status_commands_total{command=\"rollback\"}[$__rate_interval]))",
+          "legendFormat": "MySQL {{service_name}} rollbacks",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (service_name) (rate(mysql_global_status_aborted_connects[$__rate_interval]) + rate(mysql_global_status_aborted_clients[$__rate_interval]))",
+          "legendFormat": "MySQL {{service_name}} aborted connections",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "B"
+        },
+        {
+          "expr": "sum by (service_name) (rate(pg_stat_database_xact_rollback[$__rate_interval]))",
+          "legendFormat": "PostgreSQL {{service_name}} rollbacks",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "C"
+        },
+        {
+          "expr": "sum by (service_name) (rate(pg_stat_database_deadlocks[$__rate_interval]) + rate(pg_stat_database_conflicts[$__rate_interval]))",
+          "legendFormat": "PostgreSQL {{service_name}} deadlocks + conflicts",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "D"
+        },
+        {
+          "expr": "sum by (service_name) (rate(mongodb_asserts_total{type=~\"regular|user|msg\"}[$__rate_interval]))",
+          "legendFormat": "MongoDB {{service_name}} asserts",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_METRICS}"
+          },
+          "refId": "E"
+        }
+      ]
+    }
+  ]
+}

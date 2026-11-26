@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mongodb-ycsb-workload
+  namespace: mongodb
+  labels:
+    app: mongodb-ycsb-workload
+spec:
+  restartPolicy: Always
+  containers:
+    - name: ycsb
+      image: mongodb-ycsb-workload:local
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: MONGODB_HOST
+          value: mongodb-psmdb-db-rs0.mongodb.svc.cluster.local
+        - name: MONGODB_PORT
+          value: "27017"
+        - name: MONGODB_USER
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-psmdb-db-secrets
+              key: MONGODB_DATABASE_ADMIN_USER
+        - name: MONGODB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-psmdb-db-secrets
+              key: MONGODB_DATABASE_ADMIN_PASSWORD
+        - name: MONGODB_DATABASE
+          value: ycsb
+        - name: MONGODB_REPLICA_SET
+          value: rs0
+      command:
+        - /bin/sh
+        - -c
+      args:
+        - |
+          set -eu
+          # FIX: previous URL omitted replicaSet=rs0. The headless service
+          # (mongodb-psmdb-db-rs0) can resolve to any one member's IP at
+          # connection time -- without replicaSet in the URL, the driver
+          # does not perform full replica-set topology discovery (SDAM),
+          # so it can get stuck seeing only whichever single member it
+          # happened to resolve to. Root-caused directly from workload
+          # logs: MongoTimeoutException on every write, with the client's
+          # own reported cluster view showing exactly one server
+          # (a SECONDARY) and never expanding to discover the PRIMARY --
+          # reads partially succeeded (secondaries can serve reads),
+          # writes failed 100% of the time, matching this exact cause.
+          MONGODB_URL="mongodb://${MONGODB_USER}:${MONGODB_PASSWORD}@${MONGODB_HOST}:${MONGODB_PORT}/${MONGODB_DATABASE}?replicaSet=${MONGODB_REPLICA_SET}&authSource=admin"
+          echo "[INFO] MongoDB target: ${MONGODB_HOST}:${MONGODB_PORT}"
+          echo "[INFO] YCSB database: ${MONGODB_DATABASE}"
+          echo "[INFO] Replica set: ${MONGODB_REPLICA_SET}"
+          echo "[STEP] Loading YCSB dataset..."
+          /opt/ycsb/bin/ycsb.sh \
+            load mongodb \
+            -s \
+            -P /workload/workloada.properties \
+            -p "mongodb.url=${MONGODB_URL}"
+          echo "[OK] YCSB dataset loaded"
+          echo "[STEP] Starting YCSB workload..."
+          exec /opt/ycsb/bin/ycsb.sh \
+            run mongodb \
+            -s \
+            -P /workload/workloada.properties \
+            -p "mongodb.url=${MONGODB_URL}"

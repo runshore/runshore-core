@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "shared-runtime-evidence",
+      "name": "Shared platform and Kubernetes evidence",
+      "path": "runtime/evidence",
+      "category": "shared",
+      "databases": [
+        "postgres",
+        "mysql",
+        "mongodb",
+        "sybase"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    { "id": "reference-docs",
+      "name": "Reference documents (runbooks, guides)",
+      "path": "docs/reference",
+      "category": "reference", "databases": ["postgres","mysql","mongodb","sybase"],
+      "scopes": ["kubernetes","aws","azure","gcp"
+      ]
+    },
+    {
+      "id": "platform-workload-logs",
+      "name": "Shared database workload logs",
+      "path": "runtime/logs/platform",
+      "category": "workload-logs",
+      "databases": [
+        "postgres",
+        "mongodb",
+        "sybase"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "postgres-database-evidence",
+      "name": "PostgreSQL PITR and database evidence",
+      "path": "db-platform/postgres/runtime/evidence",
+      "category": "database-assessment",
+      "databases": [
+        "postgres"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "postgres-replication",
+      "name": "PostgreSQL replication evidence",
+      "path": "runtime/replication/postgres",
+      "category": "replication",
+      "databases": [
+        "postgres"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "postgres-failover",
+      "name": "PostgreSQL failover evidence",
+      "path": "runtime/failover/postgres",
+      "category": "failover",
+      "databases": [
+        "postgres"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mysql-assessments",
+      "name": "MySQL assessment evidence",
+      "path": "runtime/assessments/mysql",
+      "category": "assessment",
+      "databases": [
+        "mysql"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mysql-database-evidence",
+      "name": "MySQL PITR and database evidence",
+      "path": "db-platform/mysql/runtime/evidence",
+      "category": "database-assessment",
+      "databases": [
+        "mysql"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mysql-replication",
+      "name": "MySQL replication evidence",
+      "path": "runtime/replication/mysql",
+      "category": "replication",
+      "databases": [
+        "mysql"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mysql-failover",
+      "name": "MySQL failover evidence",
+      "path": "runtime/failover/mysql",
+      "category": "failover",
+      "databases": [
+        "mysql"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mongodb-database-evidence",
+      "name": "MongoDB assessment and PBM evidence",
+      "path": "db-platform/mongodb/runtime/evidence",
+      "category": "database-assessment",
+      "databases": [
+        "mongodb"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mongodb-replication",
+      "name": "MongoDB replica-set evidence",
+      "path": "runtime/replication/mongodb",
+      "category": "replication",
+      "databases": [
+        "mongodb"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mongodb-failover",
+      "name": "MongoDB failover evidence",
+      "path": "runtime/failover/mongodb",
+      "category": "failover",
+      "databases": [
+        "mongodb"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "sybase-database-evidence",
+      "name": "Sybase ASE assessment and database evidence",
+      "path": "db-platform/sybase/runtime/evidence",
+      "category": "database-assessment",
+      "databases": [
+        "sybase"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "sybase-pitr-evidence",
+      "name": "Sybase ASE PITR recovery evidence",
+      "path": "db-platform/sybase/runtime/assessment/evidence",
+      "category": "recovery",
+      "databases": [
+        "sybase"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "sybase-operational-logs",
+      "name": "Sybase ASE operational logs",
+      "path": "db-platform/sybase/runtime/logs",
+      "category": "database-logs",
+      "databases": [
+        "sybase"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "postgres-resource-logs",
+      "name": "PostgreSQL PITR resource logs",
+      "path": "runtime/logs/postgres",
+      "category": "database-logs",
+      "databases": [
+        "postgres"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mysql-resource-logs",
+      "name": "MySQL PITR resource logs",
+      "path": "runtime/logs/mysql",
+      "category": "database-logs",
+      "databases": [
+        "mysql"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "postgres-assessments",
+      "name": "PostgreSQL assessment runtime state (WAL, backups, customer-order assessment)",
+      "path": "runtime/assessments/postgres",
+      "category": "assessment",
+      "databases": [
+        "postgres"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "mongodb-assessments",
+      "name": "MongoDB assessment runtime state",
+      "path": "runtime/assessments/mongodb",
+      "category": "assessment",
+      "databases": [
+        "mongodb"
+      ],
+      "scopes": [
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "results-ledger",
+      "name": "Results ledger: every test run's outcome, start and end time",
+      "path": "runtime/results",
+      "category": "results",
+      "databases": [
+        "postgres",
+        "mysql",
+        "mongodb",
+        "sybase"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {
+      "id": "newrelic-logs",
+      "name": "New Relic installation and dashboard logs",
+      "path": "runtime/logs/newrelic",
+      "category": "observability-logs",
+      "databases": [
+        "postgres",
+        "mysql",
+        "mongodb",
+        "sybase"
+      ],
+      "scopes": [
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp"
+      ]
+    },
+    {"id": "service-logs", "name": "Backend, gateway and UI service logs", "path": "logs", "category": "service-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "ui-executions", "name": "UI action logs (what ACTIVITY shows)", "path": "runtime/executions", "category": "ui-activity", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "shared-logs-platform", "name": "Shared platform logs", "path": "shared/logs/platform", "category": "platform-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "shared-logs-postgres", "name": "Shared postgres logs", "path": "shared/logs/postgres", "category": "database-logs", "databases": ["postgres"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "shared-logs-mysql", "name": "Shared mysql logs", "path": "shared/logs/mysql", "category": "database-logs", "databases": ["mysql"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "shared-logs-mongodb", "name": "Shared mongodb logs", "path": "shared/logs/mongodb", "category": "database-logs", "databases": ["mongodb"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "shared-logs-sybase", "name": "Shared sybase logs", "path": "shared/logs/sybase", "category": "database-logs", "databases": ["sybase"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "shared-logs-aws", "name": "Shared aws logs", "path": "shared/logs/aws", "category": "cloud-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["aws"]},
+    {"id": "shared-logs-azure", "name": "Shared azure logs", "path": "shared/logs/azure", "category": "cloud-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["azure"]},
+    {"id": "shared-logs-gcp", "name": "Shared gcp logs", "path": "shared/logs/gcp", "category": "cloud-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["gcp"]},
+    {"id": "postgres-operational-logs", "name": "postgres operational logs", "path": "db-platform/postgres/runtime/logs", "category": "operational-logs", "databases": ["postgres"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "mysql-operational-logs", "name": "mysql operational logs", "path": "db-platform/mysql/runtime/logs", "category": "operational-logs", "databases": ["mysql"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "mongodb-operational-logs", "name": "mongodb operational logs", "path": "db-platform/mongodb/runtime/logs", "category": "operational-logs", "databases": ["mongodb"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "aws-cluster-logs", "name": "aws cluster build logs", "path": "platform/cloud/aws/eks/runtime/logs", "category": "cloud-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["aws"]},
+    {"id": "azure-cluster-logs", "name": "azure cluster build logs", "path": "platform/cloud/azure/aks/runtime/logs", "category": "cloud-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["azure"]},
+    {"id": "gcp-cluster-logs", "name": "gcp cluster build logs", "path": "platform/cloud/gcp/gke/runtime/logs", "category": "cloud-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["gcp"]},
+    {"id": "mongodb-resource-logs", "name": "mongodb resource logs", "path": "runtime/logs/mongodb", "category": "resource-logs", "databases": ["mongodb"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "sybase-resource-logs", "name": "sybase resource logs", "path": "runtime/logs/sybase", "category": "resource-logs", "databases": ["sybase"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "pmm-logs", "name": "PMM installation and registration logs", "path": "runtime/logs/pmm", "category": "observability-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["kubernetes", "aws", "azure", "gcp"]},
+    {"id": "splunk-logs", "name": "Splunk installation and registration logs", "path": "runtime/logs/splunk", "category": "observability-logs", "databases": ["postgres", "mysql", "mongodb", "sybase"], "scopes": ["kubernetes", "aws", "azure", "gcp"]}
+  ]
+}

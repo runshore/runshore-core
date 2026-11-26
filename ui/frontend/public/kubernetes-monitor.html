@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RunShore | Kubernetes Monitor</title>
+<style>
+:root{color-scheme:dark;--bg:#1C212B;--panel:#232B35;--panel2:#29313E;--line:#3B4350;--text:#E3E7EC;--muted:#A2A9B2;--green:#38b987;--red:#ef7777;--amber:#e7b65c;--blue:#82a9d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:400}
+header{position:sticky;top:0;z-index:5;background:rgba(28, 33, 43,.96);border-bottom:1px solid var(--line);padding:15px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;backdrop-filter:blur(10px)}
+h1{font-size:17px;font-weight:500;letter-spacing:.015em;margin:0}
+.sub{font-size:11px;color:var(--muted);margin-top:3px}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button,select{font:inherit;color:var(--text);background:#2B3440;border:1px solid #4A5460;border-radius:5px;padding:7px 11px}
+button{cursor:pointer;font-weight:500}
+button:hover{background:#374250}
+button:disabled{opacity:.55;cursor:wait}
+.status{font-size:11px;color:var(--muted)}
+main{padding:18px 22px 30px;max-width:1800px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:7px;min-width:0;overflow:hidden}
+.card-head{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line)}
+h2{font-size:12px;font-weight:500;letter-spacing:.045em;margin:0;color:#D1D7DE}
+.body{padding:12px 14px}
+.span3{grid-column:span 3}
+.span4{grid-column:span 4}
+.span6{grid-column:span 6}
+.span8{grid-column:span 8}
+.span12{grid-column:span 12}
+.metric{font-size:23px;font-weight:400;letter-spacing:-.03em}
+.metric-label{color:var(--muted);font-size:11px;margin-top:2px}
+.metric-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pill{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10px;background:#303E45;color:#8bd8b4}
+.pill.bad{background:#3a252b;color:#ffaaaa}
+.pill.warn{background:#3b3221;color:#f0ca7d}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid rgba(74, 84, 96,.55);font-size:11px}
+th{font-weight:500;color:var(--muted);background:rgba(255,255,255,.015)}
+tr:last-child td{border-bottom:0}
+.muted{color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+.log-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.log-controls select{min-width:120px;max-width:240px}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:380px;overflow:auto;background:#1A2029;border:1px solid var(--line);border-radius:5px;padding:11px;color:#D3D8DF;font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.error{color:#f3a1a1}
+.empty{color:var(--muted);padding:12px 0}
+.footer{margin-top:12px;color:var(--muted);font-size:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* Layout-only change: expanded Pod Health on the left. */
+#podsCard{
+  grid-column:1 / span 8;
+  grid-row:2 / span 3;
+  min-height:650px;
+  display:flex;
+  flex-direction:column;
+}
+#podsCard .table-wrap{
+  flex:1;
+  min-height:0;
+  overflow:auto;
+}
+#nodesCard{
+  grid-column:9 / span 4;
+  grid-row:2;
+}
+#nodeMetricsCard{
+  grid-column:9 / span 4;
+  grid-row:3;
+}
+#podMetricsCard{
+  grid-column:9 / span 4;
+  grid-row:4;
+}
+#eventsCard{
+  grid-column:1 / span 12;
+  grid-row:5;
+}
+#logsCard{
+  grid-column:1 / span 12;
+  grid-row:6;
+}
+
+@media(max-width:1000px){
+  .span3,.span4,.span6,.span8{grid-column:span 12}
+  #podsCard,#nodesCard,#nodeMetricsCard,#podMetricsCard,#eventsCard,#logsCard{
+    grid-column:1 / -1;
+    grid-row:auto;
+  }
+  #podsCard{min-height:450px}
+}
+@media(max-width:650px){
+  header{align-items:flex-start;flex-direction:column}
+  .span3,.span4,.span6,.span8,.span12{grid-column:span 12}
+  .metric-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  main{padding:12px}
+  #podsCard{min-height:350px}
+}
+</style>
+<!-- dbplat-slate-theme -->
+</head>
+<body>
+<header>
+  <div>
+    <h1>RunShore <span style="color:var(--muted);font-weight:400">/ Kubernetes Monitor</span></h1>
+    <div class="sub" id="clusterLine">Connecting to selected execution scope…</div>
+  </div>
+  <div class="toolbar">
+    <span class="status" id="connection">Connecting</span>
+    <button id="refreshBtn">Refresh</button>
+    <span class="status" id="lastRefresh">Not yet refreshed</span>
+  </div>
+</header>
+
+<main>
+<div class="grid">
+  <section class="card span12">
+    <div class="body metric-row">
+      <div><div class="metric" id="nodeCount">—</div><div class="metric-label">Nodes</div></div>
+      <div><div class="metric" id="podCount">—</div><div class="metric-label">Pods</div></div>
+      <div><div class="metric" id="runningCount">—</div><div class="metric-label">Running pods</div></div>
+      <div><div class="metric" id="problemCount">—</div><div class="metric-label">Pods needing attention</div></div>
+    </div>
+  </section>
+
+  <section class="card span6" id="nodesCard">
+    <div class="card-head"><h2>NODES</h2><span class="status">Automatic refresh · 15 sec</span></div>
+    <div class="table-wrap" id="nodes"><div class="body empty">Waiting for data…</div></div>
+  </section>
+
+  <section class="card span6" id="podsCard">
+    <div class="card-head"><h2>POD HEALTH</h2><span class="status">Primary workspace · Automatic refresh · 10 sec</span></div>
+    <div class="table-wrap" id="pods"><div class="body empty">Waiting for data…</div></div>
+  </section>
+
+  <section class="card span6" id="nodeMetricsCard">
+    <div class="card-head"><h2>NODE RESOURCE USAGE</h2></div>
+    <div class="body"><pre id="nodeMetrics">Waiting for metrics…</pre></div>
+  </section>
+
+  <section class="card span6" id="podMetricsCard">
+    <div class="card-head"><h2>POD RESOURCE USAGE</h2></div>
+    <div class="body"><pre id="podMetrics">Waiting for metrics…</pre></div>
+  </section>
+
+  <section class="card span12" id="eventsCard">
+    <div class="card-head"><h2>RECENT EVENTS</h2><span class="status">Automatic refresh · 30 sec</span></div>
+    <div class="table-wrap" id="events"><div class="body empty">Waiting for events…</div></div>
+  </section>
+
+  <section class="card span12" id="logsCard">
+    <div class="card-head"><h2>POD LOGS</h2><span class="status">Automatic refresh · 15 sec while this panel is selected</span></div>
+    <div class="body">
+      <div class="log-controls">
+        <select id="namespace"><option value="">Select namespace</option></select>
+        <select id="pod"><option value="">Select pod</option></select>
+        <select id="container"><option value="">All containers</option></select>
+        <button id="loadLogs">Refresh logs</button>
+      </div>
+      <pre id="logs">Select a namespace and pod to view the latest 250 log lines.</pre>
+    </div>
+  </section>
+</div>
+<div class="footer">
+  <span>Read-only monitoring · Commands are limited to kubectl get, top and logs.</span>
+  <span id="refreshErrors"></span>
+</div>
+</main>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const scope = (params.get('scope') || 'kubernetes').toLowerCase();
+  const allowed = ['kubernetes','aws','azure','gcp'];
+  if (!allowed.includes(scope)) {
+    document.getElementById('clusterLine').textContent = 'Unsupported scope';
+    return;
+  }
+
+  const $ = id => document.getElementById(id);
+  let latest = null, busy = false, logBusy = false, lastLogsKey = '';
+
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+
+  const timestamp = value =>
+    value ? value.replace('T',' ').replace('Z','').slice(0,19) : '—';
+
+  const ageSeconds = value => {
+    if (!value) return '—';
+    const created = Date.parse(value);
+    if (!Number.isFinite(created)) return '—';
+    const seconds = Math.max(0, Math.floor((Date.now() - created) / 1000));
+    return '<span title="Created ' + esc(new Date(created).toLocaleString()) + '">' + seconds + 's</span>';
+  };
+
+  const stateClass = state =>
+    /running|ready|succeeded/i.test(state) ? 'pill' :
+    /pending|terminating/i.test(state) ? 'pill warn' : 'pill bad';
+
+  async function api(path) {
+    const response = await fetch(
+      path + (path.includes('?')?'&':'?') + 'scope=' + encodeURIComponent(scope),
+      {cache:'no-store'}
+    );
+    const data = await response.json();
+    if (!response.ok || data.ok === false) {
+      throw new Error(data.error || response.statusText);
+    }
+    return data;
+  }
+
+  function table(headers, rows) {
+    if (!rows.length) return '<div class="body empty">No records returned.</div>';
+    return '<table><thead><tr>' +
+      headers.map(h=>'<th>'+h+'</th>').join('') +
+      '</tr></thead><tbody>' +
+      rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('') +
+      '</tbody></table>';
+  }
+
+  function render(data) {
+    latest = data;
+    const nodes = data.nodes || [], pods = data.pods || [];
+    const events = (data.events || []).slice(-40).reverse();
+
+    const running = pods.filter(p => p.status?.phase === 'Running').length;
+    const problems = pods.filter(p => {
+      const phase=p.status?.phase || 'Unknown';
+      const ready=(p.status?.containerStatuses||[]).every(c=>c.ready);
+      return phase !== 'Running' && phase !== 'Succeeded' || !ready;
+    }).length;
+
+    $('nodeCount').textContent=nodes.length;
+    $('podCount').textContent=pods.length;
+    $('runningCount').textContent=running;
+    $('problemCount').textContent=problems;
+
+    $('nodes').innerHTML=table(
+      ['NAME','STATUS','ROLES','VERSION','AGE'],
+      nodes.map(n=>{
+        const c=(n.status?.conditions||[]).find(x=>x.type==='Ready');
+        const roles=Object.keys(n.metadata?.labels||{})
+          .filter(k=>k.startsWith('node-role.kubernetes.io/'))
+          .map(k=>k.split('/')[1]).join(', ')||'—';
+        return [
+          esc(n.metadata?.name),
+          '<span class="'+stateClass(c?.status==='True'?'Ready':'NotReady')+'">'+
+            (c?.status==='True'?'Ready':'NotReady')+'</span>',
+          esc(roles),
+          esc(n.status?.nodeInfo?.kubeletVersion),
+          ageSeconds(n.metadata?.creationTimestamp)
+        ];
+      })
+    );
+
+    $('pods').innerHTML=table(
+      ['NAMESPACE','POD','READY','STATUS','RESTARTS','AGE'],
+      pods.map(p=>{
+        const cs=p.status?.containerStatuses||[];
+        const ready=cs.filter(c=>c.ready).length+'/'+
+          Math.max(cs.length,p.spec?.containers?.length||0);
+        const restarts=cs.reduce((a,c)=>a+(c.restartCount||0),0);
+        const phase=p.status?.phase||'Unknown';
+        return [
+          esc(p.metadata?.namespace),
+          '<span class="mono">'+esc(p.metadata?.name)+'</span>',
+          ready,
+          '<span class="'+stateClass(phase)+'">'+esc(phase)+'</span>',
+          restarts,
+          ageSeconds(p.metadata?.creationTimestamp)
+        ];
+      })
+    );
+
+    $('events').innerHTML=table(
+      ['TIME','TYPE','NAMESPACE','OBJECT','REASON','MESSAGE'],
+      events.map(e=>[
+        timestamp(e.lastTimestamp||e.eventTime||e.metadata?.creationTimestamp),
+        '<span class="'+(e.type==='Warning'?'pill warn':'muted')+'">'+esc(e.type)+'</span>',
+        esc(e.metadata?.namespace),
+        esc((e.involvedObject?.kind||'')+'/'+(e.involvedObject?.name||'')),
+        esc(e.reason),
+        esc(e.message)
+      ])
+    );
+
+    $('nodeMetrics').textContent=data.nodeMetrics||'Metrics unavailable';
+    $('podMetrics').textContent=data.podMetrics||'Metrics unavailable';
+    $('clusterLine').textContent=`Scope: ${scope.toUpperCase()}  ·  Context: ${data.context}`;
+    $('refreshErrors').textContent=(data.errors||[])
+      .map(e=>e.section+': '+e.error).join(' | ');
+
+    updateSelectors();
+  }
+
+  function updateSelectors() {
+    if (!latest) return;
+    const ns=$('namespace'), pod=$('pod'), con=$('container');
+    const oldNs=ns.value, oldPod=pod.value, oldCon=con.value;
+
+    const namespaces=[...new Set(
+      latest.pods.map(p=>p.metadata?.namespace).filter(Boolean)
+    )].sort();
+
+    ns.innerHTML='<option value="">Select namespace</option>'+
+      namespaces.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+
+    if(namespaces.includes(oldNs)) ns.value=oldNs;
+
+    const selectedPods=latest.pods.filter(p=>p.metadata?.namespace===ns.value);
+    pod.innerHTML='<option value="">Select pod</option>'+
+      selectedPods.map(p=>`<option value="${esc(p.metadata.name)}">${esc(p.metadata.name)}</option>`).join('');
+
+    if(selectedPods.some(p=>p.metadata.name===oldPod)) pod.value=oldPod;
+
+    const selected=selectedPods.find(p=>p.metadata.name===pod.value);
+    const containers=selected?.spec?.containers||[];
+
+    con.innerHTML='<option value="">All containers</option>'+
+      containers.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+
+    if(containers.some(c=>c.name===oldCon)) con.value=oldCon;
+  }
+
+  async function refresh() {
+    if(busy || document.hidden) return;
+    busy=true;
+    $('refreshBtn').disabled=true;
+    $('connection').textContent='Refreshing…';
+
+    try {
+      const data=await api('/api/kubernetes/monitor/data');
+      render(data);
+      $('connection').textContent='Connected';
+      $('lastRefresh').textContent='Updated '+new Date(data.checkedAt).toLocaleTimeString();
+    } catch(err) {
+      $('connection').textContent='Connection error';
+      $('refreshErrors').textContent=err.message;
+    } finally {
+      busy=false;
+      $('refreshBtn').disabled=false;
+    }
+  }
+
+  async function refreshLogs() {
+    const namespace=$('namespace').value;
+    const pod=$('pod').value;
+    const container=$('container').value;
+    if(!namespace||!pod||logBusy||document.hidden) return;
+
+    logBusy=true;
+    const key=[namespace,pod,container].join('/');
+
+    try {
+      const q=new URLSearchParams({scope,namespace,pod,container});
+      const r=await fetch('/api/kubernetes/monitor/logs?'+q.toString(),{cache:'no-store'});
+      const d=await r.json();
+      if(!r.ok) throw new Error(d.error||r.statusText);
+      $('logs').textContent=d.logs||'(No log output)';
+      lastLogsKey=key;
+    } catch(err) {
+      $('logs').textContent='Unable to retrieve logs: '+err.message;
+    } finally {
+      logBusy=false;
+    }
+  }
+
+  $('refreshBtn').addEventListener('click',()=>{
+    refresh();
+    if($('pod').value) refreshLogs();
+  });
+
+  $('loadLogs').addEventListener('click',refreshLogs);
+
+  $('namespace').addEventListener('change',()=>{
+    updateSelectors();
+    $('logs').textContent='Select a pod to view logs.';
+  });
+
+  $('pod').addEventListener('change',()=>{
+    updateSelectors();
+    refreshLogs();
+  });
+
+  $('container').addEventListener('change',refreshLogs);
+
+  refresh();
+  const dataTimer=setInterval(refresh,10000);
+  const logTimer=setInterval(()=>{
+    if($('pod').value) refreshLogs();
+  },15000);
+
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){
+      refresh();
+      if($('pod').value) refreshLogs();
+    }
+  });
+
+  window.addEventListener('beforeunload',()=>{
+    clearInterval(dataTimer);
+    clearInterval(logTimer);
+  });
+})();
+</script>
+<!-- dbplat-workload-monitor: link to the Workloads window -->
+<a id="dbplat-workloads-link" href="/workload-monitor" title="Workloads: processes, pods, throughput, replication and failover" style="position:fixed;right:16px;bottom:14px;z-index:9999;background:#26292E;color:#D0D4D7;border:1px solid #3F4246;border-radius:4px;padding:5px 12px;font:12px system-ui,-apple-system,sans-serif;text-decoration:none">Workloads &rarr;</a>
+<script>(function(){var a=document.getElementById("dbplat-workloads-link");var s=new URLSearchParams(location.search).get("scope");if(a&&s)a.href="/workload-monitor?scope="+encodeURIComponent(s);})();</script>
+</body>
+</html>

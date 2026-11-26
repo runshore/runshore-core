@@ -1,0 +1,24 @@
+id: sybase
+
+name: SAP ASE (Reference)
+
+description: Legacy migration reference platform
+
+supports:
+
+  deploy: false
+  validate: false
+  destroy: false
+
+  assessment: false
+
+  workload: false
+
+  migration_reference: true
+
+status:
+
+  supported: false
+
+message: >
+  SAP ASE is retained as a migration reference platform only.

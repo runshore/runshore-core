@@ -1,0 +1,231 @@
+{
+ "database": "mongodb",
+ "name": "MongoDB (Percona Server for MongoDB)",
+ "categories": {
+  "A": "Workload throughput",
+  "B": "Query performance",
+  "C": "Database health",
+  "D": "Infrastructure resources",
+  "E": "Storage and database activity"
+ },
+ "workload_tool": "YCSB workload A",
+ "throughput_metric": "ops",
+ "metrics": [
+  {
+   "id": "ops",
+   "category": "A",
+   "label": "Operations per second (YCSB)",
+   "unit": "ops/s",
+   "kind": "workload",
+   "field": "ops_per_sec",
+   "combine_nodes": "value",
+   "source": "YCSB (workload's own output)",
+   "method": "YCSB status line"
+  },
+  {
+   "id": "query_per_sec",
+   "category": "A",
+   "label": "Queries per second (server, all members)",
+   "unit": "ops/s",
+   "kind": "dbstats",
+   "field": "query_per_sec",
+   "combine_nodes": "sum",
+   "source": "serverStatus opcounters.query",
+   "method": "change per second, summed over the members"
+  },
+  {
+   "id": "insert_per_sec",
+   "category": "A",
+   "label": "Inserts per second",
+   "unit": "ops/s",
+   "kind": "dbstats",
+   "field": "insert_per_sec",
+   "combine_nodes": "sum",
+   "source": "serverStatus opcounters.insert",
+   "method": "change per second"
+  },
+  {
+   "id": "update_per_sec",
+   "category": "A",
+   "label": "Updates per second",
+   "unit": "ops/s",
+   "kind": "dbstats",
+   "field": "update_per_sec",
+   "combine_nodes": "sum",
+   "source": "serverStatus opcounters.update",
+   "method": "change per second"
+  },
+  {
+   "id": "delete_per_sec",
+   "category": "A",
+   "label": "Deletes per second",
+   "unit": "ops/s",
+   "kind": "dbstats",
+   "field": "delete_per_sec",
+   "combine_nodes": "sum",
+   "source": "serverStatus opcounters.delete",
+   "method": "change per second"
+  },
+  {
+   "id": "read_latency_ms",
+   "category": "B",
+   "label": "Read latency, average",
+   "unit": "ms",
+   "kind": "workload",
+   "field": "read_avg_ms",
+   "combine_nodes": "value",
+   "source": "YCSB",
+   "method": "YCSB READ AverageLatency(us) / 1000"
+  },
+  {
+   "id": "update_latency_ms",
+   "category": "B",
+   "label": "Update latency, average",
+   "unit": "ms",
+   "kind": "workload",
+   "field": "update_avg_ms",
+   "combine_nodes": "value",
+   "source": "YCSB",
+   "method": "YCSB UPDATE AverageLatency(us) / 1000"
+  },
+  {
+   "id": "update_failed_latency_ms",
+   "category": "C",
+   "label": "Failed updates, average latency",
+   "unit": "ms",
+   "kind": "workload",
+   "field": "update_failed_avg_ms",
+   "combine_nodes": "value",
+   "source": "YCSB",
+   "method": "present only when YCSB reports UPDATE-FAILED"
+  },
+  {
+   "id": "connections",
+   "category": "C",
+   "label": "Connections (all members)",
+   "unit": "connections",
+   "kind": "dbstats",
+   "field": "connections",
+   "combine_nodes": "sum",
+   "source": "serverStatus connections.current",
+   "method": "gauge, summed over the members"
+  },
+  {
+   "id": "cache_mb",
+   "category": "C",
+   "label": "WiredTiger cache in use (highest member)",
+   "unit": "MB",
+   "kind": "dbstats",
+   "field": "cache_mb",
+   "combine_nodes": "max",
+   "source": "serverStatus wiredTiger.cache",
+   "method": "gauge"
+  },
+  {
+   "id": "net_in_per_sec",
+   "category": "E",
+   "label": "Network in",
+   "unit": "MiB/s",
+   "kind": "dbstats",
+   "field": "net_in_per_sec",
+   "combine_nodes": "sum",
+   "source": "serverStatus network.bytesIn",
+   "method": "bytes per second",
+   "scale": 9.5367431640625e-07
+  },
+  {
+   "id": "net_out_per_sec",
+   "category": "E",
+   "label": "Network out",
+   "unit": "MiB/s",
+   "kind": "dbstats",
+   "field": "net_out_per_sec",
+   "combine_nodes": "sum",
+   "source": "serverStatus network.bytesOut",
+   "method": "bytes per second",
+   "scale": 9.5367431640625e-07
+  },
+  {
+   "id": "db_cpu_cores",
+   "category": "D",
+   "label": "Database CPU (all nodes)",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "CPU per container, summed over the database pods",
+   "scale": 0.001,
+   "containers": [
+    "mongod"
+   ]
+  },
+  {
+   "id": "db_memory_mib",
+   "category": "D",
+   "label": "Database memory (all nodes)",
+   "unit": "MiB",
+   "kind": "resources",
+   "field": "memory_mib",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "memory per container, summed over the database pods",
+   "containers": [
+    "mongod"
+   ]
+  },
+  {
+   "id": "db_cpu_cores_per_pod_max",
+   "category": "D",
+   "label": "Busiest database pod CPU",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "max",
+   "source": "kubectl top (metrics server)",
+   "method": "highest single database container",
+   "scale": 0.001,
+   "containers": [
+    "mongod"
+   ]
+  },
+  {
+   "id": "workload_cpu_cores",
+   "category": "D",
+   "label": "Workload generator CPU",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "the load generator's own container (not the database)",
+   "scale": 0.001,
+   "containers": [
+    "ycsb"
+   ]
+  }
+ ],
+ "not_collected": [
+  {
+   "item": "p95 / p99 latency",
+   "category": "B",
+   "reason": "this YCSB prints only an average per operation"
+  },
+  {
+   "item": "Workload error rate",
+   "category": "C",
+   "reason": "YCSB status lines carry no error count (only *-FAILED latency blocks)"
+  },
+  {
+   "item": "Slow queries / profiler",
+   "category": "B",
+   "reason": "the MongoDB profiler is not read by RunShore yet"
+  },
+  {
+   "item": "Return to a baseline after the workload",
+   "category": "F",
+   "reason": "the sampler stops with the workload"
+  }
+ ],
+ "about": "Metric map for the Workload Report (dbplat-workload-report). Each metric names the sampler kind and field it reads, how nodes are combined, its unit and source. not_collected lists what the report cannot show yet, and why."
+}

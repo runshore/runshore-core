@@ -1,0 +1,39 @@
+global:
+  cluster: "pmmplane-cluster"
+  customSecretName: newrelic-license
+  customSecretLicenseKey: licenseKey
+
+newrelic-infrastructure:
+  enabled: true
+
+  integrations_config:
+    - name: postgres-config.yml
+      data:
+        integrations:
+          - name: nri-postgresql
+            command: all_data
+            interval: 15s
+
+            env:
+              HOSTNAME: my-db-pg-primary.postgres.svc.cluster.local
+              PORT: 5432
+              USERNAME: newrelic
+              PASSWORD: secret123
+              DATABASE: postgres
+              COLLECTION_LIST: '["postgres"]'
+              PGSSLMODE: require
+
+kube-state-metrics:
+  enabled: true
+
+nri-metadata-injection:
+  enabled: true
+
+newrelic-logging:
+  enabled: true
+
+newrelic-pixie:
+  enabled: false
+
+nri-prometheus:
+  enabled: false

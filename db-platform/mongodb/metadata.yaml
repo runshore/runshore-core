@@ -1,0 +1,26 @@
+platform: mongodb
+
+engine: docker
+
+version: "2"
+
+database:
+  name: MongoDB
+  version: "8"
+
+assessment:
+  enabled: true
+
+backup:
+  provider: pbm
+
+observability:
+  - pmm
+  - newrelic
+  - splunk
+
+operations:
+  - deploy
+  - validate
+  - assessment
+  - destroy

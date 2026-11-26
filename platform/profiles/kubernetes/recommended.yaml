@@ -1,0 +1,12 @@
+name: Recommended Kubernetes
+
+provider: eks
+region: eu-west-2
+
+cluster:
+  control_plane: 1
+  workers: 3
+  instance_type: t3.medium
+
+storage:
+  type: gp3

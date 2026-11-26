@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sybase-fluentbit-config
+  namespace: sybase
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush         5
+        Log_Level     info
+
+    [INPUT]
+        Name              tail
+        Path              /shared-logs/SYBASE.log
+        Tag               sybase.ase
+        Read_from_Head    On
+        Refresh_Interval  5
+        Mem_Buf_Limit     5MB
+
+    [INPUT]
+        Name              tail
+        Path              /shared-logs/SYBASE_JS.log
+        Tag               sybase.jobscheduler
+        Read_from_Head    On
+        Refresh_Interval  5
+        Mem_Buf_Limit     5MB
+
+    # dbplat-sybase-activity: workload activity written by the sybase-activity-collector
+    [INPUT]
+        Name              tail
+        Path              /shared-logs/SYBASE_ACTIVITY.log
+        Tag               sybase.activity
+        Read_from_Head    On
+        Refresh_Interval  5
+        Mem_Buf_Limit     5MB
+
+    # errorlog + job scheduler log: sourcetype sybase:ase (same as Docker scope)
+    [OUTPUT]
+        Name              splunk
+        Match_Regex       ^sybase\.(ase|jobscheduler)$
+        Host              splunk-s1-standalone-service.splunk.svc.cluster.local
+        Port              8088
+        tls               on
+        tls.verify        off
+        splunk_token      ${sybase_hec_token}
+        event_index       main
+        event_host        ${HOSTNAME}
+        event_source      sybase
+        event_sourcetype  sybase:ase
+        retry_limit       no_limits
+
+    [OUTPUT]
+        Name              splunk
+        Match             sybase.activity
+        Host              splunk-s1-standalone-service.splunk.svc.cluster.local
+        Port              8088
+        tls               on
+        tls.verify        off
+        splunk_token      ${sybase_hec_token}
+        event_index       main
+        event_host        ${HOSTNAME}
+        event_source      sybase:activity
+        event_sourcetype  sybase:ase:activity
+        retry_limit       no_limits
+
+  parsers.conf: |
+    [PARSER]
+        Name        sybase
+        Format      regex
+        Regex       ^(?<message>.*)$
