@@ -74,6 +74,23 @@ type customerDB struct {
 	LastChecked string `json:"lastChecked,omitempty"`
 	LastResult  string `json:"lastResult,omitempty"`
 	Address     string `json:"address,omitempty"`
+	// Owner decides what RunShore may do (db_permissions.go); Environment is a report label only.
+	Owner       string `json:"owner"`
+	Environment string `json:"environment,omitempty"`
+}
+
+// customerDBView is a record as the screen gets it: plus its context (LIVE or DEMO).
+type customerDBView struct {
+	customerDB
+	Context string `json:"context"`
+}
+
+func customerDBViews(list []customerDB) []customerDBView {
+	out := make([]customerDBView, 0, len(list))
+	for _, db := range list {
+		out = append(out, customerDBView{customerDB: db, Context: dbContext(db.Owner)})
+	}
+	return out
 }
 
 type customerDBInput struct {
@@ -104,6 +121,9 @@ func loadCustomerDBs(root string) ([]customerDB, error) {
 	}
 	if err := json.Unmarshal(data, &list); err != nil {
 		return nil, fmt.Errorf("customer database list is unreadable: %w", err)
+	}
+	for i := range list {
+		list[i].Owner = normaliseDBOwner(list[i].Owner)
 	}
 	return list, nil
 }
@@ -195,6 +215,12 @@ func validateCustomerDB(in customerDBInput, existing []customerDB) string {
 		if db.Name == in.Name {
 			return "A customer database called " + in.Name + " already exists."
 		}
+	}
+	if _, ok := dbOwners[normaliseDBOwner(in.Owner)]; !ok {
+		return "Owner must be customer or runshore."
+	}
+	if !dbEnvironments[in.Environment] {
+		return "Environment must be production, staging, test or development (or left empty)."
 	}
 	if !customerDBEngines[in.Engine] {
 		return "Only MySQL can be added in this version. PostgreSQL, MongoDB and Sybase ASE follow."
@@ -415,12 +441,14 @@ func loadCustomerDBActivity(root, name string) (*customerDBActivity, error) {
 // customerDBEdit is what Edit may change. Name, engine and direction stay; an
 // empty password keeps the stored one.
 type customerDBEdit struct {
-	Customer string `json:"customer"`
-	Location string `json:"location"`
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	User     string `json:"user"`
-	Password string `json:"password"`
+	// No Owner field: the owner is set when a database is added and an edit cannot change it.
+	Customer    string `json:"customer"`
+	Environment string `json:"environment"`
+	Location    string `json:"location"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	User        string `json:"user"`
+	Password    string `json:"password"`
 }
 
 // applyCustomerDBEdit returns the updated record and a plain-language problem ("" when fine).
@@ -431,6 +459,7 @@ func applyCustomerDBEdit(rec customerDB, e customerDBEdit) (customerDB, string) 
 	in.Host = strings.TrimSpace(e.Host)
 	in.Port = e.Port
 	in.User = strings.TrimSpace(e.User)
+	in.Environment = strings.TrimSpace(e.Environment)
 	if in.Location == "this" {
 		in.Host = ""
 	}

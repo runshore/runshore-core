@@ -279,3 +279,45 @@ echo "RESULT=OK"
 		t.Fatalf("monitor: %d %s", w.Code, w.Body.String())
 	}
 }
+
+// ---- runshore2-permissions (HTTP)
+
+func TestCustomerDBListShowsOwnerAndContext(t *testing.T) {
+	r, _ := cdbServer(t)
+	cdbDo(r, "POST", "/api/v1/observe/customer-databases", cdbGood)
+	w := cdbDo(r, "GET", "/api/v1/observe/customer-databases", "")
+	var out struct {
+		Databases []struct{ Owner, Context, Name string } `json:"databases"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || len(out.Databases) != 1 {
+		t.Fatalf("list: %d %s", w.Code, w.Body.String())
+	}
+	if out.Databases[0].Owner != OwnerCustomer || out.Databases[0].Context != "LIVE" {
+		t.Errorf("new database must be customer-owned and LIVE: %+v", out.Databases[0])
+	}
+}
+
+func TestCustomerDBActionRefusedForUnknownOwner(t *testing.T) {
+	r, root := cdbServer(t)
+	cdbDo(r, "POST", "/api/v1/observe/customer-databases", cdbGood)
+	list, _ := loadCustomerDBs(root)
+	list[0].Owner = "bogus" // a damaged or hand-edited record
+	_ = saveCustomerDBs(root, list)
+	w := cdbDo(r, "POST", "/api/v1/observe/customer-databases/acme-wordpress/discover", "")
+	if w.Code != 403 || !strings.Contains(w.Body.String(), "unknown owner") {
+		t.Fatalf("unknown owner must refuse every action: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestCustomerDBEditEndpointKeepsOwner(t *testing.T) {
+	r, root := cdbServer(t)
+	cdbDo(r, "POST", "/api/v1/observe/customer-databases", cdbGood)
+	w := cdbDo(r, "PUT", "/api/v1/observe/customer-databases/acme-wordpress", `{"customer":"acme","location":"another","host":"192.0.2.10","port":3307,"user":"runshore_monitor","owner":"runshore"}`)
+	if w.Code != 200 {
+		t.Fatalf("edit: %d %s", w.Code, w.Body.String())
+	}
+	list, _ := loadCustomerDBs(root)
+	if list[0].Owner != OwnerCustomer {
+		t.Fatalf("PUT changed the owner to %q", list[0].Owner)
+	}
+}

@@ -122,7 +122,7 @@ func listCustomerDatabasesHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"databases": list})
+	c.JSON(http.StatusOK, gin.H{"databases": customerDBViews(list)})
 }
 
 func addCustomerDatabaseHandler(c *gin.Context) {
@@ -139,6 +139,8 @@ func addCustomerDatabaseHandler(c *gin.Context) {
 	in.Customer = strings.TrimSpace(in.Customer)
 	in.Host = strings.TrimSpace(in.Host)
 	in.User = strings.TrimSpace(in.User)
+	in.Environment = strings.TrimSpace(in.Environment)
+	in.Owner = normaliseDBOwner(strings.TrimSpace(in.Owner))
 	if in.Location == "this" {
 		in.Host = ""
 	}
@@ -237,6 +239,10 @@ func customerDatabaseActionHandler(c *gin.Context) {
 	}
 	if rec == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "No customer database called " + name + "."})
+		return
+	}
+	if !dbActionAllowed(rec.Owner, action) {
+		c.JSON(http.StatusForbidden, gin.H{"error": dbActionRefusal(rec.Owner, action)})
 		return
 	}
 

@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,4 +199,106 @@ func TestCustomerDBRemoveLeavesNothingBehind(t *testing.T) {
 		t.Error("another database's readings must stay")
 	}
 	removeCustomerDBData(root, "never-existed") // must not panic
+}
+
+// ---- runshore2-permissions: owner decides what RunShore may do (db_permissions.go)
+
+func TestDBPermissionsDenyByDefault(t *testing.T) {
+	for _, c := range []struct{ owner, action string }{
+		{"admin", "discover"}, {"bogus", "test"}, {OwnerCustomer, ""}, {OwnerCustomer, "drop"},
+		{OwnerRunShore, "rm"}, {OwnerRunShore, ""}, {"Customer", "discover"},
+	} {
+		if dbActionAllowed(c.owner, c.action) {
+			t.Errorf("owner %q action %q must be refused", c.owner, c.action)
+		}
+	}
+	if dbContext("bogus") != "" || !strings.Contains(dbActionRefusal("bogus", "test"), "unknown owner") {
+		t.Error("unknown owner: no context, and a clear refusal")
+	}
+}
+
+func TestDBPermissionsCustomerNeverChanged(t *testing.T) {
+	for _, a := range dbDemoOnlyActions {
+		if dbActionAllowed(OwnerCustomer, a) || dbActionAllowed("", a) {
+			t.Errorf("customer database (or one with no owner) must refuse %s", a)
+		}
+	}
+	for _, a := range dbReadOnlyActions {
+		if !dbActionAllowed(OwnerCustomer, a) {
+			t.Errorf("customer database must allow read-only %s", a)
+		}
+	}
+	if dbContext(OwnerCustomer) != "LIVE" || dbContext("") != "LIVE" {
+		t.Error("customer databases are LIVE")
+	}
+	if !strings.Contains(dbActionRefusal(OwnerCustomer, "failover"), "never changes them") {
+		t.Error("customer refusal must say RunShore never changes customer databases")
+	}
+}
+
+func TestDBPermissionsRunShoreOwner(t *testing.T) {
+	for _, a := range append(append([]string{}, dbReadOnlyActions...), dbDemoOnlyActions...) {
+		if !dbActionAllowed(OwnerRunShore, a) {
+			t.Errorf("RunShore database must allow %s", a)
+		}
+	}
+	if dbContext(OwnerRunShore) != "DEMO" {
+		t.Error("RunShore databases are DEMO")
+	}
+}
+
+func TestCustomerDBOwnerDefaultAndValidation(t *testing.T) {
+	root := t.TempDir()
+	// A registry saved before owners existed: no owner field.
+	old := `[{"customer":"acme","name":"acme-mysql","engine":"mysql","direction":"pull","location":"another","host":"192.0.2.10","port":3307,"user":"runshore_monitor","registered":true}]`
+	path := filepath.Join(root, customerDBRegistry)
+	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	_ = os.WriteFile(path, []byte(old), 0o600)
+	list, err := loadCustomerDBs(root)
+	if err != nil || len(list) != 1 || list[0].Owner != OwnerCustomer {
+		t.Fatalf("old record must load as customer-owned: %+v %v", list, err)
+	}
+	views := customerDBViews(list)
+	if views[0].Context != "LIVE" {
+		t.Errorf("context: %q", views[0].Context)
+	}
+	in := customerDBInput{customerDB: customerDB{Customer: "acme", Name: "acme-pg", Engine: "mysql", Direction: "pull",
+		Location: "another", Host: "192.0.2.10", Port: 3307, User: "runshore_monitor"}, Password: "x"}
+	for owner, ok := range map[string]bool{"": true, OwnerCustomer: true, OwnerRunShore: true, "admin": false, "CUSTOMER": false} {
+		in.Owner = owner
+		if (validateCustomerDB(in, nil) == "") != ok {
+			t.Errorf("owner %q: valid=%v expected %v", owner, !ok, ok)
+		}
+	}
+	in.Owner = ""
+	for env, ok := range map[string]bool{"": true, "production": true, "test": true, "staging": true, "development": true, "prod": false, "live": false} {
+		in.Environment = env
+		if (validateCustomerDB(in, nil) == "") != ok {
+			t.Errorf("environment %q: expected valid=%v", env, ok)
+		}
+	}
+}
+
+func TestCustomerDBEditCannotChangeOwner(t *testing.T) {
+	rec := customerDB{Customer: "acme", Name: "acme-mysql", Engine: "mysql", Direction: "pull", Location: "another",
+		Host: "192.0.2.10", Port: 3307, User: "runshore_monitor", Owner: OwnerCustomer}
+	var e customerDBEdit
+	// An edit request that tries to make the customer's database RunShore-owned (so it would allow destroy).
+	body := `{"customer":"acme","location":"another","host":"192.0.2.10","port":3307,"user":"runshore_monitor","owner":"runshore","environment":"test"}`
+	if err := json.Unmarshal([]byte(body), &e); err != nil {
+		t.Fatal(err)
+	}
+	out, problem := applyCustomerDBEdit(rec, e)
+	if problem != "" {
+		t.Fatalf("edit refused: %s", problem)
+	}
+	if out.Owner != OwnerCustomer {
+		t.Fatalf("an edit changed the owner to %q", out.Owner)
+	}
+	if out.Environment != "test" {
+		t.Errorf("environment label not saved: %q", out.Environment)
+	}
+	if dbActionAllowed(out.Owner, "destroy") {
+		t.Error("a customer test database must still refuse destroy")
+	}
 }
