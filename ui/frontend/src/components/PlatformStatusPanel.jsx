@@ -11,6 +11,9 @@ export default function PlatformStatusPanel({
   pipelineStatus,
   containerList,
   registrationStatus,
+  // compact: one line of chips (DEMO Databases). Environment and Target are left out:
+  // the top row already shows ENVIRONMENT and SCOPE.
+  compact = false,
 }) {
   const dockerDatabaseRunning = containerList.some((container) => {
     const name = String(container.name || "").toLowerCase();
@@ -73,6 +76,32 @@ export default function PlatformStatusPanel({
         ? "RUNNING"
         : "STOPPED"
       : "UNKNOWN";
+
+  if (compact) {
+    const items = [
+      { label: "Database", value: selectedDB ?? "NONE", color: databaseRunning ? "#3B82F6" : "#68707C" },
+      { label: "DB status", value: databaseStatusLabel, color: databaseRunning ? "#10B981" : "#68707C" },
+      { label: "Observability", value: selectedTool ?? "NONE", color: observabilityRunning ? "#3B82F6" : "#68707C" },
+      { label: "OB status", value: observabilityStatusLabel, color: observabilityRunning ? "#10B981" : "#68707C" },
+      { label: "Registration", value: registrationLabel, color: registrationColor },
+      { label: "Workload", value: workloadStatus ?? "IDLE" },
+      { label: "Pipeline", value: pipelineStatus ?? "READY" },
+    ];
+    return (
+      <section
+        aria-label="Platform status"
+        style={{ ...styles.panel, height: "auto", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: "6px 18px", padding: "8px 12px", fontSize: "12px" }}
+      >
+        <span style={{ color: "#A4AAB3", letterSpacing: "0.08em", textTransform: "uppercase" }}>Platform status</span>
+        {items.map((item) => (
+          <span key={item.label} style={{ whiteSpace: "nowrap" }}>
+            <span style={{ color: "#A4AAB3" }}>{item.label} </span>
+            <strong style={item.color ? { color: item.color } : undefined}>{item.value}</strong>
+          </span>
+        ))}
+      </section>
+    );
+  }
 
   return (
     <aside style={styles.leftTrack}>

@@ -165,6 +165,13 @@ const DEMO_OPS_GROUPS = {
   failover: ['ha-test', 'recovery', 'replication'],
   assess: ['assessment'],
 };
+// The old three-column screen sized PlatformStatusPanel (leftTrack, 20%) and DiscoveryPanel
+// (centerTrack, 60%) as shares of the whole page; in a DEMO menu item they fill their own box.
+const DEMO_PANEL_STYLES = {
+  ...styles,
+  leftTrack: { ...styles.leftTrack, width: '100%' },
+  centerTrack: { ...styles.centerTrack, width: '100%' },
+};
 const DEMO_OPS_TITLES = {
   connect: 'Deploy or destroy',
   workload: 'Workload',
@@ -1012,22 +1019,6 @@ useEffect(() => {
       )}
 
 
-      {/* RunShore horizontal logo: mark + name | platform name, tagline below.
-          Primary (stacked) logo: public/runshore-logo.svg; horizontal: runshore-logo-horizontal.svg. */}
-      <h1 style={{ ...styles.titleText, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flex: 'none' }}>
-          <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#1B2B3D" stroke="#4B8DCC" strokeWidth="1.5" />
-          <path d="M5 10.5c2.3-2 4.7-2 7 0s4.7 2 7 0" stroke="#4B8DCC" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M5 15.5c2.3-2 4.7-2 7 0s4.7 2 7 0" stroke="#10B981" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-        <span>RunShore</span>
-        <span aria-hidden="true" style={{ width: '1px', height: '18px', background: '#3A414D' }} />
-        <span style={{ fontSize: '14px', fontWeight: 400, color: '#C9CED5' }}>Database Assessment Platform</span>
-      </h1>
-      <p style={{ ...styles.subtitleText, marginBottom: '8px' }}>
-        Assess · Observe · Learn · Decide
-      </p>
-
       {/* dbplat-top-bar: one style for every top control -- a status strip (chips left, tools
           right), then SCOPE tabs left and PLATFORM actions right. Same height (30 px), same type. */}
       {(() => {
@@ -1048,6 +1039,15 @@ useEffect(() => {
           <>
             <section className="runshore-top-status" style={{ ...styles.ribbon, justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '7px 10px', marginBottom: '10px' }}>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {/* Compact header: the RunShore name sits in the status row (no separate title and tagline lines). */}
+                <h1 title="RunShore Database Assessment Platform: Assess · Observe · Learn · Decide" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 8px 0 0', fontSize: '14px', fontWeight: 700, color: '#EBEEF1', letterSpacing: '0.01em' }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flex: 'none' }}>
+                    <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#1B2B3D" stroke="#4B8DCC" strokeWidth="1.5" />
+                    <path d="M5 10.5c2.3-2 4.7-2 7 0s4.7 2 7 0" stroke="#4B8DCC" strokeWidth="1.8" strokeLinecap="round" />
+                    <path d="M5 15.5c2.3-2 4.7-2 7 0s4.7 2 7 0" stroke="#10B981" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                  <span>RunShore</span>
+                </h1>
                 <span style={chip} title={hostInfo ? `${hostInfo.hostname} -- ${hostInfo.repo}` : 'The proxy (port 9999) is not answering'}>HOST: <strong style={{color: hostInfo?.kind === 'MAC' ? '#A78BFA' : hostInfo?.kind === 'WINDOWS' ? '#22D3EE' : hostInfo?.kind === 'LINUX' ? '#F59E0B' : '#EF4444'}}>{hostInfo ? `${hostInfo.kind}${hostInfo.detail ? ' ' + hostInfo.detail : ''}${hostInfo.branch ? ' · ' + hostInfo.branch : ''}` : '?'}</strong></span>
                 <span style={chip}>ENVIRONMENT: <strong style={{color: '#10B981'}}>{isCloudScope ? 'CLOUD' : 'LOCAL'}</strong></span>
                 <span style={chip}>SCOPE: <strong style={{color: '#3B82F6'}}>{String(domainScope || '').toUpperCase()}</strong></span>
@@ -1093,36 +1093,30 @@ useEffect(() => {
               </div>
             </section>
 
-            {/* dbplat-observe-mode: MODE row. Scope and Platform apply to BUILD only. */}
-            <section className="runshore-top-mode" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
-              <div style={{ ...cap, marginBottom: 0 }}>Databases</div>
-              <div role="radiogroup" aria-label="LIVE or DEMO databases" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {[{ id: 'observe', label: 'LIVE', desc: "The customer's databases · read only", accent: '#12261E', border: '#1F5133', fg: '#56D364' },
-                  { id: 'build', label: 'DEMO', desc: "RunShore's own databases", accent: '#2D2410', border: '#5C4813', fg: '#E3B341' }].map((m) => {
-                  const on = appMode === m.id;
-                  return (
-                    <button key={m.id} type="button" role="radio" aria-checked={on}
-                      onClick={() => { if (!on) setAppMode(m.id); }}
-                      style={{
-                        ...btn, height: 'auto', minHeight: '44px', padding: '6px 14px', minWidth: '240px',
-                        flexDirection: 'column', alignItems: 'flex-start', gap: '3px', textTransform: 'none', letterSpacing: 0,
-                        ...(on ? { background: m.accent, borderColor: m.border, color: m.fg } : {}),
-                      }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{m.label}</span>
-                      <span style={{ fontSize: '12px', fontWeight: 400, color: on ? '#E3E7EC' : '#A4AAB3' }}>{m.desc}</span>
-                    </button>
-                  );
-                })}
+            {/* dbplat-observe-mode: one row. Databases (LIVE | DEMO) on the left; in DEMO also Scope and,
+                on the right, the Platform actions. The LIVE/DEMO meaning is in each button's tooltip. */}
+            <section className="runshore-top-scope-platform" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-start', gap: '24px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
+              <div>
+                <div style={cap}>Databases</div>
+                <div role="radiogroup" aria-label="LIVE or DEMO databases" style={{ display: 'flex', gap: '6px' }}>
+                  {[{ id: 'observe', label: 'LIVE', desc: "LIVE: the customer's own databases. RunShore only reads them.", accent: '#12261E', border: '#1F5133', fg: '#56D364' },
+                    { id: 'build', label: 'DEMO', desc: 'DEMO: databases RunShore deployed itself. Safe to change, load, fail over and destroy.', accent: '#2D2410', border: '#5C4813', fg: '#E3B341' }].map((m) => {
+                    const on = appMode === m.id;
+                    return (
+                      <button key={m.id} type="button" role="radio" aria-checked={on} title={m.desc}
+                        onClick={() => { if (!on) setAppMode(m.id); }}
+                        style={{
+                          ...btn, minWidth: '78px', fontWeight: on ? 600 : 400,
+                          ...(on ? { background: m.accent, borderColor: m.border, color: m.fg } : {}),
+                        }}>
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <span style={{ color: '#A4AAB3', fontSize: '12px' }}>
-                {appMode === 'observe'
-                  ? 'LIVE: the customer\'s own databases. RunShore only reads them.'
-                  : 'DEMO: databases RunShore deployed itself. Safe to change, load, fail over and destroy.'}
-              </span>
-            </section>
-
             {appMode === 'build' && (
-            <section className="runshore-top-scope-platform" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
+              <>
               <div>
                 <div style={cap}>Scope</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1157,7 +1151,7 @@ useEffect(() => {
                 </div>
               </div>
 
-              <div>
+              <div style={{ marginLeft: 'auto' }}>
                 <div style={{ ...cap, textAlign: 'right' }}>Platform</div>
                 <div className="runshore-btn-row" style={{ alignItems: 'center' }}>
                   <div style={{ display: 'contents' }}>
@@ -1222,8 +1216,9 @@ useEffect(() => {
                   </button>
                 </div>
               </div>
-            </section>
+              </>
             )}
+            </section>
 
             
 
@@ -1369,6 +1364,25 @@ useEffect(() => {
           const ops = DEMO_OPS_GROUPS[view] || null;
           if (!ops && view !== 'monitor') return null;
           return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {view === 'connect' && (
+                  <PlatformStatusPanel
+                    compact
+                    styles={styles}
+                    domainScope={domainScope}
+                    isCloudScope={isCloudScope}
+                    containerList={containerList}
+                    selectedDB={selectedDB}
+                    selectedDBDeployed={selectedDBDeployed}
+                    selectedTool={selectedTool}
+                    dbAction={dbAction}
+                    workloadStatus={workloadStatus}
+                    pipelineStatus={pipelineStatus}
+                    registrationStatus={registrationStatus}
+                    replicationStatus={replicationStatus}
+                    replicationDetail={replicationDetail}
+                  />
+            )}
             <div style={{ display: 'flex', gap: '16px', alignItems: 'stretch', flexWrap: 'wrap' }}>
               <div style={{ flex: '0 1 280px', minWidth: '240px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {ops && (
@@ -1408,27 +1422,10 @@ useEffect(() => {
                     handleObservabilityExecution={handleObservabilityExecution}
                   />
                 )}
-                {view === 'connect' && (
-                  <PlatformStatusPanel
-                    styles={styles}
-                    domainScope={domainScope}
-                    isCloudScope={isCloudScope}
-                    containerList={containerList}
-                    selectedDB={selectedDB}
-                    selectedDBDeployed={selectedDBDeployed}
-                    selectedTool={selectedTool}
-                    dbAction={dbAction}
-                    workloadStatus={workloadStatus}
-                    pipelineStatus={pipelineStatus}
-                    registrationStatus={registrationStatus}
-                    replicationStatus={replicationStatus}
-                    replicationDetail={replicationDetail}
-                  />
-                )}
               </div>
               <div style={{ flex: '1 1 480px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <DiscoveryPanel
-                  styles={styles}
+                  styles={DEMO_PANEL_STYLES}
                   activeTab={activeTab}
                   setActiveTab={setActiveTab}
                   refreshTrigger={refreshTrigger}
@@ -1455,6 +1452,7 @@ useEffect(() => {
                   diagnosticsRunning={diagnosticsRunning}
                 />
               </div>
+            </div>
             </div>
           );
         }}
