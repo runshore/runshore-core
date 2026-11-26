@@ -19,7 +19,7 @@ RS_LOCAL_ENV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && git rev-parse --show-topl
 #   setup   1. WSL: the engine listens on all addresses (needs your WSL sudo password):
 #                mysql      own file /etc/mysql/mysql.conf.d/zz-runshore-customer-site.cnf (bind-address = 0.0.0.0)
 #                postgresql own file conf.d/zz-runshore-customer-site.conf (listen_addresses = '*') and one
-#                           marked pg_hba.conf line: host all all samenet scram-sha-256
+#                           marked pg_hba.conf line: hostssl all all samenet scram-sha-256 (encrypted only)
 #                mongodb    net.bindIp: 0.0.0.0 in /etc/mongod.conf (original kept as .bak-runshore)
 #                none       nothing changed (the application must already listen on all addresses)
 #              then the engine is restarted.
@@ -89,7 +89,7 @@ case "$ENGINE" in
   postgresql)
     MAIN="$(ls -d /etc/postgresql/*/main 2>/dev/null | sort -V | tail -1)"
     if [ -z "$MAIN" ]; then echo "  PostgreSQL configuration not found under /etc/postgresql"; else
-      F="$MAIN/conf.d/zz-$TAG.conf"; HBA="$MAIN/pg_hba.conf"; LINE="host all all samenet scram-sha-256 # $TAG"
+      F="$MAIN/conf.d/zz-$TAG.conf"; HBA="$MAIN/pg_hba.conf"; LINE="hostssl all all samenet scram-sha-256 # $TAG"
       if [ "$ACTION" = setup ]; then
         sudo mkdir -p "$MAIN/conf.d"
         echo "  + sudo write $F (listen_addresses = '*')"; printf "# %s\nlisten_addresses = '*'\n" "$TAG" | sudo tee "$F" >/dev/null
