@@ -47,22 +47,25 @@ POD="$(kubectl get pods -n "$NS" -l app.kubernetes.io/component=pmm-server --fie
         -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)"
 if [ -z "$POD" ]; then fail "PMM is not running here. Deploy PMM from DEMO > Environment (Observability > PMM) first."; finish; fi
 pass "PMM server pod $POD is running (namespace $NS)"
+# The PMM pod has more than one container. Name it on every kubectl exec: without -c, kubectl adds a
+# "Defaulted container" notice to the output, and this script would read that notice as the answer.
+PMM_CTR="$(kubectl get pod "$POD" -n "$NS" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)"; PMM_CTR="${PMM_CTR:-pmm}"
 
 pmm_auth() {  # same rule as the MySQL adapter: never --force; "already exists" is the normal state
   local raw enc c o i out
   raw="$(kubectl get secret pmm-secret -n "$NS" -o jsonpath='{.data.PMM_ADMIN_PASSWORD}' 2>/dev/null | base64 --decode 2>/dev/null)"
   enc=""; for (( i=0; i<${#raw}; i++ )); do c="${raw:$i:1}"; case "$c" in [-_.~a-zA-Z0-9]) o="$c";; *) printf -v o '%%%02X' "'$c";; esac; enc+="$o"; done
   PMM_URL="https://${PMM_ADMIN_USER}:${enc}@127.0.0.1:8443"
-  if out="$(kubectl exec -n "$NS" "$POD" -- pmm-admin config --server-url="$PMM_URL" --server-insecure-tls 2>&1)"; then :
+  if out="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin config --server-url="$PMM_URL" --server-insecure-tls 2>&1)"; then :
   elif printf '%s' "$out" | grep -q 'already exists'; then :
   else echo "  note: pmm-admin config: $(printf '%s\n' "$out" | sed -E 's#//[^@/]*@#//***@#g' | tail -1)"; fi
 }
-in_pmm() { kubectl exec -n "$NS" "$POD" -- pmm-admin list 2>/dev/null | awk '{print $2}' | grep -qx "$SVC"; }
+in_pmm() { kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin list 2>/dev/null | awk '{print $2}' | grep -qx "$SVC"; }
 
 if [ "$ACTION" = unregister ]; then
   pmm_auth
   show "pmm-admin remove postgresql $SVC"
-  kubectl exec -n "$NS" "$POD" -- pmm-admin remove postgresql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
+  kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin remove postgresql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
   if in_pmm; then fail "$SVC is still registered in PMM"; else pass "$SVC is no longer registered in PMM"; fi
   finish
 fi
@@ -70,7 +73,7 @@ fi
 # ---- monitor: what PMM knows (asks PMM only, not the database) -------------------------------
 if [ "$ACTION" = monitor ]; then
   show "pmm-admin list   (services and their collector agents)"
-  L="$(kubectl exec -n "$NS" "$POD" -- pmm-admin list 2>/dev/null)"
+  L="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin list 2>/dev/null)"
   SID="$(printf '%s\n' "$L" | awk -v s="$SVC" '$2 == s {print $NF; exit}')"
   if [ -z "$SID" ]; then
     fail "$SVC is not registered in PMM. Register it under Databases."
@@ -87,7 +90,7 @@ if [ "$ACTION" = monitor ]; then
   [ -n "$AGENTS" ] || { warn "No collector agents listed for $SVC"; ALL_RUNNING=0; }
   show "PMM metrics: pg_up{service_name=\"$SVC\"} and timestamp(pg_up{...})   (is it up; when PMM really collected it, by PMM's own clock)"
   RAWPW="$(kubectl get secret pmm-secret -n "$NS" -o jsonpath='{.data.PMM_ADMIN_PASSWORD}' 2>/dev/null | base64 --decode 2>/dev/null)"
-  promq() { kubectl exec -n "$NS" "$POD" -- curl -sk --max-time 10 -u "$PMM_ADMIN_USER:$RAWPW" -G "https://127.0.0.1:8443/prometheus/api/v1/query" --data-urlencode "query=$1" 2>/dev/null | grep -oE '"value":\[[0-9.]+,"[0-9.]+"\]' | head -1; }
+  promq() { kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- curl -sk --max-time 10 -u "$PMM_ADMIN_USER:$RAWPW" -G "https://127.0.0.1:8443/prometheus/api/v1/query" --data-urlencode "query=$1" 2>/dev/null | grep -oE '"value":\[[0-9.]+,"[0-9.]+"\]' | head -1; }
   V="$(promq "pg_up{service_name=\"$SVC\"}")"
   T="$(promq "timestamp(pg_up{service_name=\"$SVC\"})")"
   unset RAWPW
@@ -131,8 +134,8 @@ PASS="$(sed -n 's/^CUSTOMER_DB_PASS_B64=//p' "$CDB_SECRET_FILE" | head -1 | base
 [ -n "$PASS" ] || { fail "the stored password cannot be read. Remove and add the database again."; finish; }
 
 # ---- 1. network, from inside the cluster -------------------------------------------------------
-show "kubectl exec $POD -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
-if kubectl exec -n "$NS" "$POD" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
+show "kubectl exec $POD -c $PMM_CTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
+if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
   pass "Network: RunShore's cluster reaches $HOST:$CDB_PORT"
 else
   fail "Network: RunShore's cluster cannot reach $HOST:$CDB_PORT (database not listening on that address, or a firewall/port forward is missing)"
@@ -141,7 +144,7 @@ fi
 
 # ---- 2. client: psql in the PMM pod (same network path as PMM), else this host's psql -------------
 SQL_WHERE=""
-if kubectl exec -n "$NS" "$POD" -- sh -c 'command -v psql' >/dev/null 2>&1; then SQL_WHERE=pod
+if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- sh -c 'command -v psql' >/dev/null 2>&1; then SQL_WHERE=pod
 elif command -v psql >/dev/null 2>&1; then SQL_WHERE=host; fi
 SQL_HOST="$HOST"
 if [ "$SQL_WHERE" = host ] && [[ "$HOST" =~ ^([a-z0-9-]+)\.([a-z0-9-]+)\.svc(\.cluster\.local)?$ ]]; then
@@ -154,7 +157,7 @@ qd() {
   local conn
   if [ "$SQL_WHERE" = pod ]; then
     conn="host=$HOST port=$CDB_PORT dbname=$1 user=$CDB_USER sslmode=require connect_timeout=5 application_name=runshore"
-    printf '%s\n' "$PASS" | kubectl exec -i -n "$NS" "$POD" -- sh -c 'IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql "$0" -X -q -At -v ON_ERROR_STOP=1 -c "$1"' "$conn" "$2"
+    printf '%s\n' "$PASS" | kubectl exec -i -n "$NS" "$POD" -c "$PMM_CTR" -- sh -c 'IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql "$0" -X -q -At -v ON_ERROR_STOP=1 -c "$1"' "$conn" "$2"
   else
     conn="host=$SQL_HOST port=$CDB_PORT dbname=$1 user=$CDB_USER sslmode=require connect_timeout=5 application_name=runshore"
     printf '%s\n' "$PASS" | sh -c 'IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql "$0" -X -q -At -v ON_ERROR_STOP=1 -c "$1"' "$conn" "$2"
@@ -378,14 +381,14 @@ fi
 # ---- register ---------------------------------------------------------------------------------------
 [ -n "$PGSS_DB" ] || warn "Registering without pg_stat_statements: PMM shows metrics but no Query Analytics"
 pmm_auth
-HELP="$(kubectl exec -n "$NS" "$POD" -- pmm-admin add postgresql --help 2>&1)"
+HELP="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add postgresql --help 2>&1)"
 QX=""; printf '%s' "$HELP" | grep -q -- '--disable-queryexamples' && QX="--disable-queryexamples"
 # TLS for PMM's own connection too: encrypted; certificate not verified until a CA is supplied.
 TLSF=(); printf '%s' "$HELP" | grep -q -- '--tls ' && TLSF+=(--tls); printf '%s' "$HELP" | grep -q -- '--tls-skip-verify' && TLSF+=(--tls-skip-verify)
 show "pmm-admin remove postgresql $SVC   (clean start)"
-kubectl exec -n "$NS" "$POD" -- pmm-admin remove postgresql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
+kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin remove postgresql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
 show "pmm-admin add postgresql --service-name=$SVC --host=$HOST --port=$CDB_PORT --username=$CDB_USER --password=<stored> --database=${PGSS_DB:-$DB} --query-source=pgstatements ${QX:+$QX }${TLSF[*]} --environment=$PMM_ENV --custom-labels=customer=$LABEL_CUSTOMER,engine=postgresql,k8s=false,source=runshore-observe"
-OUT="$(kubectl exec -n "$NS" "$POD" -- pmm-admin add postgresql --server-url="$PMM_URL" --server-insecure-tls \
+OUT="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add postgresql --server-url="$PMM_URL" --server-insecure-tls \
         --service-name="$SVC" --host="$HOST" --port="$CDB_PORT" --username="$CDB_USER" --password="$PASS" \
         --database="${PGSS_DB:-$DB}" --query-source=pgstatements ${QX:+"$QX"} "${TLSF[@]}" --environment="$PMM_ENV" \
         --custom-labels="customer=$LABEL_CUSTOMER,engine=postgresql,k8s=false,source=runshore-observe" 2>&1)"

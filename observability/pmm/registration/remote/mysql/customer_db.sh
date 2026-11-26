@@ -54,6 +54,9 @@ if [ -z "$POD" ]; then
   finish
 fi
 pass "PMM server pod $POD is running (namespace $NS)"
+# The PMM pod has more than one container. Name it on every kubectl exec: without -c, kubectl adds a
+# "Defaulted container" notice to the output, and this script would read that notice as the answer.
+PMM_CTR="$(kubectl get pod "$POD" -n "$NS" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)"; PMM_CTR="${PMM_CTR:-pmm}"
 
 pmm_auth() {  # authenticate the server pod's bundled agent for add/remove (same rule as RunShore's own registration)
   local raw enc c o i
@@ -63,7 +66,7 @@ pmm_auth() {  # authenticate the server pod's bundled agent for add/remove (same
   # Never --force: it removes the node pmm-0 with ALL its services and agents (Platform Operations ones included).
   # "already exists" is the normal state after the first run (same rule as kubernetes/mysql/register.sh).
   local out
-  if out="$(kubectl exec -n "$NS" "$POD" -- pmm-admin config --server-url="$PMM_URL" --server-insecure-tls 2>&1)"; then
+  if out="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin config --server-url="$PMM_URL" --server-insecure-tls 2>&1)"; then
     :
   elif printf '%s' "$out" | grep -q 'already exists'; then
     :
@@ -71,12 +74,12 @@ pmm_auth() {  # authenticate the server pod's bundled agent for add/remove (same
     echo "  note: pmm-admin config: $(printf '%s\n' "$out" | sed -E 's#//[^@/]*@#//***@#g' | tail -1)"
   fi
 }
-in_pmm() { kubectl exec -n "$NS" "$POD" -- pmm-admin list 2>/dev/null | awk '{print $2}' | grep -qx "$SVC"; }
+in_pmm() { kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin list 2>/dev/null | awk '{print $2}' | grep -qx "$SVC"; }
 
 if [ "$ACTION" = unregister ]; then
   pmm_auth
   show "pmm-admin remove mysql $SVC"
-  kubectl exec -n "$NS" "$POD" -- pmm-admin remove mysql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
+  kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin remove mysql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
   if in_pmm; then fail "$SVC is still registered in PMM"; else pass "$SVC is no longer registered in PMM"; fi
   finish
 fi
@@ -85,7 +88,7 @@ fi
 if [ "$ACTION" = monitor ]; then
   # Read-only: no pmm-admin config here. pmm-admin list works over the pod's local trust.
   show "pmm-admin list   (services and their collector agents)"
-  L="$(kubectl exec -n "$NS" "$POD" -- pmm-admin list 2>/dev/null)"
+  L="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin list 2>/dev/null)"
   SID="$(printf '%s\n' "$L" | awk -v s="$SVC" '$2 == s {print $NF; exit}')"
   if [ -z "$SID" ]; then
     fail "$SVC is not registered in PMM. Register it under Connect."
@@ -102,7 +105,7 @@ if [ "$ACTION" = monitor ]; then
   [ -n "$AGENTS" ] || { warn "No collector agents listed for $SVC"; ALL_RUNNING=0; }
   show "PMM metrics: mysql_up{service_name=\"$SVC\"} and timestamp(mysql_up{...})   (is it up; when PMM really collected it, by PMM's own clock)"
   RAWPW="$(kubectl get secret pmm-secret -n "$NS" -o jsonpath='{.data.PMM_ADMIN_PASSWORD}' 2>/dev/null | base64 --decode 2>/dev/null)"
-  promq() { kubectl exec -n "$NS" "$POD" -- curl -sk --max-time 10 -u "$PMM_ADMIN_USER:$RAWPW" -G "https://127.0.0.1:8443/prometheus/api/v1/query" --data-urlencode "query=$1" 2>/dev/null | grep -oE '"value":\[[0-9.]+,"[0-9.]+"\]' | head -1; }
+  promq() { kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- curl -sk --max-time 10 -u "$PMM_ADMIN_USER:$RAWPW" -G "https://127.0.0.1:8443/prometheus/api/v1/query" --data-urlencode "query=$1" 2>/dev/null | grep -oE '"value":\[[0-9.]+,"[0-9.]+"\]' | head -1; }
   V="$(promq "mysql_up{service_name=\"$SVC\"}")"
   T="$(promq "timestamp(mysql_up{service_name=\"$SVC\"})")"
   unset RAWPW
@@ -147,8 +150,8 @@ PASS="$(sed -n 's/^CUSTOMER_DB_PASS_B64=//p' "$CDB_SECRET_FILE" | head -1 | base
 [ -n "$PASS" ] || { fail "the stored password cannot be read. Remove and add the database again."; finish; }
 
 # ---- 1. network, from inside the cluster -----------------------------------------------
-show "kubectl exec $POD -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
-if kubectl exec -n "$NS" "$POD" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
+show "kubectl exec $POD -c $PMM_CTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
+if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
   pass "Network: RunShore's cluster reaches $HOST:$CDB_PORT"
 else
   fail "Network: RunShore's cluster cannot reach $HOST:$CDB_PORT (database not listening on that address, or a firewall/port forward is missing)"
@@ -158,7 +161,7 @@ fi
 # ---- 2. login and read-only check --------------------------------------------------------
 # A mysql client inside the PMM pod is preferred (same network path as PMM); otherwise this host's client.
 SQL_WHERE=""
-if kubectl exec -n "$NS" "$POD" -- sh -c 'command -v mysql' >/dev/null 2>&1; then SQL_WHERE=pod
+if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- sh -c 'command -v mysql' >/dev/null 2>&1; then SQL_WHERE=pod
 elif command -v mysql >/dev/null 2>&1; then SQL_WHERE=host; fi
 # SQL_HOST is the address this host's client uses. A Kubernetes service name (<svc>.<namespace>.svc[.cluster.local],
 # e.g. RunShore's own demo database) only resolves inside the cluster; the host uses the service's cluster IP,
@@ -171,7 +174,7 @@ if [ "$SQL_WHERE" = host ] && [[ "$HOST" =~ ^([a-z0-9-]+)\.([a-z0-9-]+)\.svc(\.c
 fi
 q() {  # q "<sql>"  -> one value per line, no headers
   if [ "$SQL_WHERE" = pod ]; then
-    kubectl exec -i -n "$NS" "$POD" -- env MYSQL_PWD="$PASS" mysql -h "$HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
+    kubectl exec -i -n "$NS" "$POD" -c "$PMM_CTR" -- env MYSQL_PWD="$PASS" mysql -h "$HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
   else
     MYSQL_PWD="$PASS" mysql -h "$SQL_HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
   fi
@@ -348,11 +351,11 @@ fi
 pmm_auth
 # Query examples hold real values from the customer's statements: switch them off for customer databases.
 QX=""
-if kubectl exec -n "$NS" "$POD" -- pmm-admin add mysql --help 2>&1 | grep -q -- '--disable-queryexamples'; then QX="--disable-queryexamples"; fi
+if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add mysql --help 2>&1 | grep -q -- '--disable-queryexamples'; then QX="--disable-queryexamples"; fi
 show "pmm-admin remove mysql $SVC   (clean start)"
-kubectl exec -n "$NS" "$POD" -- pmm-admin remove mysql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
+kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin remove mysql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
 show "pmm-admin add mysql --service-name=$SVC --host=$HOST --port=$CDB_PORT --username=$CDB_USER --password=<stored> --query-source=perfschema ${QX:+$QX }--environment=$PMM_ENV --custom-labels=customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe"
-OUT="$(kubectl exec -n "$NS" "$POD" -- pmm-admin add mysql --server-url="$PMM_URL" --server-insecure-tls \
+OUT="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add mysql --server-url="$PMM_URL" --server-insecure-tls \
         --service-name="$SVC" --host="$HOST" --port="$CDB_PORT" --username="$CDB_USER" --password="$PASS" \
         --query-source=perfschema ${QX:+"$QX"} --environment="$PMM_ENV" \
         --custom-labels="customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe" 2>&1)"
