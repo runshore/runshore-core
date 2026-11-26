@@ -3,7 +3,6 @@
 // whether the database is up and when PMM last collected from it, plus links
 // to the PMM dashboards filtered to this database and customer.
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { checkCustomerDatabaseMonitoring, listCustomerDatabases, openPMM } from "./observeApi";
 import ContextBadge from "./ContextBadge";
 import { dbOptionLabel } from "./dbContext";
@@ -34,9 +33,12 @@ const COLLECTOR_STATUS = {
   not_supported: ["Not supported", "#6B7280"],
 };
 
-// navSlot: a box under the left menu (from ObserveWorkspace). The Collector box and the
-// dashboard note go there, so the Monitor screen itself stays short.
-export default function MonitorPanel({ styles, navSlot = null }) {
+// One panel, two menu items (same database picker and check, in LIVE and DEMO):
+//   mode "monitor"   -- PMM dashboard and Query Analytics links for the database.
+//   mode "collector" -- Check monitoring: registered or not, the tiles, and one line per
+//                       observability tool (PMM, New Relic, Splunk, ...) with its collectors.
+export default function MonitorPanel({ styles, mode = "monitor" }) {
+  const isCollector = mode === "collector";
   const [databases, setDatabases] = useState([]);
   const [selected, setSelected] = useState("");
   const [state, setState] = useState(null);
@@ -74,14 +76,14 @@ export default function MonitorPanel({ styles, navSlot = null }) {
         setDatabases(items);
         if (items.length) {
           setSelected(items[0].name);
-          check(items[0].name);
+          if (isCollector) check(items[0].name);
         }
       } catch (error) {
         setMessage(error.message); setNotice(error.status === 409);
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [check]);
+  }, [check, isCollector]);
 
   const db = databases.find((d) => d.name === selected);
   const open = async (path) => {
@@ -99,56 +101,41 @@ export default function MonitorPanel({ styles, navSlot = null }) {
   const running = agents.filter((a) => a.status === "Running").length;
   const panel = styles?.panel || {};
 
-  // Under the left menu: where this database's monitoring goes, one line per observability tool
-  // (PMM, New Relic, Splunk, ... as the backend lists them), refreshed by each "Check monitoring".
-  const side = selected ? (
-    <>
-      <div style={{ ...card, fontSize: "12px", lineHeight: 1.7 }}>
-        <div style={{ color: "#A4AAB3", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: "4px" }} title="Where RunShore sends this database's monitoring, as of the last check">Collector</div>
-        {collectors.length === 0 && <div style={{ color: "#A4AAB3" }}>Press Check monitoring.</div>}
-        {collectors.map((c) => {
-          const [word, color] = COLLECTOR_STATUS[c.status] || [c.status, "#A4AAB3"];
-          return (
-            <div key={c.tool}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }} title={c.detail || undefined}>
-                <span>{c.label}</span>
-                <span style={{ color, whiteSpace: "nowrap" }}>{word}</span>
-              </div>
-              {(Array.isArray(c.agents) ? c.agents : []).map((a) => (
-                <div key={a.type} style={{ display: "flex", justifyContent: "space-between", gap: "8px", paddingLeft: "10px" }} title={`${c.label} collector; reads the database with the read-only account`}>
-                  <span style={{ ...mono, overflowWrap: "anywhere", color: "#C9CED5" }}>{a.type}</span>
-                  <span style={{ color: a.status === "Running" ? "#56D364" : "#E3B341", whiteSpace: "nowrap" }}>{a.status}</span>
-                </div>
-              ))}
-            </div>
-          );
-        })}
-        {state && state.checked_at ? <div style={{ color: "#A4AAB3", marginTop: "2px" }}>checked at {clock(state.checked_at)}</div> : null}
-      </div>
-      <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.6 }}>
-        Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM.
-      </div>
-    </>
-  ) : null;
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <section style={{ ...panel, padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
           Database
-          <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected} onChange={(e) => { setSelected(e.target.value); setState(null); check(e.target.value); }}>
+          <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected} onChange={(e) => { setSelected(e.target.value); setState(null); setCollectors([]); if (isCollector) check(e.target.value); }}>
             {databases.length === 0 && <option value="">None yet: add one under Connect</option>}
             {databases.map((d) => <option key={d.name} value={d.name}>{dbOptionLabel(d)}</option>)}
           </select>
         </label>
         <ContextBadge db={databases.find((d) => d.name === selected)} />
-        <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
-        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
-        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
-        <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks PMM only. The customer database is not touched.</span>
+        {isCollector ? (
+          <>
+            <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
+            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks the monitoring tools only. The database is not touched.</span>
+          </>
+        ) : (
+          <>
+            <button type="button" style={btnMain} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
+            <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
+            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Opens PMM. The database is not touched.</span>
+          </>
+        )}
       </section>
 
-      {(message || checks.length > 0) && (
+      {!isCollector && (
+        <>
+          {message && <section style={{ ...panel, padding: "10px 12px", fontSize: "12px", color: notice ? "#C9CED5" : "#F28B82" }}>{message}</section>}
+          <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.6 }}>
+            Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM. Whether the database is registered: Collector, in the menu.
+          </div>
+        </>
+      )}
+
+      {isCollector && (message || checks.length > 0) && (
         <section style={{ ...panel, padding: "10px 12px", ...mono, fontSize: "12px", lineHeight: 1.9 }}>
           {checks.map((line, i) => (
             <div key={i}><span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}</div>
@@ -157,7 +144,7 @@ export default function MonitorPanel({ styles, navSlot = null }) {
         </section>
       )}
 
-      {state && (
+      {isCollector && state && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" }}>
           {[
             ["Registered in PMM", state.registered ? "Yes" : "No", state.registered ? "#56D364" : "#F28B82"],
@@ -174,7 +161,40 @@ export default function MonitorPanel({ styles, navSlot = null }) {
         </div>
       )}
 
-      {navSlot ? createPortal(side, navSlot) : side}
+      {isCollector && selected && (
+        <section style={panel}>
+          <div style={styles?.panelHeader || {}}>
+            <h3 style={styles?.panelTitle || {}}>Collector</h3>
+            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Where RunShore sends this database's monitoring{state && state.checked_at ? `, checked at ${clock(state.checked_at)}` : ""}</span>
+          </div>
+          {collectors.length === 0 ? (
+            <div style={{ padding: "10px 12px", fontSize: "12px", color: "#A4AAB3" }}>{busy ? "Checking..." : "Press Check monitoring."}</div>
+          ) : (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+              <tbody>
+                {collectors.map((c) => {
+                  const [word, color] = COLLECTOR_STATUS[c.status] || [c.status, "#A4AAB3"];
+                  const cell = { padding: "7px 12px", borderTop: "1px solid #313742" };
+                  return [
+                    <tr key={c.tool}>
+                      <td style={{ ...cell, fontWeight: 500 }}>{c.label}</td>
+                      <td style={{ ...cell, color, whiteSpace: "nowrap" }}>{word}</td>
+                      <td style={{ ...cell, color: "#A4AAB3" }}>{c.detail || ""}</td>
+                    </tr>,
+                    ...(Array.isArray(c.agents) ? c.agents : []).map((a) => (
+                      <tr key={`${c.tool}-${a.type}`}>
+                        <td style={{ ...cell, paddingLeft: "28px", ...mono, color: "#C9CED5" }}>{a.type}</td>
+                        <td style={{ ...cell, color: a.status === "Running" ? "#56D364" : "#E3B341", whiteSpace: "nowrap" }}>{a.status}</td>
+                        <td style={{ ...cell, color: "#A4AAB3" }}>{c.label} collector; reads the database with the read-only account</td>
+                      </tr>
+                    )),
+                  ];
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
     </div>
   );
 }
