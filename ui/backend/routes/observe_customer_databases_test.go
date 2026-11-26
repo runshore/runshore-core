@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"database-assessment-platform/state"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -18,7 +20,9 @@ func cdbServer(t *testing.T) (*gin.Engine, string) {
 	root := t.TempDir()
 	old := customerDBRoot
 	customerDBRoot = func() (string, error) { return root, nil }
-	t.Cleanup(func() { customerDBRoot = old })
+	oldDemo := demoDatabaseSource
+	demoDatabaseSource = func() []state.DemoDatabase { return nil }
+	t.Cleanup(func() { customerDBRoot = old; demoDatabaseSource = oldDemo })
 	r := gin.New()
 	RegisterObserveCustomerDatabases(r)
 	return r, root
@@ -319,5 +323,38 @@ func TestCustomerDBEditEndpointKeepsOwner(t *testing.T) {
 	list, _ := loadCustomerDBs(root)
 	if list[0].Owner != OwnerCustomer {
 		t.Fatalf("PUT changed the owner to %q", list[0].Owner)
+	}
+}
+
+func TestDemoDatabasesListedAsDemo(t *testing.T) {
+	r, _ := cdbServer(t)
+	demoDatabaseSource = func() []state.DemoDatabase {
+		return []state.DemoDatabase{{Engine: "postgresql", Status: "running", Where: "kubernetes", Location: "postgres"}}
+	}
+	cdbDo(r, "POST", "/api/v1/observe/customer-databases", cdbGood)
+	w := cdbDo(r, "GET", "/api/v1/observe/customer-databases", "")
+	var out struct {
+		Databases []struct {
+			Name, Owner, Context, Status, Where, Engine string
+			Deployed                                    bool
+		} `json:"databases"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || len(out.Databases) != 2 {
+		t.Fatalf("want the customer database and the demo one: %d %s", w.Code, w.Body.String())
+	}
+	d := out.Databases[1]
+	if d.Name != "demo-postgresql" || d.Owner != OwnerRunShore || d.Context != "DEMO" || !d.Deployed || d.Status != "running" || d.Where != "kubernetes" || d.Engine != "postgresql" {
+		t.Errorf("demo row: %+v", d)
+	}
+	if out.Databases[0].Context != "LIVE" {
+		t.Errorf("customer row must stay LIVE: %+v", out.Databases[0])
+	}
+}
+
+func TestDemoDatabaseActionsExplained(t *testing.T) {
+	r, _ := cdbServer(t)
+	w := cdbDo(r, "POST", "/api/v1/observe/customer-databases/demo-postgresql/assess", "")
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "demo database") {
+		t.Fatalf("demo database action must explain, not 404: %d %s", w.Code, w.Body.String())
 	}
 }

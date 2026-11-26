@@ -67,6 +67,7 @@ const pill = (tone) => {
 };
 
 function statusPill(db) {
+  if (db.deployed) return db.status === "running" ? <span style={pill("ok")}>Running</span> : <span style={pill("warn")}>Stopped</span>;
   if (db.registered) return <span style={pill("ok")}>Registered</span>;
   if (db.direction === "push" && db.agentPending) return <span style={pill("info")}>Waiting for agent</span>;
   return <span style={pill("warn")}>Not registered</span>;
@@ -222,14 +223,19 @@ export default function CustomerDatabasesPanel({ styles }) {
                   <td style={{ padding: "9px 12px" }}><ContextBadge db={db} /></td>
                   <td style={{ padding: "9px 12px" }}>{db.customer}</td>
                   <td style={{ padding: "9px 12px" }}>{db.name}</td>
-                  <td style={{ padding: "9px 12px" }}>{(ENGINES.find((e) => e.id === db.engine) || {}).label || db.engine}</td>
-                  <td style={{ padding: "9px 12px" }}>{db.direction === "push" ? "Customer sends" : "RunShore connects"}</td>
+                  <td style={{ padding: "9px 12px" }}>{((ENGINES.find((e) => e.id === db.engine) || {}).label || db.engine).replace(" (coming)", "")}</td>
+                  <td style={{ padding: "9px 12px" }}>{db.deployed ? "RunShore deployed" : db.direction === "push" ? "Customer sends" : "RunShore connects"}</td>
                   <td style={{ padding: "9px 12px", fontFamily: "var(--font-mono, monospace)" }}>
-                    {db.location === "this" ? `This machine${db.address ? ` (${db.address.split(":")[0]})` : ""}` : db.host}:{db.port}
+                    {db.deployed
+                      ? `${db.where === "docker" ? "Docker" : "Kubernetes"} · ${db.host}`
+                      : `${db.location === "this" ? `This machine${db.address ? ` (${db.address.split(":")[0]})` : ""}` : db.host}:${db.port}`}
                   </td>
                   <td style={{ padding: "9px 12px" }}>{statusPill(db)}</td>
                   <td style={{ padding: "9px 12px", color: "#A4AAB3" }}>{db.lastChecked || "-"}</td>
                   <td style={{ padding: "9px 12px" }}>
+                    {db.deployed ? (
+                      <span style={{ color: "#A4AAB3" }}>Deploy and destroy from Environment</span>
+                    ) : (
                     <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                       <button type="button" style={btn} disabled={Boolean(busy)} onClick={() => run(`Test ${db.name}`, () => testCustomerDatabase(db.name))}>Test</button>
                       {db.registered ? (
@@ -244,6 +250,7 @@ export default function CustomerDatabasesPanel({ styles }) {
                         <button type="button" style={btn} disabled={Boolean(busy)} onClick={() => run(`Remove ${db.name}`, () => removeCustomerDatabase(db.name))}>Remove</button>
                       )}
                     </div>
+                    )}
                   </td>
                 </tr>
               ))}

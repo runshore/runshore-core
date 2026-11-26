@@ -10,8 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"database-assessment-platform/state"
+
 	"github.com/gin-gonic/gin"
 )
+
+// demoDatabaseSource finds the demo databases RunShore deployed (a variable so tests can replace it).
+var demoDatabaseSource = state.DemoDatabases
 
 // RegisterObserveCustomerDatabases wires the OBSERVE customer database API.
 func RegisterObserveCustomerDatabases(r *gin.Engine) {
@@ -122,7 +127,8 @@ func listCustomerDatabasesHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"databases": customerDBViews(list)})
+	views := append(customerDBViews(list), demoDBViews(list, demoDatabaseSource())...)
+	c.JSON(http.StatusOK, gin.H{"databases": views})
 }
 
 func addCustomerDatabaseHandler(c *gin.Context) {
@@ -236,6 +242,10 @@ func customerDatabaseActionHandler(c *gin.Context) {
 		if list[i].Name == name {
 			rec = &list[i]
 		}
+	}
+	if rec == nil && isDemoDBName(name) {
+		c.JSON(http.StatusConflict, gin.H{"error": name + " is a demo database RunShore deployed. Test, register, discover, activity, assess and monitor for demo databases arrive in the next step."})
+		return
 	}
 	if rec == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "No customer database called " + name + "."})

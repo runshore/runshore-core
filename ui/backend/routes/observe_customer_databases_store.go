@@ -29,6 +29,8 @@ import (
 	"time"
 
 	"database-assessment-platform/execution"
+
+	"database-assessment-platform/state"
 )
 
 const (
@@ -80,9 +82,46 @@ type customerDB struct {
 }
 
 // customerDBView is a record as the screen gets it: plus its context (LIVE or DEMO).
+// Deployed rows are RunShore's demo databases, found live (see demoDBViews); they
+// are not stored, so Status and Where come from discovery.
 type customerDBView struct {
 	customerDB
-	Context string `json:"context"`
+	Context  string `json:"context"`
+	Deployed bool   `json:"deployed,omitempty"`
+	Status   string `json:"status,omitempty"`
+	Where    string `json:"where,omitempty"`
+}
+
+// demoDBName is the name a deployed demo database has in RunShore: demo-<engine>.
+func demoDBName(engine string) string { return "demo-" + engine }
+
+// isDemoDBName reports whether name is a deployed demo database's name.
+func isDemoDBName(name string) bool {
+	for _, e := range []string{"mysql", "postgresql", "mongodb", "sybase"} {
+		if name == demoDBName(e) {
+			return true
+		}
+	}
+	return false
+}
+
+// demoDBViews turns the demo databases RunShore deployed into list rows owned by
+// RunShore (DEMO). A stored record with the same name wins.
+func demoDBViews(stored []customerDB, demos []state.DemoDatabase) []customerDBView {
+	taken := map[string]bool{}
+	for _, db := range stored {
+		taken[db.Name] = true
+	}
+	out := []customerDBView{}
+	for _, d := range demos {
+		name := demoDBName(d.Engine)
+		if taken[name] {
+			continue
+		}
+		rec := customerDB{Customer: "RunShore", Name: name, Engine: d.Engine, Direction: "deployed", Location: "this", Host: d.Location, Owner: OwnerRunShore, Environment: "test"}
+		out = append(out, customerDBView{customerDB: rec, Context: dbContext(OwnerRunShore), Deployed: true, Status: d.Status, Where: d.Where})
+	}
+	return out
 }
 
 func customerDBViews(list []customerDB) []customerDBView {
