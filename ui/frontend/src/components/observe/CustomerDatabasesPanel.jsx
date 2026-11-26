@@ -141,6 +141,7 @@ export default function CustomerDatabasesPanel({ styles }) {
     const port = Number(form.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) return "Enter a port between 1 and 65535.";
     if (form.direction === "pull" && form.location === "another" && !form.host.trim()) return "Enter the host name or IP address.";
+    if (form.engine === "postgresql" && !form.database.trim()) return "Enter the database the application uses (for example django): RunShore reads its statement statistics there.";
     if (!form.user.trim()) return "Enter the monitoring account.";
     if (!form.password && !editing) return "Enter the monitoring account's password.";
     return "";
@@ -315,7 +316,7 @@ export default function CustomerDatabasesPanel({ styles }) {
             )}
             <label style={label}>Port<input style={styles?.formSelect} value={form.port} onChange={update("port")} inputMode="numeric" /></label>
             {form.engine === "postgresql" && (
-              <label style={label}>Database<input style={styles?.formSelect} value={form.database} onChange={update("database")} placeholder="for example appdb (empty = postgres)" autoComplete="off" /></label>
+              <label style={label}>Database<input style={styles?.formSelect} value={form.database} onChange={update("database")} placeholder="the application's database, for example django" autoComplete="off" /></label>
             )}
             <label style={label}>Monitoring account (cannot change data)<input style={styles?.formSelect} value={form.user} onChange={update("user")} autoComplete="off" /></label>
             <label style={label}>Password<input style={styles?.formSelect} type="password" value={form.password} onChange={update("password")} autoComplete="new-password" placeholder={editing ? "leave empty to keep the current password" : ""} /></label>

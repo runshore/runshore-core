@@ -232,11 +232,25 @@ fi
 PRELOAD="$(q "SELECT current_setting('shared_preload_libraries')" 2>/dev/null)"
 PGSS_DB=""
 if [[ "$PRELOAD" == *pg_stat_statements* ]]; then
+  TRIED="$DB"; [ "$DB" = postgres ] || TRIED="$DB or postgres"
   for d in "$DB" postgres; do
     if [ "$(qd "$d" "SELECT count(*) FROM pg_extension WHERE extname = 'pg_stat_statements'" 2>/dev/null)" = 1 ]; then PGSS_DB="$d"; break; fi
+    [ "$DB" = postgres ] && break
   done
   if [ -n "$PGSS_DB" ]; then pass "pg_stat_statements is on (read from database $PGSS_DB): Activity and Query Analytics will have data"
-  else warn "pg_stat_statements is loaded but the extension is not created in $DB or postgres (CREATE EXTENSION pg_stat_statements): Activity stays empty"; fi
+  else
+    # Where is it created, then? Look in the other databases this account may connect to (names only).
+    ELSEWHERE=""
+    while IFS= read -r other; do
+      [ -n "$other" ] || continue
+      [ "$(qd "$other" "SELECT count(*) FROM pg_extension WHERE extname = 'pg_stat_statements'" 2>/dev/null)" = 1 ] && ELSEWHERE="${ELSEWHERE:+$ELSEWHERE, }$other"
+    done < <(q "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate AND has_database_privilege(datname, 'CONNECT') AND datname NOT IN ('$DB', 'postgres') ORDER BY 1 LIMIT 20" 2>/dev/null)
+    if [ -n "$ELSEWHERE" ]; then
+      warn "pg_stat_statements is created in database $ELSEWHERE, not in $TRIED: set this connection's Database to $ELSEWHERE (Edit) so Activity and Query Analytics have data"
+    else
+      warn "pg_stat_statements is loaded but the extension is not created in $TRIED (CREATE EXTENSION pg_stat_statements): Activity stays empty"
+    fi
+  fi
 else
   warn "pg_stat_statements is not loaded (shared_preload_libraries): Activity and Query Analytics stay empty until it is (needs a restart)"
 fi

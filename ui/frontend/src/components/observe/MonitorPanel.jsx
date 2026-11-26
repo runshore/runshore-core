@@ -77,6 +77,8 @@ export default function MonitorPanel({ styles }) {
     }
   };
   const svc = encodeURIComponent(selected);
+  // PMM's instance summary dashboard for this database's engine.
+  const dash = db?.engine === "postgresql" ? { uid: "postgresql-instance-summary", label: "PostgreSQL" } : { uid: "mysql-instance-summary", label: "MySQL" };
   const cust = encodeURIComponent(db?.customer || "");
   const agents = state?.agents || [];
   const running = agents.filter((a) => a.status === "Running").length;
@@ -94,7 +96,7 @@ export default function MonitorPanel({ styles }) {
         </label>
         <ContextBadge db={databases.find((d) => d.name === selected)} />
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
-        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/mysql-instance-summary/mysql-instance-summary?var-service_name=${svc}`)}>Open MySQL dashboard</button>
+        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
         <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
         <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks PMM only. The customer database is not touched.</span>
       </section>
