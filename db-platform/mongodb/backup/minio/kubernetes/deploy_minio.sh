@@ -80,20 +80,11 @@ echo
 # Prerequisites
 ###############################################################################
 
-command -v docker >/dev/null 2>&1 || {
-    echo "[ERROR] docker is required"
-    exit 1
-}
-
 command -v kubectl >/dev/null 2>&1 || {
     echo "[ERROR] kubectl is required"
     exit 1
 }
 
-command -v minikube >/dev/null 2>&1 || {
-    echo "[ERROR] minikube is required for the Kubernetes local MinIO path"
-    exit 1
-}
 
 ###############################################################################
 # Namespace
@@ -118,64 +109,16 @@ fi
 echo "[OK] Namespace ${NAMESPACE} is Active"
 
 ###############################################################################
-# Host Docker images
-###############[I################################################################
-
-echo
-echo "[STEP 2] Validate local MinIO images"
-
-ensure_canonical_image() {
-    local source_image="$1"
-    local canonical_image="$2"
-
-    if docker image inspect "${canonical_image}" >/dev/null 2>&1; then
-        echo "[OK] Docker image exists: ${canonical_image}"
-        return 0
-    fi
-
-    if docker pull -q "${canonical_image}" >/dev/null 2>&1; then
-        echo "[OK] Docker image pulled: ${canonical_image}"
-        return 0
-    fi
-
-    if docker image inspect "${source_image}" >/dev/null 2>&1; then
-        echo "[INFO] Tagging ${source_image}"
-        echo "       -> ${canonical_image}"
-
-        docker tag \
-            "${source_image}" \
-            "${canonical_image}"
-
-        echo "[OK] Canonical image created: ${canonical_image}"
-        return 0
-    fi
-
-    echo "[ERROR] Required local image is missing:"
-    echo "        ${source_image}"
-    echo
-    echo "[ERROR] Build the MinIO image before running this deployment."
-    exit 1
-}
-
-ensure_canonical_image \
-    "${HOST_MINIO_IMAGE}" \
-    "${MINIO_IMAGE}"
-
-ensure_canonical_image \
-    "${HOST_MC_IMAGE}" \
-    "${MC_IMAGE}"
-
-###############################################################################
-# Minikube image loading
+# Images: same as PostgreSQL -- pulled into the local cluster
+# (minikube: docker pull + image load; k3s: crictl pull, no Docker needed).
 ###############################################################################
 
 echo
-echo "[STEP 3] Load local images into Minikube"
+echo "[STEP 2] Ensure images in the local cluster (minikube: docker pull + image load; k3s: crictl pull)"
 
-minikube image load "${MINIO_IMAGE}"
-minikube image load "${MC_IMAGE}"
-
-echo "[OK] Images loaded into Minikube"
+# shellcheck source=/dev/null
+source "${ROOT_DIR}/platform/lib/local_cluster.sh"
+local_images_prepare "${MINIO_IMAGE}" "${MC_IMAGE}" || exit 1
 
 ###############################################################################
 # MinIO deployment

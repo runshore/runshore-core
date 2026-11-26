@@ -353,15 +353,16 @@ main() {
     echo "[INFO] mc image            : ${MC_IMAGE}"
     echo
 
-    require_command git
-    require_command go
-    require_command docker
     require_command kubectl
-    require_command minikube
 
-    build_minio_image
-    build_mc_image
-    load_images_into_minikube
+    # Same as PostgreSQL: the public images are pulled into the local cluster
+    # (minikube: docker pull + image load; k3s: crictl pull, no Docker needed).
+    # The build_* and load_images_into_minikube functions above are no longer used.
+    echo "[STEP 1] Ensure images in the local cluster (minikube: docker pull + image load; k3s: crictl pull)"
+    # shellcheck source=/dev/null
+    source "${ROOT_DIR}/platform/lib/local_cluster.sh"
+    local_images_prepare "${MINIO_IMAGE}" "${MC_IMAGE}" || exit 1
+
     deploy_minio
     configure_bucket
     create_backup_secret
