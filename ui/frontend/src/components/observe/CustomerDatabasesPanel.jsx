@@ -55,15 +55,9 @@ const btn = {
   fontFamily: "var(--font-sans)",
 };
 const btnMain = { ...btn, background: "#1F6FEB", borderColor: "#2F81F7", color: "#FFFFFF" };
-// While an action runs, the row's status and the pressed button pulse, and a line under the table says what
-// RunShore is doing and for how long. Test and Register can take up to a minute (they connect from the cluster).
-const WORKING = {
-  Test: { pill: "Testing...", what: "checking the network, login, TLS and the account's rights (can take up to a minute)" },
-  Register: { pill: "Registering...", what: "testing the connection again, then adding it to PMM (can take up to a minute)" },
-  Unregister: { pill: "Unregistering...", what: "removing it from PMM" },
-  Remove: { pill: "Removing...", what: "removing it from RunShore" },
-  Save: { pill: "Saving...", what: "saving the connection details" },
-};
+// While an action runs, only the pressed button pulses and names the action ("Registering...").
+// The Status column stays as it is until the action has finished (then the list is reloaded).
+const WORKING = { Test: "Testing...", Register: "Registering...", Unregister: "Unregistering...", Remove: "Removing...", Save: "Saving..." };
 const PULSE_CSS = "@keyframes rsObservePulse{0%,100%{opacity:1}50%{opacity:.4}}";
 const pulse = { animation: "rsObservePulse 1.2s ease-in-out infinite" };
 const btnWorking = { ...btn, background: "#1F2A3A", borderColor: "#2E4A66", color: "#79B8FF", cursor: "wait", opacity: 1, ...pulse };
@@ -93,8 +87,6 @@ export default function CustomerDatabasesPanel({ styles }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState("");
-  const [started, setStarted] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState(null);
   const [nameTouched, setNameTouched] = useState(false);
   const [editing, setEditing] = useState("");
@@ -121,15 +113,8 @@ export default function CustomerDatabasesPanel({ styles }) {
     return () => clearTimeout(timer);
   }, [load]);
 
-  useEffect(() => {
-    if (!busy) return undefined;
-    const timer = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, [busy, started]);
-
   // The action running on this row ("Test", "Register", ...), or "".
   const busyOn = (name) => Object.keys(WORKING).find((verb) => busy === `${verb} ${name}`) || "";
-  const busyVerb = busy.split(" ")[0];
 
   const update = (field) => (event) => {
     const raw = event.target.value;
@@ -163,8 +148,6 @@ export default function CustomerDatabasesPanel({ styles }) {
 
   const run = async (label, action) => {
     setBusy(label);
-    setStarted(Date.now());
-    setElapsed(0);
     setResult(null);
     try {
       const data = await action();
@@ -257,26 +240,24 @@ export default function CustomerDatabasesPanel({ styles }) {
                       ? `${db.where === "docker" ? "Docker" : "Kubernetes"} · ${db.host}`
                       : `${db.location === "this" ? `This machine${db.address ? ` (${db.address.split(":")[0]})` : ""}` : db.host}:${db.port}`}
                   </td>
-                  <td style={{ padding: "9px 12px" }}>
-                    {busyOn(db.name) ? <span style={{ ...pill("info"), ...pulse }}>{WORKING[busyOn(db.name)].pill}</span> : statusPill(db)}
-                  </td>
+                  <td style={{ padding: "9px 12px" }}>{statusPill(db)}</td>
                   <td style={{ padding: "9px 12px", color: "#A4AAB3" }}>{db.lastChecked || "-"}</td>
                   <td style={{ padding: "9px 12px" }}>
                     {db.deployed ? (
                       <span style={{ color: "#A4AAB3" }}>Deploy and destroy from Environment</span>
                     ) : (
                     <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                      <button type="button" style={busyOn(db.name) === "Test" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Test ${db.name}`, () => testCustomerDatabase(db.name))}>{busyOn(db.name) === "Test" ? WORKING.Test.pill : "Test"}</button>
+                      <button type="button" style={busyOn(db.name) === "Test" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Test ${db.name}`, () => testCustomerDatabase(db.name))}>{busyOn(db.name) === "Test" ? WORKING.Test : "Test"}</button>
                       {db.registered ? (
-                        <button type="button" style={busyOn(db.name) === "Unregister" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Unregister ${db.name}`, () => unregisterCustomerDatabase(db.name))}>{busyOn(db.name) === "Unregister" ? WORKING.Unregister.pill : "Unregister"}</button>
+                        <button type="button" style={busyOn(db.name) === "Unregister" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Unregister ${db.name}`, () => unregisterCustomerDatabase(db.name))}>{busyOn(db.name) === "Unregister" ? WORKING.Unregister : "Unregister"}</button>
                       ) : (
-                        <button type="button" style={busyOn(db.name) === "Register" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Register ${db.name}`, () => registerCustomerDatabase(db.name))}>{busyOn(db.name) === "Register" ? WORKING.Register.pill : "Register"}</button>
+                        <button type="button" style={busyOn(db.name) === "Register" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Register ${db.name}`, () => registerCustomerDatabase(db.name))}>{busyOn(db.name) === "Register" ? WORKING.Register : "Register"}</button>
                       )}
                       {!db.registered && (
                         <button type="button" style={btn} disabled={Boolean(busy)} onClick={() => startEdit(db)}>Edit</button>
                       )}
                       {!db.registered && (
-                        <button type="button" style={busyOn(db.name) === "Remove" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Remove ${db.name}`, () => removeCustomerDatabase(db.name))}>{busyOn(db.name) === "Remove" ? WORKING.Remove.pill : "Remove"}</button>
+                        <button type="button" style={busyOn(db.name) === "Remove" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Remove ${db.name}`, () => removeCustomerDatabase(db.name))}>{busyOn(db.name) === "Remove" ? WORKING.Remove : "Remove"}</button>
                       )}
                     </div>
                     )}
@@ -287,15 +268,6 @@ export default function CustomerDatabasesPanel({ styles }) {
           </table>
         </div>
       </section>
-
-      {busy && (
-        <section role="status" aria-live="polite" style={{ ...panel, padding: "10px 12px", fontSize: "12px", lineHeight: 1.7, display: "flex", alignItems: "center", gap: "10px" }}>
-          <span style={{ ...pill("info"), ...pulse }}>Working</span>
-          <span style={{ color: "#C9CED5" }}>
-            {busy}: {(WORKING[busyVerb] || WORKING.Save).what} · {elapsed} s
-          </span>
-        </section>
-      )}
 
       {result && (
         <section style={{ ...panel, padding: "10px 12px", fontFamily: "var(--font-mono, monospace)", fontSize: "12px", lineHeight: 1.9 }}>
