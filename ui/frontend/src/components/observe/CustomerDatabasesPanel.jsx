@@ -225,7 +225,7 @@ export default function CustomerDatabasesPanel({ styles }) {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={9} style={{ padding: "14px 12px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
-                    {live ? "No customer databases yet. Add one below." : "No demo databases yet. RunShore deploys them from Environment."}
+                    {live ? "No customer databases yet. Add one below." : "No demo databases yet. Deploy one with Deploy or destroy, below."}
                   </td>
                 </tr>
               )}
@@ -245,7 +245,7 @@ export default function CustomerDatabasesPanel({ styles }) {
                   <td style={{ padding: "9px 12px", color: "#A4AAB3" }}>{db.lastChecked || "-"}</td>
                   <td style={{ padding: "9px 12px" }}>
                     {db.deployed ? (
-                      <span style={{ color: "#A4AAB3" }}>Deploy and destroy from Environment</span>
+                      <span style={{ color: "#A4AAB3" }}>Deploy and destroy below</span>
                     ) : (
                     <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                       <button type="button" style={busyOn(db.name) === "Test" ? btnWorking : btn} disabled={Boolean(busy)} onClick={() => run(`Test ${db.name}`, () => testCustomerDatabase(db.name))}>{busyOn(db.name) === "Test" ? WORKING.Test : "Test"}</button>

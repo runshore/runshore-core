@@ -157,6 +157,21 @@ const styles = {
   }
 };
 
+// DEMO: which database action groups each menu item shows (DatabaseOperationsPanel groups),
+// and the panel title. Monitor shows the observability tools instead.
+const DEMO_OPS_GROUPS = {
+  connect: ['operation'],
+  workload: ['workload', 'insights'],
+  failover: ['ha-test', 'recovery', 'replication'],
+  assess: ['assessment'],
+};
+const DEMO_OPS_TITLES = {
+  connect: 'Deploy or destroy',
+  workload: 'Workload',
+  failover: 'Failover, recovery, replication',
+  assess: 'Recovery and PITR assessment',
+};
+
 export default function App() {
   // dbplat-observe-mode: operating mode. Internal ids stay build/observe (URL ?mode=observe, API /api/v1/observe/):
   //   build   = "Platform Operations"  -- RunShore's own infrastructure (deploy, workload, assess, monitor, destroy)
@@ -1106,7 +1121,7 @@ useEffect(() => {
               </span>
             </section>
 
-            {appMode === 'build' && observeView === 'environment' && (
+            {appMode === 'build' && (
             <section className="runshore-top-scope-platform" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
               <div>
                 <div style={cap}>Scope</div>
@@ -1341,90 +1356,109 @@ useEffect(() => {
         </div>
       )}
 
-      {/* dbplat-observe-mode: one layout for LIVE and DEMO; DEMO > Environment is the Platform Operations screen. */}
-      <ObserveWorkspace key={appMode} styles={styles} world={appMode === 'observe' ? 'live' : 'demo'} view={observeView} onViewChange={setObserveView} onWorldChange={setAppMode}>
-      <div style={styles.masterFlexContainer}>
-        <PlatformStatusPanel
-          styles={styles}
-          domainScope={domainScope}
-          isCloudScope={isCloudScope}
-          containerList={containerList}
-          selectedDB={selectedDB}
-          selectedDBDeployed={selectedDBDeployed}
-          selectedTool={selectedTool}
-          dbAction={dbAction}
-          workloadStatus={workloadStatus}
-          pipelineStatus={pipelineStatus}
-          registrationStatus={registrationStatus}
-          replicationStatus={replicationStatus}
-          replicationDetail={replicationDetail}
-        />
-
-        <DiscoveryPanel
-          styles={styles}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          refreshTrigger={refreshTrigger}
-          copyFeedback={copyFeedback}
-          copyLogToClipboard={copyLogToClipboard}
-          activeLogContext={activeLogContext}
-          setActiveLogContext={setActiveLogContext}
-          logHistory={logHistory} // dbplat-activity-history
-          selectedRunKey={selectedRunKey}
-          selectActivityRun={selectActivityRun}
-          domainScope={domainScope}
-          cloudInventoryProgress={cloudInventoryProgress}
-          containerList={containerList}
-          scoreboard={scoreboard}
-          scoreboardScopes={scoreboardScopes}
-          scoreboardLoading={scoreboardLoading}
-          scoreboardError={scoreboardError}
-          resetScoreboard={resetScoreboard}
-          refreshScoreboard={refreshScoreboard}
-          selectedDB={selectedDB}
-          pipelineStatus={pipelineStatus}
-          onOpenOperationsConsole={() => setOperationsConsoleOpen(true)}
-          onRunDiagnostics={handleRunDiagnostics}
-          diagnosticsRunning={diagnosticsRunning}
-        />
-
-        <section style={styles.rightTrack}>
-          <DatabaseOperationsPanel
-            styles={styles}
-            selectedDB={selectedDB}
-            pipelineStatus={pipelineStatus}
-            selectedDBDeployed={selectedDBDeployed}
-            dbActionBlocked={dbActionBlocked}
-            isDatabaseActionBlocked={isDatabaseActionBlocked}
-            domainScope={domainScope}
-            handleDatabaseExecution={handleDatabaseExecution}
-            diagnosticsAvailable={activeLogContext?.action === "DIAGNOSTICS"}
-            diagnosticsOutput={
-              activeLogContext?.action === "DIAGNOSTICS"
-                ? activeLogContext.logStream || ""
-                : ""
-            }
-          />
-
-          <ObservabilityOperationsPanel
-            styles={styles}
-            selectedTool={selectedTool}
-            obsAction={obsAction}
-            pipelineStatus={pipelineStatus}
-            selectedToolDeployed={selectedToolDeployed}
-            registrationStatus={registrationStatus}
-            obsActionBlocked={obsActionBlocked}
-            isObservabilityActionBlocked={isObservabilityActionBlocked}
-            sybaseSplunkKubernetesUnsupported={
-              sybaseSplunkKubernetesUnsupported
-            }
-            domainScope={domainScope}
-            handleObservabilityExecution={handleObservabilityExecution}
-          />
-        </section>
-
-      </div>
-      </ObserveWorkspace>
+      {/* dbplat-observe-mode: one layout for LIVE and DEMO. In DEMO each menu item adds its own actions
+          (demoView): no separate Environment screen, nothing shown twice. */}
+      <ObserveWorkspace
+        key={appMode}
+        styles={styles}
+        world={appMode === 'observe' ? 'live' : 'demo'}
+        view={observeView}
+        onViewChange={setObserveView}
+        onWorldChange={setAppMode}
+        demoView={(view) => {
+          const ops = DEMO_OPS_GROUPS[view] || null;
+          if (!ops && view !== 'monitor') return null;
+          return (
+            <div style={{ display: 'flex', gap: '16px', alignItems: 'stretch', flexWrap: 'wrap' }}>
+              <div style={{ flex: '0 1 280px', minWidth: '240px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {ops && (
+                  <DatabaseOperationsPanel
+                    groups={ops}
+                    title={DEMO_OPS_TITLES[view]}
+                    styles={styles}
+                    selectedDB={selectedDB}
+                    pipelineStatus={pipelineStatus}
+                    selectedDBDeployed={selectedDBDeployed}
+                    dbActionBlocked={dbActionBlocked}
+                    isDatabaseActionBlocked={isDatabaseActionBlocked}
+                    domainScope={domainScope}
+                    handleDatabaseExecution={handleDatabaseExecution}
+                    diagnosticsAvailable={activeLogContext?.action === "DIAGNOSTICS"}
+                    diagnosticsOutput={
+                      activeLogContext?.action === "DIAGNOSTICS"
+                        ? activeLogContext.logStream || ""
+                        : ""
+                    }
+                  />
+                )}
+                {view === 'monitor' && (
+                  <ObservabilityOperationsPanel
+                    styles={styles}
+                    selectedTool={selectedTool}
+                    obsAction={obsAction}
+                    pipelineStatus={pipelineStatus}
+                    selectedToolDeployed={selectedToolDeployed}
+                    registrationStatus={registrationStatus}
+                    obsActionBlocked={obsActionBlocked}
+                    isObservabilityActionBlocked={isObservabilityActionBlocked}
+                    sybaseSplunkKubernetesUnsupported={
+                      sybaseSplunkKubernetesUnsupported
+                    }
+                    domainScope={domainScope}
+                    handleObservabilityExecution={handleObservabilityExecution}
+                  />
+                )}
+                {view === 'connect' && (
+                  <PlatformStatusPanel
+                    styles={styles}
+                    domainScope={domainScope}
+                    isCloudScope={isCloudScope}
+                    containerList={containerList}
+                    selectedDB={selectedDB}
+                    selectedDBDeployed={selectedDBDeployed}
+                    selectedTool={selectedTool}
+                    dbAction={dbAction}
+                    workloadStatus={workloadStatus}
+                    pipelineStatus={pipelineStatus}
+                    registrationStatus={registrationStatus}
+                    replicationStatus={replicationStatus}
+                    replicationDetail={replicationDetail}
+                  />
+                )}
+              </div>
+              <div style={{ flex: '1 1 480px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                <DiscoveryPanel
+                  styles={styles}
+                  activeTab={activeTab}
+                  setActiveTab={setActiveTab}
+                  refreshTrigger={refreshTrigger}
+                  copyFeedback={copyFeedback}
+                  copyLogToClipboard={copyLogToClipboard}
+                  activeLogContext={activeLogContext}
+                  setActiveLogContext={setActiveLogContext}
+                  logHistory={logHistory} // dbplat-activity-history
+                  selectedRunKey={selectedRunKey}
+                  selectActivityRun={selectActivityRun}
+                  domainScope={domainScope}
+                  cloudInventoryProgress={cloudInventoryProgress}
+                  containerList={containerList}
+                  scoreboard={scoreboard}
+                  scoreboardScopes={scoreboardScopes}
+                  scoreboardLoading={scoreboardLoading}
+                  scoreboardError={scoreboardError}
+                  resetScoreboard={resetScoreboard}
+                  refreshScoreboard={refreshScoreboard}
+                  selectedDB={selectedDB}
+                  pipelineStatus={pipelineStatus}
+                  onOpenOperationsConsole={() => setOperationsConsoleOpen(true)}
+                  onRunDiagnostics={handleRunDiagnostics}
+                  diagnosticsRunning={diagnosticsRunning}
+                />
+              </div>
+            </div>
+          );
+        }}
+      />
     </main>
   );
 }

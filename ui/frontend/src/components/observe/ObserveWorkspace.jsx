@@ -1,8 +1,11 @@
 // dbplat-observe-workspace: one layout for both worlds.
 //   LIVE -- the customer's databases, read only (green).
 //   DEMO -- databases RunShore deployed itself (amber).
-// Same menu in both. Workload, Failover / PITR and Environment are DEMO only and
-// shown locked in LIVE. Environment shows the Platform Operations screen (children).
+// Same menu and the same panels in both. Workload and Failover / PITR are DEMO only and
+// shown locked in LIVE. In DEMO each menu item also shows its own actions (demoView), so
+// there is no separate Environment screen: Databases deploys and destroys, Workload starts
+// and stops load, Failover / PITR tests failover, recovery and replication, Assess runs the
+// recovery assessment, Monitor deploys the observability tools.
 import CustomerDatabasesPanel from "./CustomerDatabasesPanel";
 import DiscoverPanel from "./DiscoverPanel";
 import ActivityPanel from "./ActivityPanel";
@@ -17,25 +20,27 @@ const MENU = {
   activity: { label: "Activity", live: "What the application runs", demo: "What the application runs" },
   assess: { label: "Assess", live: "The assessment report", demo: "The assessment report" },
   monitor: { label: "Monitor", live: "PMM dashboards for this customer", demo: "PMM dashboards" },
-  workload: { label: "Workload", live: "DEMO only", demo: "Generate load on a demo database" },
-  failover: { label: "Failover / PITR", live: "DEMO only", demo: "Fail over, restore to a point in time" },
-  environment: { label: "Environment", live: "DEMO only", demo: "Deploy, verify, restart, shut down, destroy" },
+  workload: { label: "Workload", live: "DEMO only", demo: "Generate load, then read the insights" },
+  failover: { label: "Failover / PITR", live: "DEMO only", demo: "Failover, recovery and replication tests" },
 };
 
-const MOVING = {
-  workload: "Workload runs today from Environment (Workloads, on the right). It moves here next.",
-  failover: "Failover, recovery and replication run today from Environment (the Database panel, on the right). They move here next.",
-};
-
-export default function ObserveWorkspace({ styles, world, view, onViewChange, onWorldChange, children }) {
+export default function ObserveWorkspace({ styles, world, view, onViewChange, onWorldChange, demoView }) {
   const live = world !== "demo";
   const ctx = CONTEXTS[live ? "LIVE" : "DEMO"];
-  const current = OBSERVE_VIEWS.includes(view) ? view : live ? "connect" : "environment";
+  const current = OBSERVE_VIEWS.includes(view) ? view : "connect";
+  // DEMO actions for this menu item (from App), shown under the shared panel.
+  const demoExtra = !live && demoView ? demoView(current) : null;
   const locked = live && DEMO_ONLY_VIEWS.includes(current);
   const panel = styles?.panel || {};
   const header = styles?.panelHeader || {};
   const title = styles?.panelTitle || {};
   const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
+  const shared = current === "connect" ? <CustomerDatabasesPanel styles={styles} />
+    : current === "discover" ? <DiscoverPanel styles={styles} />
+    : current === "activity" ? <ActivityPanel styles={styles} />
+    : current === "assess" ? <AssessPanel styles={styles} />
+    : current === "monitor" ? <MonitorPanel styles={styles} />
+    : null;
 
   return (
     <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", width: "100%", flexWrap: "wrap", padding: "0 11px", boxSizing: "border-box" }}>
@@ -84,29 +89,11 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
               <button type="button" style={btn} onClick={() => onWorldChange && onWorldChange("build", current)}>Open in DEMO</button>
             </div>
           </section>
-        ) : current === "environment" ? (
-          children
-        ) : current === "workload" || current === "failover" ? (
-          <section style={panel}>
-            <div style={header}>
-              <h3 style={title}>{MENU[current].label}</h3>
-              <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Moving here next</span>
-            </div>
-            <div style={{ padding: "14px 12px", color: "#C9CED5", fontSize: "12px", lineHeight: 1.8 }}>
-              <p style={{ margin: "0 0 10px" }}>{MOVING[current]}</p>
-              <button type="button" style={btn} onClick={() => onViewChange("environment")}>Open Environment</button>
-            </div>
-          </section>
-        ) : current === "connect" ? (
-          <CustomerDatabasesPanel styles={styles} />
-        ) : current === "discover" ? (
-          <DiscoverPanel styles={styles} />
-        ) : current === "activity" ? (
-          <ActivityPanel styles={styles} />
-        ) : current === "assess" ? (
-          <AssessPanel styles={styles} />
         ) : (
-          <MonitorPanel styles={styles} />
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            {shared}
+            {demoExtra}
+          </div>
         )}
       </div>
     </div>

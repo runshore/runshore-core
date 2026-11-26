@@ -158,6 +158,10 @@ export default function DatabaseOperationsPanel({
   diagnosticsAvailable = false,
   diagnosticsOutput = "",
   selectedDBDeployed = false,
+  // DEMO menu items show only their own groups, already open (e.g. Workload: ["workload", "insights"]).
+  // Without groups the panel shows every group as an accordion (one open at a time).
+  groups = null,
+  title = "Database",
 }) {
   const { state, dispatch } = usePlatform();
 
@@ -199,6 +203,10 @@ export default function DatabaseOperationsPanel({
   const controlsFor = (group) => group.controls;
 
   const visibleGroups = OPERATION_GROUPS.filter((group) => {
+    if (groups && !groups.includes(group.key)) {
+      return false;
+    }
+
     if (group.supportedDatabases) {
       return group.supportedDatabases.includes(selectedDB);
     }
@@ -232,7 +240,7 @@ export default function DatabaseOperationsPanel({
             textAlign: "center",
           }}
         >
-          Database
+          {title}
         </h2>
       </header>
 
@@ -299,7 +307,7 @@ export default function DatabaseOperationsPanel({
         />
 
         {visibleGroups.map((group) => {
-          const expanded = openGroup === group.key;
+          const expanded = groups ? true : openGroup === group.key;
           const groupState = group.toggle ? toggleOn[group.key] : null;
           const progress = inProgressLabel(group, activeOperation);
 
@@ -318,7 +326,7 @@ export default function DatabaseOperationsPanel({
                 aria-expanded={expanded}
                 aria-controls={`database-actions-${group.key}`}
                 title={group.title || `${group.label} actions`}
-                onClick={() => setOpenGroup(expanded ? null : group.key)}
+                onClick={() => { if (!groups) setOpenGroup(expanded ? null : group.key); }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -334,7 +342,7 @@ export default function DatabaseOperationsPanel({
                   fontWeight: 600,
                   letterSpacing: "0.055em",
                   textAlign: "left",
-                  cursor: "pointer",
+                  cursor: groups ? "default" : "pointer",
                 }}
               >
                 <span>{group.label}</span>
@@ -351,9 +359,11 @@ export default function DatabaseOperationsPanel({
                         : (groupState ? "RUNNING" : "STOPPED"))}
                     </span>
                   )}
-                  <span aria-hidden="true" style={{ color: "#9AA5B3", fontSize: "12px" }}>
-                    {expanded ? "−" : "+"}
-                  </span>
+                  {!groups && (
+                    <span aria-hidden="true" style={{ color: "#9AA5B3", fontSize: "12px" }}>
+                      {expanded ? "−" : "+"}
+                    </span>
+                  )}
                 </span>
               </button>
 
