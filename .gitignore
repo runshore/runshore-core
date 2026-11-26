@@ -429,4 +429,4 @@ _to_delete/
 # <<< local credentials <<<
 
 # RunShore 2: this machine's users, paths and addresses (local/machines.env)
-local/
+/local/
