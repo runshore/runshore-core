@@ -127,7 +127,9 @@ func listCustomerDatabasesHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	views := append(customerDBViews(list), demoDBViews(list, demoDatabaseSource())...)
+	// DEMO lists what is deployed: a saved demo record whose engine is gone is hidden (kept on disk).
+	demos := demoDatabaseSource()
+	views := append(customerDBViews(visibleCustomerDBs(list, demos)), demoDBViews(list, demos)...)
 	c.JSON(http.StatusOK, gin.H{"databases": views})
 }
 
