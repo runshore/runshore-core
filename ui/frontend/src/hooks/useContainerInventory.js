@@ -24,6 +24,36 @@ import { PROXY_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 // Each scope now tracks and polls independently -- no collapsing.
 const TRACKED_SCOPES = ["docker", "kubernetes", "aws", "azure", "gcp"];
 
+const KUBERNETES_DATABASE_POD_PATTERNS = {
+  mysql: /^pxc-db-pxc-\d+$/,
+  postgres: /^platform-postgres-\d+$/,
+  mongodb: /^mongodb-psmdb-db-rs0-\d+$/,
+  sybase: /^platform-sybase-[a-z0-9]+-[a-z0-9]+$/,
+};
+
+const DOCKER_DATABASE_CONTAINER_NAMES = {
+  mysql: "mysql-assessment",
+  postgres: "postgres-assessment",
+  mongodb: "mongodb-assessment",
+  sybase: "sybase-assessment",
+};
+
+function targetWorkloadMatches(container, targetId, scope) {
+  const name = String(container.name || "").toLowerCase();
+  if (scope === "docker") {
+    const expectedDatabase = DOCKER_DATABASE_CONTAINER_NAMES[targetId];
+    return expectedDatabase ? name === expectedDatabase : name.includes(targetId);
+  }
+
+  const namespace = String(container.id || "").toLowerCase();
+  if (namespace !== targetId) return false;
+
+  const databasePattern = KUBERNETES_DATABASE_POD_PATTERNS[targetId];
+  // Observability tools still use namespace presence; database engines use
+  // their actual database pod names so operators/helpers cannot be false positives.
+  return databasePattern ? databasePattern.test(name) : true;
+}
+
 // FIX (confirmed root cause of a full-UI freeze this session): this
 // fetch previously had no timeout at all. When a scope's cluster
 // backend was actually down (Lima VMs for "vm" scope stayed stopped
@@ -167,9 +197,12 @@ export default function useContainerInventory({
   );
 
   useEffect(() => {
-    refresh(true);
+    // Defer the initial poll outside the effect's synchronous phase. This
+    // avoids a set-state-in-effect lint violation because refresh updates
+    // React state after its asynchronous inventory fetch.
+    const initialRefresh = window.setTimeout(() => refresh(true), 0);
 
-    const poller = setInterval(() => {
+    const poller = window.setInterval(() => {
       refresh(true);
     }, 3000);
 
@@ -180,7 +213,8 @@ export default function useContainerInventory({
     window.addEventListener("dbplat:containers-refresh", onRefresh);
 
     return () => {
-      clearInterval(poller);
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(poller);
       window.removeEventListener("dbplat:containers-refresh", onRefresh);
     };
   }, [refresh]);
@@ -222,16 +256,9 @@ export default function useContainerInventory({
       // unrelated pod whose name happens to contain the target's name.
       // Docker has no namespace concept (its id is a container hash), so
       // it keeps the original name-substring behavior.
-      if (domainScope !== "docker") {
-        return currentScopeContainers.some((container) => {
-          const namespace = String(container.id || "").toLowerCase();
-          return namespace === targetId;
-        });
-      }
-      return currentScopeContainers.some((container) => {
-        const name = String(container.name || "").toLowerCase();
-        return name.includes(targetId);
-      });
+      return currentScopeContainers.some((container) =>
+        targetWorkloadMatches(container, targetId, domainScope)
+      );
     },
     [containersByScope, domainScope, normalizeTargetId]
   );
@@ -245,16 +272,9 @@ export default function useContainerInventory({
         }
         return TRACKED_SCOPES.some((scope) => {
           const scopeContainers = containersByScope[scope] || [];
-          if (scope !== "docker") {
-            return scopeContainers.some((container) => {
-              const namespace = String(container.id || "").toLowerCase();
-              return namespace === targetId;
-            });
-          }
-          return scopeContainers.some((container) => {
-            const name = String(container.name || "").toLowerCase();
-            return name.includes(targetId);
-          });
+          return scopeContainers.some((container) =>
+            targetWorkloadMatches(container, targetId, scope)
+          );
         });
       },
       [containersByScope, normalizeTargetId]

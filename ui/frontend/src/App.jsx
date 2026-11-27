@@ -860,8 +860,10 @@ export default function App() {
   useEffect(() => {
     const wasRunning = previousPipelineStatusRef.current === "RUNNING";
     const isNowIdle = pipelineStatus === "IDLE";
-    if (wasRunning && isNowIdle && typeof refreshScoreboard === "function") {
-      refreshScoreboard();
+    if (wasRunning && isNowIdle) {
+      if (typeof refreshScoreboard === "function") refreshScoreboard();
+      window.dispatchEvent(new Event("dbplat:containers-refresh"));
+      window.dispatchEvent(new Event("dbplat:databases-refresh"));
     }
     previousPipelineStatusRef.current = pipelineStatus;
   }, [pipelineStatus, refreshScoreboard]);

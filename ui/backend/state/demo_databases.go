@@ -42,8 +42,8 @@ func DemoDatabases() []DemoDatabase {
 	}
 }
 
-// demoDatabasesFromFacts lists each engine that has anything deployed (a pod in its
-// namespace, or its container), with running/stopped from deriveDatabaseStatus.
+// demoDatabasesFromFacts lists engines whose database workload is present,
+// excluding helper pods that may remain after the database is destroyed.
 func demoDatabasesFromFacts(provider string, facts []map[string]string) []DemoDatabase {
 	out := []DemoDatabase{}
 	for _, engine := range demoEngines {
@@ -62,7 +62,7 @@ func demoDatabasesFromFacts(provider string, facts []map[string]string) []DemoDa
 			if fact["runtime"] != provider {
 				continue
 			}
-			if (provider == "kubernetes" && fact["namespace"] == location) ||
+			if (provider == "kubernetes" && fact["namespace"] == location && isKubernetesDatabasePod(engine, fact["name"])) ||
 				(provider == "docker" && strings.ToLower(fact["name"]) == location) {
 				present = true
 				break

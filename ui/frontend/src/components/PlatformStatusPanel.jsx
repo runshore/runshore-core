@@ -79,26 +79,31 @@ export default function PlatformStatusPanel({
 
   if (compact) {
     const items = [
-      { label: "Database", value: selectedDB ?? "NONE", color: databaseRunning ? "#3B82F6" : "#68707C" },
-      { label: "DB status", value: databaseStatusLabel, color: databaseRunning ? "#10B981" : "#68707C" },
-      { label: "Observability", value: selectedTool ?? "NONE", color: observabilityRunning ? "#3B82F6" : "#68707C" },
-      { label: "OB status", value: observabilityStatusLabel, color: observabilityRunning ? "#10B981" : "#68707C" },
+      { label: "Database", value: selectedDB ?? "NONE", color: "#60A5FA" },
+      { label: "DB status", value: databaseStatusLabel, color: databaseRunning ? "#10B981" : "#9CA3AF" },
+      { label: "Observability", value: selectedTool ?? "NONE", color: "#60A5FA" },
+      { label: "OB status", value: observabilityStatusLabel, color: observabilityRunning ? "#10B981" : "#9CA3AF" },
       { label: "Registration", value: registrationLabel, color: registrationColor },
-      { label: "Workload", value: workloadStatus ?? "IDLE" },
-      { label: "Pipeline", value: pipelineStatus ?? "READY" },
+      { label: "Workload", value: workloadStatus ?? "IDLE", color: "#E5E7EB" },
+      { label: "Pipeline", value: pipelineStatus ?? "READY", color: pipelineStatus === "FAILED" ? "#F28B82" : "#E5E7EB" },
     ];
     return (
       <section
         aria-label="Platform status"
-        style={{ ...styles.panel, height: "auto", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: "6px 18px", padding: "8px 12px", fontSize: "12px" }}
+        style={{ ...styles.panel, display: "flex", flexDirection: "column", width: "100%", height: "auto", minHeight: 0, padding: 0, gap: 0 }}
       >
-        <span style={{ color: "#A4AAB3", letterSpacing: "0.08em", textTransform: "uppercase" }}>Platform status</span>
-        {items.map((item) => (
-          <span key={item.label} style={{ whiteSpace: "nowrap" }}>
-            <span style={{ color: "#A4AAB3" }}>{item.label} </span>
-            <strong style={item.color ? { color: item.color } : undefined}>{item.value}</strong>
-          </span>
-        ))}
+        <header style={{ ...styles.panelHeader, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", padding: "10px 14px" }}>
+          <h3 style={{ ...styles.panelTitle, margin: 0 }}>Platform Status</h3>
+          <span style={{ color: "#A4AAB3", fontSize: "11px" }}>Live runtime and operation state</span>
+        </header>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: "8px", padding: "10px 12px 12px" }}>
+          {items.map((item) => (
+            <div key={item.label} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "4px", padding: "9px 10px", border: "1px solid #313742", borderRadius: "6px", background: "#202630" }}>
+              <span style={{ color: "#A4AAB3", fontSize: "10px", letterSpacing: "0.06em", textTransform: "uppercase" }}>{item.label}</span>
+              <strong style={{ color: item.color, fontSize: "13px", overflowWrap: "anywhere" }}>{item.value}</strong>
+            </div>
+          ))}
+        </div>
       </section>
     );
   }

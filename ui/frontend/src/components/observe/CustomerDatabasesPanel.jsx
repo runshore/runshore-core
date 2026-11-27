@@ -5,7 +5,7 @@
 //   push -- the customer's host sends to RunShore (an agent pack is generated).
 // The monitoring account must not be able to change data; the backend refuses
 // accounts with data-changing or admin rights at Test connection.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ObserveNotAvailable,
   addCustomerDatabase,
@@ -90,14 +90,21 @@ export default function CustomerDatabasesPanel({ styles }) {
   const [result, setResult] = useState(null);
   const [nameTouched, setNameTouched] = useState(false);
   const [editing, setEditing] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState("");
+  const loadInFlight = useRef(false);
   const live = isLive(readAppMode());
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (showRefreshing = false) => {
+    if (loadInFlight.current) return;
+    loadInFlight.current = true;
+    if (showRefreshing) setRefreshing(true);
     try {
       const data = await listCustomerDatabases();
       setRows(Array.isArray(data.databases) ? data.databases : []);
       setAvailable(true);
       setLoadError("");
+      setLastUpdated(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (error) {
       if (error instanceof ObserveNotAvailable) {
         setAvailable(false);
@@ -105,12 +112,29 @@ export default function CustomerDatabasesPanel({ styles }) {
       } else {
         setLoadError(error.message);
       }
+    } finally {
+      loadInFlight.current = false;
+      if (showRefreshing) setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(load, 0);
-    return () => clearTimeout(timer);
+    const initial = window.setTimeout(() => load(true), 0);
+    const poller = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") load(false);
+    }, 15000);
+    const onInventoryRefresh = () => load(true);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") load(false);
+    };
+    window.addEventListener("dbplat:databases-refresh", onInventoryRefresh);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(poller);
+      window.removeEventListener("dbplat:databases-refresh", onInventoryRefresh);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [load]);
 
   // The action running on this row ("Test", "Register", ...), or "".
@@ -208,9 +232,17 @@ export default function CustomerDatabasesPanel({ styles }) {
       {loadError && <div style={{ ...pill("bad"), borderRadius: "6px", padding: "10px 12px" }}>{loadError}</div>}
 
       <section style={panel}>
-        <div style={header}>
-          <h3 style={title}>{live ? "Customer databases" : "RunShore databases"}</h3>
-          <span style={{ color: "#A4AAB3", fontSize: "12px" }}>{live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."}</span>
+        <div style={{ ...header, justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+            <h3 style={title}>{live ? "Customer databases" : "RunShore databases"}</h3>
+            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>{live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."}</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <span aria-live="polite" style={{ color: "#A4AAB3", fontSize: "11px" }}>Last updated: {lastUpdated || "not yet"}</span>
+            <button type="button" aria-label="Refresh database inventory" style={refreshing ? btnWorking : btn} disabled={refreshing} onClick={() => load(true)}>
+              {refreshing ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", minWidth: "880px", borderCollapse: "collapse", fontSize: "12px" }}>
