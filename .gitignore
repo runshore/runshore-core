@@ -434,3 +434,23 @@ _to_delete/
 # RunShore 2: IDURAR's frontend settings (VITE_* URLs, no secrets) stay tracked, as under tools/client-apps.
 !/apps/idurar/application/frontend/.env
 !/apps/idurar/application/frontend/temp.env
+
+# >>> RunShore 2: apps/ is tracked as a whole (as tools/client-apps was) >>>
+!/apps/
+!/apps/**
+# still never tracked inside it
+**/node_modules/
+**/.venv/
+**/venv/
+**/runtime/
+**/logs/
+**/__pycache__/
+*.log
+*.pyc
+.DS_Store
+*.bak*
+# local credentials made by the app setup scripts -- after '!/apps/**' so they stay ignored
+/apps/django/application/.env
+/apps/idurar/application/backend/.env
+/apps/wordpress/application/wp-config.php
+# <<< RunShore 2: apps/ <<<
