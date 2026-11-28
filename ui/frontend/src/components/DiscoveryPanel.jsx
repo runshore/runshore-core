@@ -745,7 +745,7 @@ export default function DiscoveryPanel({
   return (
     <section style={{ ...styles.centerTrack, position: "relative" }}>
       <div style={{ ...styles.panel, flex: "1 1 auto" }}>
-        <nav style={{ ...styles.tabNav, justifyContent: "flex-start", flexWrap: "nowrap", alignItems: "stretch", overflowX: "hidden", minWidth: 0, width: "100%", boxSizing: "border-box", gap: "4px", height: "42px", minHeight: "42px" }}>
+        <nav style={{ ...styles.tabNav, justifyContent: "flex-start", flexWrap: "wrap", alignItems: "stretch", overflowX: "hidden", minWidth: 0, width: "100%", boxSizing: "border-box", gap: "4px", height: "auto", minHeight: "42px" }} /* runshore-tabwrap-v1: wraps when the centre column is narrow, so no button is cut off */>
           <div className="runshore-discovery-tabs" style={{ display: "flex", flex: "0 0 auto", alignItems: "center", gap: "4px", whiteSpace: "nowrap" }}>
 
           {TABS.map((tab) => (

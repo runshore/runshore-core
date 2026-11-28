@@ -423,10 +423,14 @@ _to_delete/
 
 # >>> local credentials (per environment, made by the client-app setup scripts) - never tracked >>>
 # Must stay LAST: the '!/tools/**' block above would otherwise re-include these.
-/tools/client-apps/django/application/.env
-/tools/client-apps/idurar/application/backend/.env
-/tools/client-apps/wordpress/application/wp-config.php
+/apps/django/application/.env
+/apps/idurar/application/backend/.env
+/apps/wordpress/application/wp-config.php
 # <<< local credentials <<<
 
 # RunShore 2: this machine's users, paths and addresses (local/machines.env)
 /local/
+
+# RunShore 2: IDURAR's frontend settings (VITE_* URLs, no secrets) stay tracked, as under tools/client-apps.
+!/apps/idurar/application/frontend/.env
+!/apps/idurar/application/frontend/temp.env

@@ -284,7 +284,9 @@ export default function usePipeline({
   const executeDirectTask = async (
     type,
     targetName,
-    targetAction
+    targetAction,
+    databaseOverride = "",
+    targetOverride = ""
   ) => {
     if (pipelineInFlight) return; // dbplat-single-run
     pipelineInFlight = true;
@@ -300,9 +302,11 @@ export default function usePipeline({
         `output appears below as it runs.`,
     });
 
-    let targetId = String(targetName).toLowerCase();
+    let targetId = targetOverride
+      ? String(targetOverride).toLowerCase()
+      : String(targetName).toLowerCase();
 
-    if (targetName === "POSTGRESQL") {
+    if (!targetOverride && targetName === "POSTGRESQL") {
       targetId = "postgres";
     }
 
@@ -354,7 +358,7 @@ export default function usePipeline({
       const data = await executeActionWithRetry({
         type,
         target: targetId,
-        database: selectedDB.toLowerCase(),
+        database: String(databaseOverride || selectedDB || "").toLowerCase(),
         action: targetAction,
         scope: domainScope,
       });
@@ -415,8 +419,41 @@ export default function usePipeline({
       finishRunLog(timerStatus);
       setPipelineStatus("IDLE");
       await synchronizeDockerEnvironment(true);
-      await checkWorkloadStatus(targetName);
+      await checkWorkloadStatus(databaseOverride || targetName);
     }
+    return timerStatus;
+  };
+
+  // DEMO row actions use the same execution, activity-log and status-polling
+  // machinery as the main Operations panel. Test maps to the existing VALIDATE
+  // registration route; no second runner or polling loop is introduced.
+  const runDemoRegistrationAction = async ({ database, tool, action }) => {
+    const operations = { Test: "VALIDATE", Register: "REGISTER", Unregister: "UNREGISTER" };
+    const operation = operations[action];
+    const db = String(database || "").trim().toLowerCase();
+    const collector = String(tool || "").trim().toLowerCase();
+    if (!db || !collector || !operation) return "error";
+    if (pipelineInFlight || pipelineStatus === "RUNNING") return "busy";
+
+    return executeDirectTask(
+      "REGISTRATION",
+      `${db.toUpperCase()} / ${collector.toUpperCase()}`,
+      operation,
+      db,
+      collector
+    );
+  };
+
+  // runshore-tool-guard-v1: start (DEPLOY) or stop (DESTROY) one observability tool from the
+  // Registration panel, through the same runner, Activity log and status polling as Monitor.
+  // A tool must be running before a database can be registered with it.
+  const runObservabilityToolAction = async ({ tool, action }) => {
+    const operations = { Start: "DEPLOY", Stop: "DESTROY" };
+    const operation = operations[action];
+    const collector = String(tool || "").trim().toLowerCase();
+    if (!collector || !operation) return "error";
+    if (pipelineInFlight || pipelineStatus === "RUNNING") return "busy";
+    return executeDirectTask("OBSERVABILITY", collector.toUpperCase(), operation, "", collector);
   };
 
   const interceptPipeline = async (
@@ -621,6 +658,8 @@ export default function usePipeline({
     interceptPipeline,
     handleDatabaseExecution,
     handleObservabilityExecution,
+    runDemoRegistrationAction,
+    runObservabilityToolAction,
     abortPipelineTask,
     executePipelineTask,
   };

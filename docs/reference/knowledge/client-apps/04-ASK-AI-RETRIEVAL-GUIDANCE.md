@@ -63,7 +63,7 @@ Ask the user to redact secrets before sharing diagnostics. Do not ingest raw `.e
 
 ## 7. Path/version handling
 
-The client-app folder structure was refactored during the evidence period. Older notes may contain `~/runshore-demos/...` paths and early paths under `tools/client-apps/`; later staging introduced nested `application/` and `setup/` folders. Use `tools/client-apps/runshore_apps.sh` and current filesystem output to identify canonical live paths. Never tell the user to edit an old path without checking it exists.
+The client-app folder structure was refactored during the evidence period. Older notes may contain `~/runshore-demos/...` paths and early paths under `apps/`; later staging introduced nested `application/` and `setup/` folders. Use `apps/runshore_apps.sh` and current filesystem output to identify canonical live paths. Never tell the user to edit an old path without checking it exists.
 
 ## 8. When evidence is insufficient
 

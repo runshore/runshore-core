@@ -33,34 +33,23 @@ docs/troubleshooting/2026-10-09/07-deploy-identity-check.md
 docs/troubleshooting/2026-10-09/08-gcp-cost-checks.md
 docs/troubleshooting/2026-10-09/09-operator-lessons.md
 
-# Incident notes (docs/troubleshooting/) and support scripts (tools/support/)
+# Incident notes (docs/troubleshooting/) and support scripts (support/)
 docs/troubleshooting/mongodb-data-ownership-incident.md
 docs/troubleshooting/postgres-otel-blocks-read-splunk-runbook.md
 docs/troubleshooting/sybase-splunk-telemetry-issues.md
-tools/support/fix_docker_space.sh
-tools/support/free_docker_space.sh
-tools/support/fix_gke_stuck_destroy.sh
-tools/support/k8s_pg_backup_check.sh
+support/free_docker_space.sh
+support/fix_gke_stuck_destroy.sh
 
-# SQL examples (schema and query examples only; no sample database dumps)
-tools/support/sql/create_table.sql
-tools/support/sql/q_creating+the+movies+table+with+a+foreign+key.sql
-tools/support/sql/q_creating+the+directors+table.sql
-tools/support/sql/q_creating+the+movies_revenues+table.sql
-tools/support/sql/q_creating+movies+database+and+actors+table.sql
 
 # Reviewed read-only diagnostic and cost-check scripts. These are reference
 # text only. Credential-flagged MySQL scripts remain explicitly excluded.
-tools/check_aws_clean.sh
-tools/check_azure_clean.sh
-tools/check_gcp_clean.sh
-tools/check_mysql.sh
-tools/check_postgres_replication.sh
-tools/check_terraform_state.sh
-tools/aws/check_aws_cost_sources.sh
-tools/aws/check_aws_charge.sh
-tools/aws/check_eks.sh
-tools/aws/s3/check_s3_versions.sh
+support/check_aws_clean.sh
+support/check_azure_clean.sh
+support/check_gcp_clean.sh
+support/check_postgres_replication.sh
+support/aws/check_aws_cost_sources.sh
+support/aws/check_aws_charge.sh
+support/aws/check_eks.sh
 
 # LEARN structured lessons (learning/README.md). List every lesson file:
 # the tab reads learning/ beside docs/ in the installed bundle.

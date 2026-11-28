@@ -212,7 +212,7 @@ kubectl --context minikube get svc -n mongodb
 kubectl --context minikube get endpoints -n mongodb
 kubectl --context minikube get endpointslices -n mongodb
 lsof -nP -iTCP:27018 -sTCP:LISTEN
-bash tools/client-apps/runshore_apps.sh status idurar
+bash apps/runshore_apps.sh status idurar
 ```
 
 Use the actual current path from the launcher if the client-app refactor changed the directory structure.

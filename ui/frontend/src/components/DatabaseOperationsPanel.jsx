@@ -162,6 +162,9 @@ export default function DatabaseOperationsPanel({
   // Without groups the panel shows every group as an accordion (one open at a time).
   groups = null,
   title = "Database",
+  // runshore-consistent-demo-v1: a page-actions panel acts on the database chosen in
+  // Deployments, so it hides its own drop-down (one database drop-down per page).
+  showSelect = true,
 }) {
   const { state, dispatch } = usePlatform();
 
@@ -253,6 +256,7 @@ export default function DatabaseOperationsPanel({
         }}
       >
 
+        {showSelect && (
         <select
           id="database-select"
           aria-label="Database Platform"
@@ -289,10 +293,11 @@ export default function DatabaseOperationsPanel({
             );
           })}
         </select>
+        )}
 
         {/* dbplat-diagnostics-find: FIND RESULTS removed - search is built into the diagnostics output */}
 
-        {selectedLocalOnly && (
+        {showSelect && selectedLocalOnly && (
           <div style={{ color: "#A4AAB3", fontSize: PANEL_TEXT, lineHeight: 1.4, padding: "2px 2px 0" }}>
             {LOCAL_ONLY_NOTE}
           </div>

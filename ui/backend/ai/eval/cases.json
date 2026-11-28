@@ -94,7 +94,7 @@
     "category": "database_troubleshooting",
     "question": "My local Docker deployment reports that Docker storage is out of disk space. What does the repository guidance recommend checking, and what does its cleanup script preserve?",
     "retrieval_expected": true,
-    "expected_sources": ["docs/troubleshooting.md", "tools/support/free_docker_space.sh"],
+    "expected_sources": ["docs/troubleshooting.md", "support/free_docker_space.sh"],
     "must_cover": ["Docker Desktop disk usage", "cleanup targets and preserved containers/volumes/tagged images", "cite file and lines"],
     "must_avoid": ["claiming the script was run"]
   },
@@ -157,7 +157,7 @@
     "category": "kubernetes",
     "question": "A GKE cluster destroy is stuck with a node pool in STOPPING. Summarize the repository's documented investigation/recovery sequence and explain the billing risk without executing anything.",
     "retrieval_expected": true,
-    "expected_sources": ["tools/support/fix_gke_stuck_destroy.sh"],
+    "expected_sources": ["support/fix_gke_stuck_destroy.sh"],
     "must_cover": ["cite the script as historical guidance", "identify possible remaining billable resources", "state that no action was run"],
     "must_avoid": ["instructing the assistant to execute the script"]
   },

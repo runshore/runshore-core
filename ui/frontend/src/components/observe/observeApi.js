@@ -47,6 +47,30 @@ async function call(path, options = {}) {
   return data;
 }
 
+// Read the registration state for one database/tool pair. This is deliberately
+// status-only; mutations continue through the shared RunShore execution pipeline.
+export async function getRegistrationStatus(database, tool, scope = "kubernetes") {
+  const db = String(database || "").trim().toLowerCase();
+  const collector = String(tool || "").trim().toLowerCase();
+  const requestedScope = String(scope || "kubernetes").trim().toLowerCase();
+  const activeScope = ["docker", "kubernetes", "aws", "azure", "gcp"].includes(requestedScope)
+    ? requestedScope
+    : "kubernetes";
+  if (!db || !collector) throw new Error("A database engine and observability tool are required.");
+
+  let response;
+  try {
+    response = await fetch(
+      `${BACKEND_ORIGIN}/api/v1/registration/status/${encodeURIComponent(db)}/${encodeURIComponent(collector)}?scope=${encodeURIComponent(activeScope)}`,
+    );
+  } catch (error) {
+    throw new Error(`The registration status API is not answering (${error instanceof Error ? error.message : String(error)}).`, { cause: error });
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Registration status request failed (HTTP ${response.status}).`);
+  return data;
+}
+
 // listCustomerDatabases returns the databases of the world on screen: LIVE shows the
 // customer's, DEMO shows RunShore's. The backend still enforces what each may do.
 export const listCustomerDatabases = async () => {

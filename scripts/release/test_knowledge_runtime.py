@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC_SOURCE = "docs/troubleshooting/2026-10-09/06-validate-exit-85-strict-mode.md"
-SCRIPT_SOURCE = "tools/support/free_docker_space.sh"
+SCRIPT_SOURCE = "support/free_docker_space.sh"
 TEST_API_KEY = "test-key-only-for-local-fake-provider"
 
 

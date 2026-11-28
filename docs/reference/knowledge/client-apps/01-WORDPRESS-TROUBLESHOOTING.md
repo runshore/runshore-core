@@ -59,7 +59,7 @@ The launcher/keeper keeps the forward under supervision rather than requiring a 
 
 ```bash
 lsof -nP -iTCP:3307 -sTCP:LISTEN
-bash tools/client-apps/runshore_apps.sh status wordpress
+bash apps/runshore_apps.sh status wordpress
 ```
 
 Inspect `~/.runshore-apps/wordpress-db-forward.log` when the expected forward does not come up.
@@ -161,4 +161,4 @@ Never upload the original unredacted test document or `.env`/secret files into a
 
 ## 11. Evidence and provenance
 
-This article is based on WordPress connection notes and terminal output dated 4–6 November 2026, the WordPress setup script, the client-app launcher design, and the recorded database-side verification of the published test page. Historical folder locations may differ after the client-app directory refactor; use the active `tools/client-apps/runshore_apps.sh` as the path authority.
+This article is based on WordPress connection notes and terminal output dated 4–6 November 2026, the WordPress setup script, the client-app launcher design, and the recorded database-side verification of the published test page. Historical folder locations may differ after the client-app directory refactor; use the active `apps/runshore_apps.sh` as the path authority.

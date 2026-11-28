@@ -173,7 +173,7 @@ The PMM result sender had a run of failed sends (the diagnostic reported 29). In
 - Test invoked: `SCOPE=azure db-platform/postgres/failover/kubernetes/run_failover.sh`
 - Recovery script: `db-platform/postgres/deploy/kubernetes/recover_cluster.sh`
 - Read-only diagnostic downloaded/used: `~/Downloads/check_pg_failover.sh`
-- Azure cleanup check: `tools/check_azure_clean.sh`
+- Azure cleanup check: `support/check_azure_clean.sh`
 
 ### Observed state
 The failover test force-deleted `platform-postgres-1`. CNPG then reported:
@@ -193,7 +193,7 @@ The target also repeatedly could not find archived timeline file `00000002.histo
 ### Why the recovery result was not accepted at face value
 `recover_cluster.sh` printed `[OK] PostgreSQL recovered` / 3 of 3 ready at one point. Subsequent live checks again showed `Failing over`, `1/3` ready, missing pod 1, pod 2 still `database is starting up`, and pod 3 still a replica. Therefore the script's single success message was not sufficient proof that the failover completed correctly.
 
-The first `tools/check_azure_clean.sh` run showed the AKS cluster in `Deleting` and cloud resources still present. A second run reported no AKS clusters, resource groups, VM scale sets, VNETs, NSGs, load balancers, public IPs, managed disks, or managed identities, and concluded `AZURE ENVIRONMENT IS CLEAN`.
+The first `support/check_azure_clean.sh` run showed the AKS cluster in `Deleting` and cloud resources still present. A second run reported no AKS clusters, resource groups, VM scale sets, VNETs, NSGs, load balancers, public IPs, managed disks, or managed identities, and concluded `AZURE ENVIRONMENT IS CLEAN`.
 
 **Status:** The original failing environment was subsequently torn down. A later redeployment brought the PostgreSQL cluster back to a healthy 3/3 state, but that does not retroactively prove the forced-failover scenario is fixed. The archive path issue below must be resolved before repeating the failover/PITR demonstrations.
 
@@ -355,7 +355,7 @@ Confirmed output: `WAL archive check failed for server platform-postgres: Expect
 
 ### Azure cleanup
 
-`tools/check_azure_clean.sh` ran twice: the first run correctly reported resources still in deletion; the second confirmed the environment was clean at that time.
+`support/check_azure_clean.sh` ran twice: the first run correctly reported resources still in deletion; the second confirmed the environment was clean at that time.
 
 ### Screenshot destination
 

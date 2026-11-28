@@ -1,4 +1,4 @@
-// dbplat-observe-context-badge: the LIVE / DEMO badge for a database (see dbContext.js).
+// dbplat-observe-context-badge: the CUSTOMER / INHOUSE ownership badge for a database (see dbContext.js).
 import { CONTEXTS, dbContext } from "./dbContext";
 
 export default function ContextBadge({ db }) {

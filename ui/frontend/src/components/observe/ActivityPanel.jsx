@@ -7,7 +7,7 @@ import { getCustomerDatabaseActivity, listCustomerDatabases, readCustomerDatabas
 import { dbOptionLabel } from "./dbContext";
 
 const btnMain = {
-  height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #2F81F7", background: "#1F6FEB",
+  height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #347D63", background: "#246B52",
   color: "#FFFFFF", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
 };
 const cell = { padding: "7px 12px", borderTop: "1px solid #313742", verticalAlign: "top" };
@@ -148,7 +148,20 @@ export default function ActivityPanel({ styles }) {
   const noIndex = byTime.concat(byCount).filter((q, i, all) => Number(q.no_index_used) > 0 && all.findIndex((x) => x.digest === q.digest) === i);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+    <div className="runshore-activity-panel" style={{ display: "flex", flexDirection: "column", gap: "12px", minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden" }}>
+      <style>{`
+        .runshore-activity-workspace { min-height: 0; }
+        .runshore-activity-panel > .runshore-activity-scroll {
+          flex: 1 1 auto; min-height: 0; overflow: auto;
+          overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: 3px;
+        }
+        .runshore-activity-panel > section:first-of-type { flex: 0 0 auto; position: relative; z-index: 1; }
+        .runshore-activity-scroll > section { margin-bottom: 12px; }
+        @media (max-width: 760px) {
+          .runshore-activity-workspace { height: calc(100svh - 150px) !important; gap: 12px !important; }
+          .runshore-activity-workspace > nav { flex-basis: 156px !important; width: 156px !important; min-width: 140px !important; }
+        }
+      `}</style>
       <section style={{ ...(styles?.panel || {}), padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
           Database
@@ -164,6 +177,7 @@ export default function ActivityPanel({ styles }) {
         </span>
       </section>
 
+      <div className="runshore-activity-scroll">
       {(message || checks.length > 0) && (
         <section style={{ ...(styles?.panel || {}), padding: "10px 12px", ...mono, fontSize: "12px", lineHeight: 1.9 }}>
           {checks.map((line, i) => (
@@ -226,6 +240,7 @@ export default function ActivityPanel({ styles }) {
           </Section>
         </>
       )}
+      </div>
     </div>
   );
 }

@@ -149,7 +149,7 @@ get_pod()
 # the SQL (the rest of stdin) into a private temporary file, and runs isql as
 # the sybase user. Nothing secret is passed as an argument to kubectl on this
 # machine. Inside the container isql still takes the password as -P, the same
-# as tools/client-apps/sybase-java/execute_sql.sh (a known platform item).
+# as apps/sybase-java/execute_sql.sh (a known platform item).
 ###############################################################################
 
 read -r -d '' ASE_REMOTE_RUNNER <<'REMOTE' || true

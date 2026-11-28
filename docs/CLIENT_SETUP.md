@@ -254,7 +254,7 @@ containers on that cloud.
 Once Sybase ASE has been deployed and its Kubernetes pod is running, you can
 open an interactive SQL session directly from your Mac:
 
-    bash tools/client-apps/sybase-isql.sh
+    bash apps/sybase-isql.sh
 
 The helper uses your active Kubernetes context, locates the running Sybase pod
 and launches the SAP ASE `isql` client inside the container. You do not need

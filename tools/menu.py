@@ -140,13 +140,13 @@ def run_check_with_destroy_offer(repo_root, name, check_path, destroy_path):
 def cloud_check_menu(repo_root):
     checks = {
         "1": ("AWS",
-              repo_root / "tools" / "check_aws_clean.sh",
+              repo_root / "support" / "check_aws_clean.sh",
               repo_root / "tools" / "orchestrator_aws_destroy.sh"),
         "2": ("Azure",
-              repo_root / "tools" / "check_azure_clean.sh",
+              repo_root / "support" / "check_azure_clean.sh",
               repo_root / "tools" / "orchestrator_azure_destroy.sh"),
         "3": ("GCP",
-              repo_root / "tools" / "check_gcp_clean.sh",
+              repo_root / "support" / "check_gcp_clean.sh",
               repo_root / "tools" / "orchestrator_gcp_destroy.sh"),
     }
     while True:

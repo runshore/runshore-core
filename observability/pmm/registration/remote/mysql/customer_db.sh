@@ -146,7 +146,9 @@ if [ ! -e "$CDB_SECRET_FILE" ]; then
 elif [ ! -r "$CDB_SECRET_FILE" ]; then
   fail "the stored password file exists but user $(id -un) cannot read it (owner: $(stat -c %U "$CDB_SECRET_FILE" 2>/dev/null || stat -f %Su "$CDB_SECRET_FILE")). Use Edit to enter the password again."; finish
 fi
-PASS="$(sed -n 's/^CUSTOMER_DB_PASS_B64=//p' "$CDB_SECRET_FILE" | head -1 | base64 --decode 2>/dev/null)"
+# runshore-observe-sqlwhere-v1: GNU base64 (Linux, WSL) and macOS base64 both take --decode; older macOS only -D.
+ENC="$(sed -n 's/^CUSTOMER_DB_PASS_B64=//p' "$CDB_SECRET_FILE" | head -1 | tr -d '\r\n ')"
+PASS="$(printf '%s' "$ENC" | base64 --decode 2>/dev/null || printf '%s' "$ENC" | base64 -D 2>/dev/null)"; unset ENC
 [ -n "$PASS" ] || { fail "the stored password cannot be read. Remove and add the database again."; finish; }
 
 # ---- 1. network, from inside the cluster -----------------------------------------------
@@ -160,9 +162,19 @@ fi
 
 # ---- 2. login and read-only check --------------------------------------------------------
 # A mysql client inside the PMM pod is preferred (same network path as PMM); otherwise this host's client.
-SQL_WHERE=""
+# runshore-observe-sqlwhere-v1: the login check runs where a mysql client is, in this order:
+#   1. the PMM server pod  2. the PMM client pod (same cluster, same network path as PMM)  3. this host.
+# The network check is then repeated from that same place, so both checks use one path.
+SQL_WHERE=""; CPOD=""; CCTR=""
 if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- sh -c 'command -v mysql' >/dev/null 2>&1; then SQL_WHERE=pod
-elif command -v mysql >/dev/null 2>&1; then SQL_WHERE=host; fi
+else
+  CPOD="$(kubectl get pods -n "$NS" --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep -m1 '^pmm-client-' || true)"
+  if [ -n "$CPOD" ]; then
+    CCTR="$(kubectl get pod "$CPOD" -n "$NS" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)"
+    if kubectl exec -n "$NS" "$CPOD" -c "$CCTR" -- sh -c 'command -v mysql' >/dev/null 2>&1; then SQL_WHERE=clientpod; fi
+  fi
+  if [ -z "$SQL_WHERE" ] && command -v mysql >/dev/null 2>&1; then SQL_WHERE=host; fi
+fi
 # SQL_HOST is the address this host's client uses. A Kubernetes service name (<svc>.<namespace>.svc[.cluster.local],
 # e.g. RunShore's own demo database) only resolves inside the cluster; the host uses the service's cluster IP,
 # which the node reaches. PMM still registers HOST, because PMM runs inside the cluster.
@@ -172,9 +184,35 @@ if [ "$SQL_WHERE" = host ] && [[ "$HOST" =~ ^([a-z0-9-]+)\.([a-z0-9-]+)\.svc(\.c
   CIP="$(kubectl get svc "${BASH_REMATCH[1]}" -n "${BASH_REMATCH[2]}" -o jsonpath='{.spec.clusterIP}' 2>/dev/null)"
   if [[ "$CIP" =~ ^[0-9.]+$ ]]; then SQL_HOST="$CIP"; else warn "could not find the cluster IP of $HOST; trying the name"; fi
 fi
+case "$SQL_WHERE" in
+  pod) pass "Login check runs in the PMM server pod $POD (same place as the network check)";;
+  clientpod)
+    pass "Login check runs in the PMM client pod $CPOD (no mysql client in $POD)"
+    if kubectl exec -n "$NS" "$CPOD" -c "$CCTR" -- sh -c 'command -v bash && command -v timeout' >/dev/null 2>&1; then
+      show "kubectl exec $CPOD -c $CCTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (network check from the same place as the login check)"
+      if kubectl exec -n "$NS" "$CPOD" -c "$CCTR" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
+        pass "Network: the PMM client pod reaches $HOST:$CDB_PORT"
+      else
+        fail "Network: the PMM client pod $CPOD cannot reach $HOST:$CDB_PORT"; finish
+      fi
+    else
+      warn "Network re-check from $CPOD skipped (no bash/timeout in that pod); the login check below still shows whether it connects"
+    fi;;
+  host)
+    pass "Login check runs on this host ($(uname -s)): there is no mysql client in the PMM pods"
+    if command -v nc >/dev/null 2>&1; then
+      show "nc -z -w 5 $SQL_HOST $CDB_PORT   (network check from the same place as the login check)"
+      if nc -z -w 5 "$SQL_HOST" "$CDB_PORT" >/dev/null 2>&1; then pass "Network: this host reaches $SQL_HOST:$CDB_PORT"
+      else fail "Network: this host cannot reach $SQL_HOST:$CDB_PORT"; finish; fi
+    fi;;
+esac
 q() {  # q "<sql>"  -> one value per line, no headers
-  if [ "$SQL_WHERE" = pod ]; then
-    kubectl exec -i -n "$NS" "$POD" -c "$PMM_CTR" -- env MYSQL_PWD="$PASS" mysql -h "$HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
+  if [ "$SQL_WHERE" = pod ] || [ "$SQL_WHERE" = clientpod ]; then
+    local p="$POD" c="$PMM_CTR"
+    if [ "$SQL_WHERE" = clientpod ]; then p="$CPOD"; c="$CCTR"; fi
+    # The password goes in on stdin, never on the command line (not in kubectl's or the pod's process list).
+    printf '%s\n' "$PASS" | kubectl exec -i -n "$NS" "$p" -c "$c" -- sh -c 'IFS= read -r MYSQL_PWD; export MYSQL_PWD; exec mysql "$@"' sh \
+      -h "$HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
   else
     MYSQL_PWD="$PASS" mysql -h "$SQL_HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
   fi
@@ -187,6 +225,9 @@ else
     pass "Login: $CDB_USER accepted (MySQL $V)"
   else
     fail "Login: $CDB_USER was refused ($(printf '%s' "$V" | tail -1 | sed 's/^ERROR [0-9]* ([0-9A-Z]*): //'))"
+    if printf '%s' "$V" | grep -q 'Access denied'; then
+      warn "MySQL has no account '$CDB_USER' for the address it saw (shown after @ above), or the password differs. On the database: SELECT user, host, plugin, account_locked, password_expired FROM mysql.user WHERE user='$CDB_USER';  Through a Windows port proxy every connection arrives from the Windows host itself."
+    fi
     finish
   fi
   show "SHOW GRANTS FOR CURRENT_USER()"

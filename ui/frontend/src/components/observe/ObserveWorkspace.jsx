@@ -19,34 +19,50 @@ const MENU = {
   discover: { label: "Discover", live: "What the database holds", demo: "What the database holds" },
   activity: { label: "Activity", live: "What the application runs", demo: "What the application runs" },
   assess: { label: "Assess", live: "The assessment report", demo: "The assessment report" },
-  monitor: { label: "Monitor", live: "Collectors and dashboards for this customer", demo: "Collectors and dashboards" },
+  monitor: { label: "Monitor", live: "Customer observability and dashboards", demo: "Observability across RunShore demo databases" },
   workload: { label: "Workload", live: "DEMO only", demo: "Generate load, then read the insights" },
   failover: { label: "Failover / PITR", live: "DEMO only", demo: "Failover, recovery and replication tests" },
 };
 
-export default function ObserveWorkspace({ styles, world, view, onViewChange, onWorldChange, demoView }) {
+export default function ObserveWorkspace({ styles, world, view, onViewChange, onWorldChange, demoView, onRegistrationAction, onToolAction, isToolRunning }) {
   const live = world !== "demo";
   const ctx = CONTEXTS[live ? "LIVE" : "DEMO"];
   const current = OBSERVE_VIEWS.includes(view) ? view : "connect";
   // DEMO actions for this menu item (from App), shown under the shared panel.
-  const demoExtra = !live && demoView ? demoView(current) : null;
+  // runshore-relocate-status-v1: computed below, after `shared` exists.
   const locked = live && DEMO_ONLY_VIEWS.includes(current);
   const panel = styles?.panel || {};
   const header = styles?.panelHeader || {};
   const title = styles?.panelTitle || {};
   const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
-  const shared = current === "connect" ? <CustomerDatabasesPanel styles={styles} />
+  // runshore-registration-v1: the Registration panel needs the shared pipeline callback in every workspace.
+  const shared = current === "connect" ? <CustomerDatabasesPanel styles={styles} onDemoRegistrationAction={onRegistrationAction} onToolAction={onToolAction} isToolRunning={isToolRunning} />
     : current === "discover" ? <DiscoverPanel styles={styles} />
     : current === "activity" ? <ActivityPanel styles={styles} />
     : current === "assess" ? <AssessPanel styles={styles} />
     : current === "monitor" ? <MonitorPanel styles={styles} />
     : null;
+  // DEMO actions for this menu item (from App). App may place the shared panel itself
+  // (DEMO Databases: three columns), returning { embedsShared: true, node }.
+  const demoRaw = !live && demoView ? demoView(current, shared) : null;
+  const embeds = Boolean(demoRaw && demoRaw.embedsShared);
+  const demoExtra = embeds ? demoRaw.node : demoRaw;
+  // Activity fills the screen in CUSTOMER; inside the DEMO three-column layout it flows normally.
+  const fullHeight = current === "activity" && !embeds;
 
   return (
-    <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", width: "100%", flexWrap: "wrap", padding: "0 11px", boxSizing: "border-box" }}>
-      <nav aria-label={`${live ? "LIVE" : "DEMO"} menu`} style={{ flex: "1 1 200px", maxWidth: "240px", display: "flex", flexDirection: "column", gap: "6px" }}>
+    <div
+      className={fullHeight ? "runshore-activity-workspace" : undefined}
+      style={{
+        display: "flex", gap: "24px", alignItems: "stretch", width: "100%",
+        flexWrap: "nowrap", padding: "0 11px", boxSizing: "border-box",
+        minWidth: 0,
+        ...(fullHeight ? { height: "calc(100svh - 190px)", minHeight: "420px", overflow: "hidden" } : {}),
+      }}
+    >
+      <nav aria-label={`${live ? "LIVE" : "DEMO"} menu`} style={{ flex: "0 0 220px", width: "220px", minWidth: "190px", maxWidth: "240px", display: "flex", flexDirection: "column", gap: "6px", minHeight: 0, overflowY: fullHeight ? "auto" : "visible" }}>
         <div style={{ fontSize: "12px", letterSpacing: "0.08em", textTransform: "uppercase", color: ctx.fg, padding: "0 4px 4px" }}>
-          {live ? "LIVE · customer" : "DEMO · RunShore"}
+          {live ? "CUSTOMER" : "DEMO"}
         </div>
         {OBSERVE_VIEWS.map((id) => {
           const on = id === current;
@@ -72,12 +88,12 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
         })}
         <div style={{ marginTop: "8px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.6 }}>
           {live
-            ? "Read only. RunShore never changes customer databases: no deploy, workload, failover or destroy."
-            : "RunShore's own databases. Safe to change: deploy, load, fail over and destroy."}
+            ? "Customer-owned databases. RunShore does not deploy, load, fail over or destroy customer databases."
+            : "RunShore demo environments. Every action is available here: deploy, workload, failover / PITR, assess, monitor."}
         </div>
       </nav>
 
-      <div style={{ flex: "999 1 560px", minWidth: 0 }}>
+      <div style={{ flex: "1 1 0", minWidth: 0, minHeight: 0, height: fullHeight ? "100%" : "auto", overflow: fullHeight ? "hidden" : "visible" }}>
         {locked ? (
           <section style={panel}>
             <div style={header}>
@@ -90,8 +106,8 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
             </div>
           </section>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            {shared}
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, minHeight: 0, height: fullHeight ? "100%" : "auto", overflow: fullHeight ? "hidden" : "visible" }}>
+            {embeds ? null : shared}
             {demoExtra}
           </div>
         )}

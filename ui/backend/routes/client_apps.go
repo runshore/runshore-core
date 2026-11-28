@@ -10,8 +10,8 @@ package routes
 // Actions run only the existing scripts, through the same background runner as
 // the database actions (execution.RunScriptAsync: one run per command, audit
 // log under runtime/executions):
-//   start / stop                 tools/client-apps/runshore_apps.sh start|stop <app>
-//   workload-start / -stop       tools/client-apps/<dir>/workload.sh start --minutes 5 | stop
+//   start / stop                 apps/runshore_apps.sh start|stop <app>
+//   workload-start / -stop       apps/<dir>/workload.sh start --minutes 5 | stop
 // Nothing from the request is put into a command: the app and the action are
 // looked up in fixed tables. The apps run on the local Kubernetes scope
 // (minikube), whatever scope the UI shows.
@@ -131,7 +131,7 @@ func clientAppWorkloadPID(a clientApp) int {
 
 // clientAppScript maps an action to its fixed command (run from the repo root).
 func clientAppScript(a clientApp, action string) (string, bool) {
-	const base = "tools/client-apps/"
+	const base = "apps/"
 	switch action {
 	case "start":
 		// The tab has its own Open button: no browser window from the script.

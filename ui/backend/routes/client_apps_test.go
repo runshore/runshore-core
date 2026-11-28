@@ -22,11 +22,11 @@ func clientAppsTestEngine() *gin.Engine {
 
 func TestClientAppScriptsAreFixed(t *testing.T) {
 	want := map[string]string{
-		"wordpress/start":           "RUNSHORE_NO_BROWSER=1 bash tools/client-apps/runshore_apps.sh start wordpress",
-		"idurar/stop":               "bash tools/client-apps/runshore_apps.sh stop idurar",
-		"django/workload-start":     "bash tools/client-apps/django/workload.sh start --minutes 5",
-		"sybasejava/workload-stop":  "bash tools/client-apps/sybase-java/workload.sh stop",
-		"sybasejava/workload-start": "bash tools/client-apps/sybase-java/workload.sh start --minutes 5",
+		"wordpress/start":           "RUNSHORE_NO_BROWSER=1 bash apps/runshore_apps.sh start wordpress",
+		"idurar/stop":               "bash apps/runshore_apps.sh stop idurar",
+		"django/workload-start":     "bash apps/django/workload.sh start --minutes 5",
+		"sybasejava/workload-stop":  "bash apps/sybase-java/workload.sh stop",
+		"sybasejava/workload-start": "bash apps/sybase-java/workload.sh start --minutes 5",
 	}
 	for k, w := range want {
 		p := strings.SplitN(k, "/", 2)
@@ -77,7 +77,7 @@ func TestClientAppActionRunsFixedScript(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("got %d, want 202: %s", w.Code, w.Body.String())
 	}
-	if ran != "bash tools/client-apps/wordpress/workload.sh start --minutes 5" {
+	if ran != "bash apps/wordpress/workload.sh start --minutes 5" {
 		t.Errorf("ran %q", ran)
 	}
 }
@@ -109,7 +109,7 @@ func TestClientAppWorkloadPID(t *testing.T) {
 		t.Errorf("reused pid: got %d", pid)
 	}
 	// the real workload
-	clientAppProcessCommand = func(int) string { return "php /x/tools/client-apps/wordpress/workload.php run" }
+	clientAppProcessCommand = func(int) string { return "php /x/apps/wordpress/workload.php run" }
 	if pid := clientAppWorkloadPID(wp); pid != 4242 {
 		t.Errorf("running workload: got %d, want 4242", pid)
 	}

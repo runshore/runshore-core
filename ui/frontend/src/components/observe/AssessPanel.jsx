@@ -8,7 +8,7 @@ import ContextBadge from "./ContextBadge";
 import { dbOptionLabel } from "./dbContext";
 
 const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
-const btnMain = { ...btn, background: "#1F6FEB", borderColor: "#2F81F7", color: "#FFFFFF" };
+const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
 const mono = { fontFamily: "var(--font-mono, monospace)", wordBreak: "break-word" };
 const card = { background: "#262B34", border: "1px solid #313742", borderRadius: "6px", padding: "10px 12px", minWidth: 0 };
 

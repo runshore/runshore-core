@@ -10,7 +10,7 @@ const btn = {
   height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A",
   background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
 };
-const btnMain = { ...btn, background: "#1F6FEB", borderColor: "#2F81F7", color: "#FFFFFF" };
+const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
 const cell = { padding: "7px 12px", borderTop: "1px solid #313742" };
 const head = { padding: "7px 12px", fontWeight: 500, color: "#A4AAB3", textAlign: "left" };
 const num = { ...cell, textAlign: "right", fontVariantNumeric: "tabular-nums" };

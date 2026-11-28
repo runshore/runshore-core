@@ -5,8 +5,8 @@
 
 ## 1. Working design
 
-- Django project location observed after setup: `tools/client-apps/django/application/`.
-- Python virtual environment: `tools/client-apps/django/application/venv/`.
+- Django project location observed after setup: `apps/django/application/`.
+- Python virtual environment: `apps/django/application/venv/`.
 - Django project file: `manage.py`.
 - Django app: `customer_orders`.
 - Django local endpoint: `http://127.0.0.1:8001/admin/`.
@@ -21,7 +21,7 @@ The setup script discovers the CNPG primary using labels rather than assuming a 
 
 ## 2. Problem: Django project/environment may not exist yet
 
-An earlier application inventory noted that no Django project/`manage.py` existed at that point. The project was subsequently created under `tools/client-apps/django/application`, with a dedicated venv and management command.
+An earlier application inventory noted that no Django project/`manage.py` existed at that point. The project was subsequently created under `apps/django/application`, with a dedicated venv and management command.
 
 **Solution:** check the current application directory before assuming the project is absent. Use the current setup script in the `django/setup/` area where present. Verify `manage.py`, `core/settings.py`, the venv Python, Django and psycopg imports. Do not recreate a project over an existing application.
 

@@ -661,7 +661,7 @@ says so. Press DESTROY on GCP, set another GCP_REGION in ADMIN (e.g. europe-west
 ### Local DEPLOY: "RSRC_DOCKER_STORAGE: Docker is out of disk space! (/var is at 99%)"
 <!-- dbplat-docker-disk-full -->
 Docker Desktop's own disk is full (build cache from image builds grows fast, e.g. publishing the
-workload images). Run `tools/support/free_docker_space.sh`: it removes only build cache and untagged images, never
+workload images). Run `support/free_docker_space.sh`: it removes only build cache and untagged images, never
 containers (the stopped minikube container holds the local cluster), volumes or tagged images. If it
 is still above ~85%, raise Docker Desktop -> Settings -> Resources -> Disk usage limit, then DEPLOY again.
 

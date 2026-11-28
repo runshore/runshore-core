@@ -21,17 +21,17 @@ The local ports are deliberate. They avoid using the database engine's default l
 
 Canonical controller observed during this work:
 
-`tools/client-apps/runshore_apps.sh`
+`apps/runshore_apps.sh`
 
 Typical usage:
 
 ```bash
-bash tools/client-apps/runshore_apps.sh status all
-bash tools/client-apps/runshore_apps.sh start wordpress
-bash tools/client-apps/runshore_apps.sh stop wordpress
-bash tools/client-apps/runshore_apps.sh setup idurar
-bash tools/client-apps/runshore_apps.sh start idurar
-bash tools/client-apps/runshore_apps.sh start django
+bash apps/runshore_apps.sh status all
+bash apps/runshore_apps.sh start wordpress
+bash apps/runshore_apps.sh stop wordpress
+bash apps/runshore_apps.sh setup idurar
+bash apps/runshore_apps.sh start idurar
+bash apps/runshore_apps.sh start django
 ```
 
 Use the actual current launcher help/source as authoritative if command syntax or application paths have changed. Earlier notes and refactor staging outputs show that application folders were moved and staged; some historical references therefore show older paths.
@@ -95,11 +95,11 @@ Inspect the relevant log rather than repeatedly reinstalling or restarting an ap
 
 ## 6. Folder-path caution after the client-app refactor
 
-During the week the client-app directory structure was staged/refactored. Older notes reference `~/runshore-demos/...`, while newer notes reference `tools/client-apps/...`. A staging operation also introduced `application/` and `setup/` subfolders for some applications. Do not invent the current canonical application directory from an old path in a support answer. Inspect:
+During the week the client-app directory structure was staged/refactored. Older notes reference `~/runshore-demos/...`, while newer notes reference `apps/...`. A staging operation also introduced `application/` and `setup/` subfolders for some applications. Do not invent the current canonical application directory from an old path in a support answer. Inspect:
 
 ```bash
-sed -n '1,80p' tools/client-apps/runshore_apps.sh
-find tools/client-apps -maxdepth 4 -name manage.py -o -name wp-load.php -o -name package.json
+sed -n '1,80p' apps/runshore_apps.sh
+find apps -maxdepth 4 -name manage.py -o -name wp-load.php -o -name package.json
 ```
 
 Use the active launcher paths and current file layout, not stale historic paths.

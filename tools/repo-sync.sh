@@ -42,7 +42,7 @@ TRANSPORT="${RS_TRANSPORT:-remote}"        # 'local' = self-test on one machine
 SECRET_RE='(^|/)\.env$|(^|/)wp-config\.php$|\.pem$|(^|/)id_(rsa|ed25519|ecdsa)$|\.p12$|\.pfx$|(^|/)\.?credentials(\.json)?$|(^|/)[^/]*\.tfvars$|(^|/)secrets\.env$|\.kubeconfig$|(^|/)machines\.env$'
 # Documented exceptions (no secrets inside):
 #   IDURAR frontend .env - URLs only, ships with IDURAR's own source
-SECRET_ALLOW='^tools/client-apps/idurar/application/frontend/\.env$'
+SECRET_ALLOW='^apps/idurar/application/frontend/\.env$'
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MAC_REPO="${RS_MAC_REPO:-$(cd "$SELF_DIR/.." && pwd)}"
 BRANCH="main"

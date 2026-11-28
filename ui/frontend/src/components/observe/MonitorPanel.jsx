@@ -8,7 +8,7 @@ import ContextBadge from "./ContextBadge";
 import { dbOptionLabel } from "./dbContext";
 
 const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
-const btnMain = { ...btn, background: "#1F6FEB", borderColor: "#2F81F7", color: "#FFFFFF" };
+const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
 const card = { background: "#262B34", border: "1px solid #313742", borderRadius: "6px", padding: "10px 12px", minWidth: 0 };
 const mono = { fontFamily: "var(--font-mono, monospace)" };
 
@@ -38,13 +38,14 @@ const COLLECTOR_STATUS = {
 // collectors) and the PMM dashboard and Query Analytics links. The check runs when the screen opens.
 export default function MonitorPanel({ styles }) {
   const [databases, setDatabases] = useState([]);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState("__all__");
   const [state, setState] = useState(null);
   const [collectors, setCollectors] = useState([]);
   const [checks, setChecks] = useState([]);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState(false); // a 409 answer is a notice ("not available yet"), not an error
   const [busy, setBusy] = useState(false);
+  const [allResults, setAllResults] = useState([]);
 
   const check = useCallback(async (name) => {
     if (!name) return;
@@ -66,6 +67,59 @@ export default function MonitorPanel({ styles }) {
     }
   }, []);
 
+  const checkAll = useCallback(async (items) => {
+    const targets = Array.isArray(items) ? items : [];
+    setState(null);
+    setCollectors([]);
+    setChecks([]);
+    setMessage("");
+    setNotice(false);
+    setBusy(true);
+    if (targets.length === 0) {
+      setAllResults([]);
+      setBusy(false);
+      return;
+    }
+
+    const results = new Array(targets.length);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < targets.length) {
+        const index = cursor++;
+        const target = targets[index];
+        try {
+          const data = await checkCustomerDatabaseMonitoring(target.name);
+          results[index] = {
+            name: target.name,
+            monitor: data.monitor || null,
+            collectors: Array.isArray(data.collectors) ? data.collectors : [],
+            checks: Array.isArray(data.checks) ? data.checks : [],
+            message: "",
+            notice: false,
+          };
+        } catch (error) {
+          results[index] = {
+            name: target.name,
+            monitor: error.monitor || null,
+            collectors: Array.isArray(error.collectors) ? error.collectors : [],
+            checks: Array.isArray(error.checks) ? error.checks : [],
+            message: error.message || "Monitoring check failed.",
+            notice: error.status === 409,
+          };
+        }
+      }
+    };
+    try {
+      await Promise.all(Array.from(
+        { length: Math.min(4, targets.length) },
+        () => worker(),
+      ));
+      setAllResults(results);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   useEffect(() => {
     const timer = setTimeout(async () => {
       try {
@@ -73,15 +127,18 @@ export default function MonitorPanel({ styles }) {
         const items = Array.isArray(data.databases) ? data.databases : [];
         setDatabases(items);
         if (items.length) {
-          setSelected(items[0].name);
-          check(items[0].name);
+          setSelected("__all__");
+          checkAll(items);
+        } else {
+          setSelected("");
+          setAllResults([]);
         }
       } catch (error) {
         setMessage(error.message); setNotice(error.status === 409);
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [check]);
+  }, [checkAll]);
 
   const db = databases.find((d) => d.name === selected);
   const open = async (path) => {
@@ -104,19 +161,116 @@ export default function MonitorPanel({ styles }) {
       <section style={{ ...panel, padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
           Database
-          <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected} onChange={(e) => { setSelected(e.target.value); setState(null); setCollectors([]); check(e.target.value); }}>
-            {databases.length === 0 && <option value="">None yet: add one under Connect</option>}
+          <select
+            style={{ ...(styles?.formSelect || {}), width: "260px" }}
+            value={selected}
+            onChange={(e) => {
+              const value = e.target.value;
+              setSelected(value);
+              setState(null); setCollectors([]); setChecks([]); setMessage("");
+              if (value === "__all__") checkAll(databases);
+              else { setAllResults([]); check(value); }
+            }}
+          >
+            {databases.length === 0 && <option value="">None yet: add one under Databases</option>}
+            {databases.length > 0 && <option value="__all__">All databases ({databases.length})</option>}
             {databases.map((d) => <option key={d.name} value={d.name}>{dbOptionLabel(d)}</option>)}
           </select>
         </label>
-        <ContextBadge db={databases.find((d) => d.name === selected)} />
-        <button type="button" style={btnMain} disabled={busy || !selected} onClick={() => check(selected)}>{busy ? "Checking..." : "Check monitoring"}</button>
-        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
-        <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
+        {selected !== "__all__" && <ContextBadge db={databases.find((d) => d.name === selected)} />}
+        <button
+          type="button"
+          style={btnMain}
+          disabled={busy || (selected === "__all__" ? databases.length === 0 : !selected)}
+          onClick={() => selected === "__all__" ? checkAll(databases) : check(selected)}
+        >
+          {busy ? "Checking..." : selected === "__all__" ? "Check all databases" : "Check monitoring"}
+        </button>
+        {selected !== "__all__" && <>
+          <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
+          <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
+        </>}
         <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks the monitoring tools only. The database is not touched.</span>
       </section>
 
-      {(message || checks.length > 0) && (
+      {selected === "__all__" && message && (
+        <section style={{ ...panel, padding: "10px 12px", color: notice ? "#C9CED5" : "#F28B82", fontSize: "12px" }}>
+          {message}
+        </section>
+      )}
+
+      {selected === "__all__" && databases.length > 0 && (
+        <section style={panel}>
+          <div style={styles?.panelHeader || {}}>
+            <h3 style={styles?.panelTitle || {}}>Database observability overview</h3>
+            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>
+              {busy ? "Checking database targets..." : `${allResults.length} of ${databases.length} database targets checked`}
+            </span>
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", minWidth: "720px" }}>
+              <thead>
+                <tr style={{ color: "#A4AAB3", textAlign: "left" }}>
+                  {["Database", "Engine", "Monitoring", "Registered tools", "Collectors", "Last collected", "Details"].map((heading) => (
+                    <th key={heading} style={{ padding: "8px 12px", fontWeight: 500 }}>{heading}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {databases.map((target) => {
+                  const result = allResults.find((item) => item.name === target.name);
+                  const targetCollectors = result?.collectors || [];
+                  const registeredTools = targetCollectors.filter((item) => item.status === "registered");
+                  const targetAgents = targetCollectors.reduce((count, item) => count + (Array.isArray(item.agents) ? item.agents.length : 0), 0);
+                  const targetRunning = targetCollectors.reduce((count, item) => count + (Array.isArray(item.agents) ? item.agents.filter((agent) => agent.status === "Running").length : 0), 0);
+                  const monitor = result?.monitor;
+                  const upLabel = monitor?.up === 1 ? "Up" : monitor?.up === 0 ? "Down" : "No data";
+                  const upColor = monitor?.up === 1 ? "#56D364" : monitor?.up === 0 ? "#F28B82" : "#E3B341";
+                  return (
+                    <tr key={target.name} style={{ borderTop: "1px solid #313742" }}>
+                      <td style={{ padding: "9px 12px", fontWeight: 500 }}>{target.name}</td>
+                      <td style={{ padding: "9px 12px", color: "#C9CED5" }}>{target.engine}</td>
+                      <td style={{ padding: "9px 12px", color: result?.message ? (result.notice ? "#E3B341" : "#F28B82") : upColor }}>
+                        {result ? (result.message ? (result.notice ? "Not available yet" : "Check failed") : upLabel) : "Waiting"}
+                      </td>
+                      <td style={{ padding: "9px 12px" }}>
+                        {result ? `${registeredTools.length}/${targetCollectors.length}` : "-"}
+                      </td>
+                      <td style={{ padding: "9px 12px" }}>
+                        {result ? (targetAgents ? `${targetRunning}/${targetAgents} running` : "-") : "-"}
+                      </td>
+                      <td style={{ padding: "9px 12px", color: "#A4AAB3" }}>
+                        {clock(monitor?.last_sample)}
+                      </td>
+                      <td style={{ padding: "9px 12px" }}>
+                        <button
+                          type="button"
+                          style={btn}
+                          disabled={busy && !result}
+                          onClick={() => {
+                            setSelected(target.name);
+                            setState(null); setCollectors([]); setChecks([]); setMessage("");
+                            check(target.name);
+                          }}
+                        >
+                          Details
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {allResults.some((item) => item.message) && (
+            <div style={{ padding: "8px 12px", fontSize: "11px", color: "#A4AAB3" }}>
+              Some checks are not yet available. Select Details for the individual response and diagnostic checks.
+            </div>
+          )}
+        </section>
+      )}
+
+      {selected !== "__all__" && (message || checks.length > 0) && (
         <section style={{ ...panel, padding: "10px 12px", ...mono, fontSize: "12px", lineHeight: 1.9 }}>
           {checks.map((line, i) => (
             <div key={i}><span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}</div>
@@ -125,7 +279,7 @@ export default function MonitorPanel({ styles }) {
         </section>
       )}
 
-      {state && (
+      {selected !== "__all__" && state && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" }}>
           {[
             ["Registered in PMM", state.registered ? "Yes" : "No", state.registered ? "#56D364" : "#F28B82"],
@@ -142,7 +296,7 @@ export default function MonitorPanel({ styles }) {
         </div>
       )}
 
-      {selected && (
+      {selected && selected !== "__all__" && (
         <section style={panel}>
           <div style={styles?.panelHeader || {}}>
             <h3 style={styles?.panelTitle || {}}>Collector</h3>
@@ -177,7 +331,10 @@ export default function MonitorPanel({ styles }) {
         </section>
       )}
       <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.6 }}>
-        Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment={db?.owner === "runshore" ? "demo" : "customer"}, customer={db?.customer || "-"}. Sybase ASE is not supported by PMM.
+        {selected === "__all__"
+          ? "The overview checks every database in the selected operating context. Select Details to inspect an individual database and open its supported dashboards."
+          : `Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment=${db?.owner === "runshore" ? "inhouse" : "customer"}, customer=${db?.customer || "-"}. Sybase ASE is not supported by PMM.`
+        }
       </div>
     </div>
   );

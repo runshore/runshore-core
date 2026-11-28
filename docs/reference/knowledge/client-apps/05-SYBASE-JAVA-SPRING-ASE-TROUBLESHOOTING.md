@@ -6,15 +6,15 @@
 
 ## 1. What it is
 
-- App: Spring Boot 4.1.2 on Java 25, "Customer Orders", on `http://127.0.0.1:8082/`. Folder: `tools/client-apps/sybase-java/`.
+- App: Spring Boot 4.1.2 on Java 25, "Customer Orders", on `http://127.0.0.1:8082/`. Folder: `apps/sybase-java/`.
 - Database: `runshore_app` on the shared RunShore ASE server (Deployment `platform-sybase`, namespace `sybase`). The app never uses `assessmentdb`.
 - Path: app → `127.0.0.1:15000` (kubectl port-forward under `platform/lib/keep_forwarding.sh`) → Deployment `runshore-app-ase-relay` (alpine/socat) → `svc/platform-sybase:5000`.
 - Logins (passwords only in Kubernetes Secrets, never in scripts, logs or source):
   - `runshore_app` — SELECT only on `customers`, `products`, `customer_orders`. Secret `runshore-app-credentials`.
   - `runshore_workload` — SELECT on the 3 tables, INSERT and UPDATE on `customer_orders` only. Secret `runshore-workload-credentials`.
-- Day-to-day: `bash tools/client-apps/runshore_apps.sh start|stop|status sybasejava`.
-- From clean: `bash tools/client-apps/sybase-java/deploy.sh` (9 phases, no prompts). Undo: `bash tools/client-apps/sybase-java/teardown.sh` (no prompts).
-- Reports: deploy/teardown save `tools/client-apps/sybase-java/runtime/logs/<name>_<time>.log`; `runshore_apps.sh` saves `tools/client-apps/runtime/reports/`. App SQL logs: `tools/client-apps/sybase-java/runtime/sql-execution/`.
+- Day-to-day: `bash apps/runshore_apps.sh start|stop|status sybasejava`.
+- From clean: `bash apps/sybase-java/deploy.sh` (9 phases, no prompts). Undo: `bash apps/sybase-java/teardown.sh` (no prompts).
+- Reports: deploy/teardown save `apps/sybase-java/runtime/logs/<name>_<time>.log`; `runshore_apps.sh` saves `apps/runtime/reports/`. App SQL logs: `apps/sybase-java/runtime/sql-execution/`.
 
 ## 2. Deploy phases (what "PASS" means)
 
@@ -70,6 +70,6 @@
 
 ## 5. Useful read-only tools
 
-- `bash tools/client-apps/sybase-java/runshore_show_sybasejava_grants.sh` — grants of both logins.
-- `bash tools/client-apps/sybase-java/runshore_check_sybasejava_splunk.sh` — app path plus Splunk searches (alerts if Sybase is not registered).
+- `bash apps/sybase-java/runshore_show_sybasejava_grants.sh` — grants of both logins.
+- `bash apps/sybase-java/runshore_check_sybasejava_splunk.sh` — app path plus Splunk searches (alerts if Sybase is not registered).
 - `bash tools/sybase/runshore_diag_sybase_listener.sh`, `runshore_diag_sybase_activity.sh`, `runshore_diag_sybase_after_unregister.sh`.

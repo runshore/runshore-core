@@ -30,7 +30,7 @@ databases, and then wants it to work on **their** database. Two things decide ho
 1. RunShore deploys the database engine (MySQL, PostgreSQL, MongoDB or Sybase) on a local or cloud scope.
 2. The client loads their data (backup or dump) into it.
 3. The client points their own application at it, the way the demo client apps
-   (`tools/client-apps/`: WordPress, IDURAR, Django, Sybase Java) do today.
+   (`apps/`: WordPress, IDURAR, Django, Sybase Java) do today.
 4. RunShore monitors it (PMM, New Relic, Splunk), runs workloads and produces the assessment.
 
 Good for: trials, sample data, learning, before/after comparisons on a copy.

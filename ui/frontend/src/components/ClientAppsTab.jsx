@@ -7,7 +7,7 @@
 // Status: GET /api/v1/client-apps every 5 s while the tab is open (ports and
 // workload PID files only; no script runs). Actions: POST
 // /api/v1/client-apps/<app>/<start|stop|workload-start|workload-stop>, which
-// run the existing tools/client-apps scripts in the background; the run's
+// run the existing apps scripts in the background; the run's
 // output is followed here through GET /api/v1/client-apps/executions/<id>.
 // Database deployed or not: from the container inventory the UI already keeps (the same check
 // as the DATABASE panel: pods in the database's namespace), on the Kubernetes scope only.
@@ -189,7 +189,7 @@ export default function ClientAppsTab({ containerList = [], domainScope = "" }) 
 
       <div style={{ fontSize: "12px", color: C.faint }}>
         {checkedAt ? `Status checked ${checkedAt.toLocaleTimeString()} (every 5 s)` : ""}
-        {" · "}Reports: tools/client-apps/runtime/reports/
+        {" · "}Reports: apps/runtime/reports/
       </div>
 
       {run && (

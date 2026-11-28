@@ -11,6 +11,8 @@ import ObservabilityOperationsPanel from './components/ObservabilityOperationsPa
  import ConnectionInfoPanel from "./components/ConnectionInfoPanel";
 import AdminCredentialsPanel from "./components/AdminCredentialsPanel";
 import ObserveWorkspace from "./components/observe/ObserveWorkspace"; // dbplat-observe-mode
+import DemoExperience from "./components/observe/DemoExperience";
+import InhouseImportPanel from "./components/inhouse/InhouseImportPanel"; // runshore-workspace-remap-v1
 import CustomerDatabasesPanel from "./components/observe/CustomerDatabasesPanel"; // dbplat-observe-mode
 import { DEMO_ONLY_VIEWS, readAppMode, readObserveView, writeUrl } from "./components/observe/observeMode"; // dbplat-observe-mode
 import usePlatform from './hooks/usePlatform';
@@ -190,7 +192,8 @@ export default function App() {
   // a DEMO-only view switches to Databases in LIVE.
   const setAppMode = useCallback((mode, view) => {
     const cur = view || readObserveView();
-    const next = mode === "observe" && DEMO_ONLY_VIEWS.includes(cur) ? "connect" : cur;
+    const next = mode === "learn" || mode === "inhouse" ? "connect" : mode === "observe" && DEMO_ONLY_VIEWS.includes(cur) ? "connect" : cur;
+    setAdminCredentialsOpen(false);
     setAppModeState(mode);
     setObserveViewState(next);
     writeUrl(mode, next);
@@ -378,7 +381,7 @@ export default function App() {
     refresh,
   });
 
-  const [activeTab, setActiveTab] = useState("CONTAINERS");
+  const [activeTab, setActiveTab] = useState("ACTIVITY");
   const [refreshTrigger, setRefreshTrigger] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
    const [teardownCheckResult, setTeardownCheckResult] = useState(null);
@@ -398,6 +401,8 @@ export default function App() {
     interceptPipeline,
     handleDatabaseExecution,
     handleObservabilityExecution,
+    runDemoRegistrationAction,
+    runObservabilityToolAction,
     abortPipelineTask,
     executePipelineTask,
   } = usePipeline({
@@ -500,6 +505,10 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [connectionInfoOpen, toggleConnectionInfo]);
+
+  useEffect(() => {
+    if (appMode === "learn" && connectionInfoOpen) toggleConnectionInfo();
+  }, [appMode, connectionInfoOpen, toggleConnectionInfo]);
 
   useTeardown({
     clearInventory,
@@ -1056,6 +1065,7 @@ useEffect(() => {
                 <span style={chip}>ENGINE: <strong>{containerList.length > 0 ? 'ACTIVE' : 'NONE'}</strong></span>
                 <span style={chip}>TELEMETRY: <strong>{containerList.some(c => c.name.includes('pmm')) ? 'ACTIVE' : 'NONE'}</strong></span>
               </div>
+              {appMode !== 'learn' && (
               <div className="runshore-btn-row" style={{ alignItems: 'center' }}>
                 <button type="button" style={btn} onClick={toggleConnectionInfo}>
                   {connectionInfoOpen ? 'Hide Connection Info' : 'Connection Info'}
@@ -1093,16 +1103,18 @@ useEffect(() => {
                   {resettingStack ? 'Resetting…' : 'Reset Stack'}
                 </button>
               </div>
+              )}
             </section>
 
-            {/* dbplat-observe-mode: one row. Databases (LIVE | DEMO) on the left; in DEMO also Scope and,
+            {/* dbplat-observe-mode: one row. CUSTOMER | INHOUSE on the left; in DEMO also Scope and,
                 on the right, the Platform actions. The LIVE/DEMO meaning is in each button's tooltip. */}
             <section className="runshore-top-scope-platform" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-start', gap: '24px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
               <div>
-                <div style={cap}>Databases</div>
-                <div role="radiogroup" aria-label="LIVE or DEMO databases" style={{ display: 'flex', gap: '6px' }}>
-                  {[{ id: 'observe', label: 'LIVE', desc: "LIVE: the customer's own databases. RunShore only reads them.", accent: '#12261E', border: '#1F5133', fg: '#56D364' },
-                    { id: 'build', label: 'DEMO', desc: 'DEMO: databases RunShore deployed itself. Safe to change, load, fail over and destroy.', accent: '#2D2410', border: '#5C4813', fg: '#E3B341' }].map((m) => {
+                <div style={cap}>WORKSPACE</div>
+                <div role="radiogroup" aria-label="Workspace" style={{ display: 'flex', gap: '6px' }}>
+                  {[{ id: 'observe', label: 'CUSTOMER', desc: "Customer-owned databases. Administration is opened when requested; database access remains read-only.", accent: '#12261E', border: '#1F5133', fg: '#56D364' },
+                    { id: 'inhouse', label: 'INHOUSE', desc: 'Restore a customer-supplied database dump into a RunShore database. Choose the target version; a newer target upgrades.', accent: '#1F2A3A', border: '#2E4A66', fg: '#79B8FF' },
+                    { id: 'build', label: 'DEMO', desc: 'Every RunShore action, as in V1, on RunShore-deployed databases: deploy, workload, failover / PITR, assess, monitor.', accent: '#2D2410', border: '#5C4813', fg: '#E3B341' }].map((m) => {
                     const on = appMode === m.id;
                     return (
                       <button key={m.id} type="button" role="radio" aria-checked={on} title={m.desc}
@@ -1301,7 +1313,7 @@ useEffect(() => {
         );
       })()}
 
-       {connectionInfoOpen && (
+       {connectionInfoOpen && appMode !== 'learn' && (
         <div style={styles.modalOverlay} onClick={toggleConnectionInfo}>
           <div
             style={{ ...styles.modalWindow, width: '920px', maxWidth: '92vw', maxHeight: '82vh', display: 'flex', flexDirection: 'column' }}
@@ -1327,7 +1339,7 @@ useEffect(() => {
         </div>
       )}
 
-      {adminCredentialsOpen && (
+      {adminCredentialsOpen && appMode !== 'learn' && (
         <div style={styles.modalOverlay} onClick={() => setAdminCredentialsOpen(false)}>
           <div
             style={{ ...styles.modalWindow, width: '920px', maxWidth: '92vw', maxHeight: '82vh', display: 'flex', flexDirection: 'column' }}
@@ -1339,7 +1351,7 @@ useEffect(() => {
             </div>
             <div style={{ overflowY: 'auto', padding: '12px 16px' }}>
               {appMode === 'observe' ? (
-                <CustomerDatabasesPanel styles={styles} />
+                <CustomerDatabasesPanel styles={styles} onDemoRegistrationAction={runDemoRegistrationAction} />
               ) : (
                 <AdminCredentialsPanel
         styles={styles}
@@ -1355,41 +1367,71 @@ useEffect(() => {
 
       {/* dbplat-observe-mode: one layout for LIVE and DEMO. In DEMO each menu item adds its own actions
           (demoView): no separate Environment screen, nothing shown twice. */}
+      {appMode === 'learn' ? (
+        <DemoExperience />
+      ) : appMode === 'inhouse' ? (
+        <InhouseImportPanel styles={styles} />
+      ) : (
       <ObserveWorkspace
         key={appMode}
         styles={styles}
         world={appMode === 'observe' ? 'live' : 'demo'}
         view={observeView}
-        onViewChange={setObserveView}
+        onViewChange={(v) => { setActiveTab("ACTIVITY"); setObserveView(v); }} // runshore-consistent-demo-v1: each page opens on Activity
         onWorldChange={setAppMode}
-        demoView={(view) => {
-          const ops = DEMO_OPS_GROUPS[view] || null;
-          if (!ops && view !== 'monitor') return null;
-          return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {view === 'connect' && (
-                  <PlatformStatusPanel
-                    compact
+        onRegistrationAction={runDemoRegistrationAction} // runshore-registration-v1
+        onToolAction={runObservabilityToolAction} // runshore-tool-guard-v1
+        isToolRunning={targetIsDeployed}
+        demoView={(view, sharedPanel) => {
+          // runshore-consistent-demo-v1: every DEMO page has the same three columns, so nothing
+          // moves between pages. Left: Deployments (the database AND the observability tool,
+          // always), then this page's own actions. Centre: the page, then the Activity tabs.
+          // Right: Platform Status.
+          const pageOps = (DEMO_OPS_GROUPS[view] || []).filter((g) => g !== 'operation');
+          return {
+            embedsShared: true,
+            node: (
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 280px) minmax(0, 1fr) minmax(210px, 250px)', gap: '16px', alignItems: 'start', minWidth: 0 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+                  <section aria-label="Deployments" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <DatabaseOperationsPanel
+                    groups={['operation']}
+                    title="Database"
                     styles={styles}
-                    domainScope={domainScope}
-                    isCloudScope={isCloudScope}
-                    containerList={containerList}
                     selectedDB={selectedDB}
-                    selectedDBDeployed={selectedDBDeployed}
-                    selectedTool={selectedTool}
-                    dbAction={dbAction}
-                    workloadStatus={workloadStatus}
                     pipelineStatus={pipelineStatus}
+                    selectedDBDeployed={selectedDBDeployed}
+                    dbActionBlocked={dbActionBlocked}
+                    isDatabaseActionBlocked={isDatabaseActionBlocked}
+                    domainScope={domainScope}
+                    handleDatabaseExecution={handleDatabaseExecution}
+                    diagnosticsAvailable={activeLogContext?.action === "DIAGNOSTICS"}
+                    diagnosticsOutput={
+                    activeLogContext?.action === "DIAGNOSTICS"
+                    ? activeLogContext.logStream || ""
+                    : ""
+                    }
+                    />
+                    <ObservabilityOperationsPanel
+                    styles={styles}
+                    selectedTool={selectedTool}
+                    obsAction={obsAction}
+                    pipelineStatus={pipelineStatus}
+                    selectedToolDeployed={selectedToolDeployed}
                     registrationStatus={registrationStatus}
-                    replicationStatus={replicationStatus}
-                    replicationDetail={replicationDetail}
-                  />
-            )}
-            <div style={{ display: 'flex', gap: '16px', alignItems: 'stretch', flexWrap: 'wrap' }}>
-              <div style={{ flex: '0 1 280px', minWidth: '240px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {ops && (
-                  <DatabaseOperationsPanel
-                    groups={ops}
+                    obsActionBlocked={obsActionBlocked}
+                    isObservabilityActionBlocked={isObservabilityActionBlocked}
+                    sybaseSplunkKubernetesUnsupported={
+                    sybaseSplunkKubernetesUnsupported
+                    }
+                    domainScope={domainScope}
+                    handleObservabilityExecution={handleObservabilityExecution}
+                    />
+                  </section>
+                  {pageOps.length > 0 && (
+                    <DatabaseOperationsPanel
+                    groups={pageOps}
+                    showSelect={false}
                     title={DEMO_OPS_TITLES[view]}
                     styles={styles}
                     selectedDB={selectedDB}
@@ -1401,32 +1443,16 @@ useEffect(() => {
                     handleDatabaseExecution={handleDatabaseExecution}
                     diagnosticsAvailable={activeLogContext?.action === "DIAGNOSTICS"}
                     diagnosticsOutput={
-                      activeLogContext?.action === "DIAGNOSTICS"
-                        ? activeLogContext.logStream || ""
-                        : ""
+                    activeLogContext?.action === "DIAGNOSTICS"
+                    ? activeLogContext.logStream || ""
+                    : ""
                     }
-                  />
-                )}
-                {view === 'monitor' && (
-                  <ObservabilityOperationsPanel
-                    styles={styles}
-                    selectedTool={selectedTool}
-                    obsAction={obsAction}
-                    pipelineStatus={pipelineStatus}
-                    selectedToolDeployed={selectedToolDeployed}
-                    registrationStatus={registrationStatus}
-                    obsActionBlocked={obsActionBlocked}
-                    isObservabilityActionBlocked={isObservabilityActionBlocked}
-                    sybaseSplunkKubernetesUnsupported={
-                      sybaseSplunkKubernetesUnsupported
-                    }
-                    domainScope={domainScope}
-                    handleObservabilityExecution={handleObservabilityExecution}
-                  />
-                )}
-              </div>
-              <div style={{ flex: '1 1 480px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                <DiscoveryPanel
+                    />
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+                  {sharedPanel}
+                  <DiscoveryPanel
                   styles={DEMO_PANEL_STYLES}
                   activeTab={activeTab}
                   setActiveTab={setActiveTab}
@@ -1452,13 +1478,32 @@ useEffect(() => {
                   onOpenOperationsConsole={() => setOperationsConsoleOpen(true)}
                   onRunDiagnostics={handleRunDiagnostics}
                   diagnosticsRunning={diagnosticsRunning}
-                />
+                  />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <PlatformStatusPanel
+                  compact
+                  styles={styles}
+                  domainScope={domainScope}
+                  isCloudScope={isCloudScope}
+                  containerList={containerList}
+                  selectedDB={selectedDB}
+                  selectedDBDeployed={selectedDBDeployed}
+                  selectedTool={selectedTool}
+                  dbAction={dbAction}
+                  workloadStatus={workloadStatus}
+                  pipelineStatus={pipelineStatus}
+                  registrationStatus={registrationStatus}
+                  replicationStatus={replicationStatus}
+                  replicationDetail={replicationDetail}
+                  />
+                </div>
               </div>
-            </div>
-            </div>
-          );
+            ),
+          };
         }}
       />
+      )}
     </main>
   );
 }

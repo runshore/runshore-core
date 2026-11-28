@@ -197,7 +197,7 @@ func TestRepositoryDockerDiskSpaceDemonstration(t *testing.T) {
 		if r.SourceType == "doc" && r.File == "docs/troubleshooting.md" && r.LineStart > 0 {
 			doc = true
 		}
-		if r.SourceType == "script" && r.File == "tools/support/free_docker_space.sh" && r.LineStart > 0 {
+		if r.SourceType == "script" && r.File == "support/free_docker_space.sh" && r.LineStart > 0 {
 			script = true
 		}
 	}
@@ -210,7 +210,7 @@ func TestPackagedKnowledgeSourcesUseBundlePathsAndReferences(t *testing.T) {
 	bundle := t.TempDir()
 	docs := filepath.Join(bundle, "docs")
 	scripts := filepath.Join(bundle, "patch_scripts")
-	tools := filepath.Join(bundle, "tools")
+	tools := filepath.Join(bundle, "support")
 	writeDoc(t, docs, "troubleshooting/known-failure.md", "# Kubernetes validation\nStrict mode reports exit status 85 when validation detects a failed precondition.\n")
 	writeDoc(t, scripts, "free_docker_space.sh", "#!/bin/bash\n# Free Docker disk space by pruning the build cache.\ndocker builder prune -af\n")
 	writeDoc(t, tools, "check_gcp_clean.sh", "#!/bin/bash\n# Read-only check for leftover GCP resources.\n")
@@ -229,7 +229,7 @@ func TestPackagedKnowledgeSourcesUseBundlePathsAndReferences(t *testing.T) {
 		if result.File == "patch_scripts/free_docker_space.sh" && strings.Contains(result.Text, "docker builder prune") && result.LineStart > 0 {
 			scriptFound = true
 		}
-		if result.File == "tools/check_gcp_clean.sh" {
+		if result.File == "support/check_gcp_clean.sh" {
 			toolFound = true
 		}
 	}
