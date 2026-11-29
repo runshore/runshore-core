@@ -35,7 +35,7 @@ export default function ClusterInfrastructureModal({
               '"SF Mono","JetBrains Mono","Fira Code","Cascadia Code",Consolas,Menlo,monospace',
             fontWeight: "bold",
             color: "#EF4444",
-            fontSize: "13px",
+            fontSize: "12px",
           }}
         >
           ⚠ CLUSTER INFRASTRUCTURE
@@ -46,7 +46,7 @@ export default function ClusterInfrastructureModal({
           <div
             style={{
               color: "#A4AAB3",
-              fontSize: "11px",
+              fontSize: "10px",
               marginBottom: "10px",
             }}
           >
@@ -78,7 +78,7 @@ export default function ClusterInfrastructureModal({
             <div
               style={{
                 color: "#A4AAB3",
-                fontSize: "11px",
+                fontSize: "10px",
                 marginBottom: "10px",
               }}
             >
@@ -137,7 +137,7 @@ export default function ClusterInfrastructureModal({
                   <div
                     key={index}
                     style={{
-                      fontSize: "11px",
+                      fontSize: "10px",
                       padding: "4px 0",
                       display: "flex",
                       justifyContent: "space-between",
@@ -168,7 +168,7 @@ export default function ClusterInfrastructureModal({
                 <div
                   style={{
                     marginTop: "8px",
-                    fontSize: "11px",
+                    fontSize: "10px",
                     fontWeight: "bold",
                     color: teardownCheckResult.allClean
                       ? "#10B981"

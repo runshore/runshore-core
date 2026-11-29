@@ -319,9 +319,17 @@ func TestCustomerDBPostgreSQLDatabase(t *testing.T) {
 	if got := normaliseCustomerDBDatabase("mysql", "appdb"); got != "" {
 		t.Fatalf("MySQL keeps no database name, got %q", got)
 	}
-	in.Engine, in.Database = "mongodb", ""
+	in.Engine, in.Database = "sybase", ""
+	if problem := validateCustomerDB(in, nil); problem != "" {
+		t.Fatalf("Sybase ASE must be accepted (runshore-cdb-sybase-v1): %s", problem)
+	}
+	in.Engine = "oracle"
 	if problem := validateCustomerDB(in, nil); problem == "" {
-		t.Fatal("MongoDB is not accepted yet")
+		t.Fatal("an engine RunShore has no adapter for must be refused")
+	}
+	in.Engine, in.Database = "mongodb", "anything"
+	if problem := validateCustomerDB(in, nil); problem != "" {
+		t.Fatalf("MongoDB must be accepted (runshore-cdb-mongodb-v1): %s", problem)
 	}
 	rec := in.customerDB
 	rec.Engine, rec.Database = "postgresql", "appdb"

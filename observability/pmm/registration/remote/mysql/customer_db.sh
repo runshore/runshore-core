@@ -29,6 +29,7 @@ warn() { echo "CHECK WARN $*"; }
 fail() { echo "CHECK FAIL $*"; FAILS=$((FAILS+1)); }
 show() { echo "  + $*"; }
 finish() { [ "$FAILS" -eq 0 ] && echo "RESULT=OK" || echo "RESULT=FAIL"; exit 0; }
+. "$R/observability/lib/customer_db_where.sh"   # runshore-cdb-where-v1: shared "where the check runs" (all engines, all tools)
 
 for v in CDB_NAME CDB_CUSTOMER CDB_LOCATION CDB_PORT CDB_USER CDB_SECRET_FILE; do
   [ -n "${!v:-}" ] || { fail "missing input $v"; finish; }
@@ -141,15 +142,7 @@ fi
 echo "ADDRESS $HOST:$CDB_PORT"
 
 # ---- password -------------------------------------------------------------------------
-if [ ! -e "$CDB_SECRET_FILE" ]; then
-  fail "the stored password file is missing ($(basename "$(dirname "$CDB_SECRET_FILE")")/$(basename "$CDB_SECRET_FILE")). Use Edit to enter the password again."; finish
-elif [ ! -r "$CDB_SECRET_FILE" ]; then
-  fail "the stored password file exists but user $(id -un) cannot read it (owner: $(stat -c %U "$CDB_SECRET_FILE" 2>/dev/null || stat -f %Su "$CDB_SECRET_FILE")). Use Edit to enter the password again."; finish
-fi
-# runshore-observe-sqlwhere-v1: GNU base64 (Linux, WSL) and macOS base64 both take --decode; older macOS only -D.
-ENC="$(sed -n 's/^CUSTOMER_DB_PASS_B64=//p' "$CDB_SECRET_FILE" | head -1 | tr -d '\r\n ')"
-PASS="$(printf '%s' "$ENC" | base64 --decode 2>/dev/null || printf '%s' "$ENC" | base64 -D 2>/dev/null)"; unset ENC
-[ -n "$PASS" ] || { fail "the stored password cannot be read. Remove and add the database again."; finish; }
+cdb_read_password "$CDB_SECRET_FILE" || finish
 
 # ---- 1. network, from inside the cluster -----------------------------------------------
 show "kubectl exec $POD -c $PMM_CTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
@@ -161,74 +154,49 @@ else
 fi
 
 # ---- 2. login and read-only check --------------------------------------------------------
-# A mysql client inside the PMM pod is preferred (same network path as PMM); otherwise this host's client.
-# runshore-observe-sqlwhere-v1: the login check runs where a mysql client is, in this order:
-#   1. the PMM server pod  2. the PMM client pod (same cluster, same network path as PMM)  3. this host.
+# runshore-cdb-where-v1: the login check runs at the first place with a mysql client
+# (observability/lib/customer_db_where.sh): the PMM server pod, another pod in the cluster, then this host.
 # The network check is then repeated from that same place, so both checks use one path.
-SQL_WHERE=""; CPOD=""; CCTR=""
-if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- sh -c 'command -v mysql' >/dev/null 2>&1; then SQL_WHERE=pod
-else
-  CPOD="$(kubectl get pods -n "$NS" --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep -m1 '^pmm-client-' || true)"
-  if [ -n "$CPOD" ]; then
-    CCTR="$(kubectl get pod "$CPOD" -n "$NS" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)"
-    if kubectl exec -n "$NS" "$CPOD" -c "$CCTR" -- sh -c 'command -v mysql' >/dev/null 2>&1; then SQL_WHERE=clientpod; fi
-  fi
-  if [ -z "$SQL_WHERE" ] && command -v mysql >/dev/null 2>&1; then SQL_WHERE=host; fi
+cdb_choose_place mysql "$HOST"
+SQL_WHERE="$CDB_PLACE"; SQL_HOST="$CDB_ADDR"
+if [ -n "$SQL_WHERE" ]; then cdb_net_check "$HOST" "$CDB_PORT" || finish; fi
+# runshore-mysql-tls-v1: every connection to a customer database is encrypted (same rule as PostgreSQL).
+# Oracle/Percona clients take --ssl-mode=REQUIRED; MariaDB clients only --ssl. Either way the TLS check
+# below reads the session's own cipher, so an unencrypted connection is a FAIL whatever the client did.
+SSLOPT="--ssl-mode=REQUIRED"
+if [ -n "$SQL_WHERE" ]; then
+  show "mysql --no-defaults --help | grep -- --ssl-mode   (does this client take --ssl-mode? else --ssl)"
+  cdb_run MYSQL_PWD sh -c 'mysql --no-defaults --help 2>/dev/null | grep -q -- "--ssl-mode"' >/dev/null 2>&1 || SSLOPT="--ssl"
 fi
-# SQL_HOST is the address this host's client uses. A Kubernetes service name (<svc>.<namespace>.svc[.cluster.local],
-# e.g. RunShore's own demo database) only resolves inside the cluster; the host uses the service's cluster IP,
-# which the node reaches. PMM still registers HOST, because PMM runs inside the cluster.
-SQL_HOST="$HOST"
-if [ "$SQL_WHERE" = host ] && [[ "$HOST" =~ ^([a-z0-9-]+)\.([a-z0-9-]+)\.svc(\.cluster\.local)?$ ]]; then
-  show "kubectl get svc ${BASH_REMATCH[1]} -n ${BASH_REMATCH[2]} -o jsonpath={.spec.clusterIP}   (cluster name -> cluster IP for this host's client)"
-  CIP="$(kubectl get svc "${BASH_REMATCH[1]}" -n "${BASH_REMATCH[2]}" -o jsonpath='{.spec.clusterIP}' 2>/dev/null)"
-  if [[ "$CIP" =~ ^[0-9.]+$ ]]; then SQL_HOST="$CIP"; else warn "could not find the cluster IP of $HOST; trying the name"; fi
-fi
-case "$SQL_WHERE" in
-  pod) pass "Login check runs in the PMM server pod $POD (same place as the network check)";;
-  clientpod)
-    pass "Login check runs in the PMM client pod $CPOD (no mysql client in $POD)"
-    if kubectl exec -n "$NS" "$CPOD" -c "$CCTR" -- sh -c 'command -v bash && command -v timeout' >/dev/null 2>&1; then
-      show "kubectl exec $CPOD -c $CCTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (network check from the same place as the login check)"
-      if kubectl exec -n "$NS" "$CPOD" -c "$CCTR" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
-        pass "Network: the PMM client pod reaches $HOST:$CDB_PORT"
-      else
-        fail "Network: the PMM client pod $CPOD cannot reach $HOST:$CDB_PORT"; finish
-      fi
-    else
-      warn "Network re-check from $CPOD skipped (no bash/timeout in that pod); the login check below still shows whether it connects"
-    fi;;
-  host)
-    pass "Login check runs on this host ($(uname -s)): there is no mysql client in the PMM pods"
-    if command -v nc >/dev/null 2>&1; then
-      show "nc -z -w 5 $SQL_HOST $CDB_PORT   (network check from the same place as the login check)"
-      if nc -z -w 5 "$SQL_HOST" "$CDB_PORT" >/dev/null 2>&1; then pass "Network: this host reaches $SQL_HOST:$CDB_PORT"
-      else fail "Network: this host cannot reach $SQL_HOST:$CDB_PORT"; finish; fi
-    fi;;
-esac
-q() {  # q "<sql>"  -> one value per line, no headers
-  if [ "$SQL_WHERE" = pod ] || [ "$SQL_WHERE" = clientpod ]; then
-    local p="$POD" c="$PMM_CTR"
-    if [ "$SQL_WHERE" = clientpod ]; then p="$CPOD"; c="$CCTR"; fi
-    # The password goes in on stdin, never on the command line (not in kubectl's or the pod's process list).
-    printf '%s\n' "$PASS" | kubectl exec -i -n "$NS" "$p" -c "$c" -- sh -c 'IFS= read -r MYSQL_PWD; export MYSQL_PWD; exec mysql "$@"' sh \
-      -h "$HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
-  else
-    MYSQL_PWD="$PASS" mysql -h "$SQL_HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
-  fi
+q() {  # q "<sql>" -> one value per line, no headers. Password on stdin (cdb_run). Encrypted ($SSLOPT).
+  # --no-defaults must come first: a password in ~/.my.cnf would otherwise win over MYSQL_PWD.
+  cdb_run MYSQL_PWD mysql --no-defaults "$SSLOPT" -h "$SQL_HOST" -P "$CDB_PORT" -u "$CDB_USER" --connect-timeout=5 -N -B -r -e "$1"
 }
 if [ -z "$SQL_WHERE" ]; then
   warn "Login and read-only checks skipped: no mysql client here (install mysql-client). PMM still checks the login when registering."
 else
-  show "mysql -h $SQL_HOST -P $CDB_PORT -u $CDB_USER -e 'SELECT VERSION()'   (from the $SQL_WHERE; password not shown)"
+  show "mysql $SSLOPT -h $SQL_HOST -P $CDB_PORT -u $CDB_USER -e 'SELECT VERSION()'   (from $CDB_PLACE_TEXT; password not shown)"
   if V="$(q 'SELECT VERSION()' 2>&1)"; then
     pass "Login: $CDB_USER accepted (MySQL $V)"
+  elif printf '%s' "$V" | grep -qiE 'SSL|TLS'; then
+    fail "TLS: the server did not accept an encrypted connection ($(printf '%s' "$V" | tail -1 | sed 's/^ERROR [0-9]* ([0-9A-Z]*): //')). RunShore requires TLS: switch TLS on in MySQL (have_ssl / tls_version)."
+    finish
   else
     fail "Login: $CDB_USER was refused ($(printf '%s' "$V" | tail -1 | sed 's/^ERROR [0-9]* ([0-9A-Z]*): //'))"
     if printf '%s' "$V" | grep -q 'Access denied'; then
       warn "MySQL has no account '$CDB_USER' for the address it saw (shown after @ above), or the password differs. On the database: SELECT user, host, plugin, account_locked, password_expired FROM mysql.user WHERE user='$CDB_USER';  Through a Windows port proxy every connection arrives from the Windows host itself."
     fi
     finish
+  fi
+  # ---- TLS: confirm this connection is encrypted (the session's own status, not the client's flag) ----
+  show "SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_version','Ssl_cipher')"
+  TLSR="$(q "SHOW SESSION STATUS WHERE Variable_name IN ('Ssl_version','Ssl_cipher')" 2>/dev/null)"
+  TLSV="$(printf '%s\n' "$TLSR" | awk -F'\t' '$1=="Ssl_version"{print $2}')"; TLSC="$(printf '%s\n' "$TLSR" | awk -F'\t' '$1=="Ssl_cipher"{print $2}')"
+  if [ -n "$TLSC" ]; then
+    pass "TLS: this connection is encrypted (${TLSV:+$TLSV }$TLSC)"
+    warn "TLS: the server's certificate is not verified yet (no CA supplied); encryption is on"
+  else
+    fail "TLS: this connection is not encrypted. RunShore requires TLS."; finish
   fi
   show "SHOW GRANTS FOR CURRENT_USER()"
   G="$(q 'SHOW GRANTS FOR CURRENT_USER()' 2>/dev/null)"
@@ -392,23 +360,33 @@ fi
 pmm_auth
 # Query examples hold real values from the customer's statements: switch them off for customer databases.
 QX=""
-if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add mysql --help 2>&1 | grep -q -- '--disable-queryexamples'; then QX="--disable-queryexamples"; fi
+# runshore-qx-v1: pmm-admin prints the flag as "--disable-queryexamples" or "--[no-]disable-queryexamples"
+# (version-dependent); accept both. Same rule in every engine's customer_db.sh.
+HELP="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add mysql --help 2>&1)"
+show "pmm-admin add mysql --help | grep -i queryexamples   (can this PMM keep real values out?)"
+printf '%s\n' "$HELP" | grep -i 'queryexamples' | sed 's/^ */    /' | head -3
+printf '%s' "$HELP" | grep -qE -- '--(\[no-\])?disable-queryexamples' && QX="--disable-queryexamples"
+# runshore-mysql-tls-v1: PMM's own connection is encrypted too; certificate not verified until a CA is supplied.
+TLSF=()
+printf '%s' "$HELP" | grep -qE -- '--(\[no-\])?tls([[:space:]=]|$)' && TLSF+=(--tls)
+printf '%s' "$HELP" | grep -qE -- '--(\[no-\])?tls-skip-verify' && TLSF+=(--tls-skip-verify)
 show "pmm-admin remove mysql $SVC   (clean start)"
 kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin remove mysql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
-show "pmm-admin add mysql --service-name=$SVC --host=$HOST --port=$CDB_PORT --username=$CDB_USER --password=<stored> --query-source=perfschema ${QX:+$QX }--environment=$PMM_ENV --custom-labels=customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe"
+show "pmm-admin add mysql --service-name=$SVC --host=$HOST --port=$CDB_PORT --username=$CDB_USER --password=<stored> --query-source=perfschema ${QX:+$QX }${TLSF[*]:+${TLSF[*]} }--environment=$PMM_ENV --custom-labels=customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe"
 OUT="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add mysql --server-url="$PMM_URL" --server-insecure-tls \
         --service-name="$SVC" --host="$HOST" --port="$CDB_PORT" --username="$CDB_USER" --password="$PASS" \
-        --query-source=perfschema ${QX:+"$QX"} --environment="$PMM_ENV" \
+        --query-source=perfschema ${QX:+"$QX"} ${TLSF[@]+"${TLSF[@]}"} --environment="$PMM_ENV" \
         --custom-labels="customer=$LABEL_CUSTOMER,k8s=false,source=runshore-observe" 2>&1)"
-printf '%s\n' "$OUT" | grep -vi password | sed 's/^/    /' | head -6
+cdb_masked "$OUT" | sed 's/^/    /' | head -12   # runshore-cdb-mask-v1: mask, never drop lines
 if printf '%s' "$OUT" | grep -qi 'added\|Service ID' && in_pmm; then
   pass "Registered in PMM as $SVC (environment $PMM_ENV, customer=$LABEL_CUSTOMER)"
+  if [ "${#TLSF[@]}" -gt 0 ]; then pass "PMM connects with TLS"; else warn "This PMM has no TLS option for MySQL: PMM's own connection may not be encrypted"; fi
   if [ -n "$QX" ]; then
     pass "Query examples are off: PMM keeps statement shapes (values replaced by ?), not real values"
   else
     warn "This PMM cannot switch off query examples: Query Analytics may keep real values from statements"
   fi
 else
-  fail "PMM did not accept $SVC: $(printf '%s\n' "$OUT" | grep -vi password | tail -1)"
+  fail "PMM did not accept $SVC: $(cdb_reason "$OUT")"
 fi
 finish

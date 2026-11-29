@@ -1,7 +1,7 @@
 // runshore-registration-v1: the common observability Registration panel.
 // One database can be registered with many observability tools; the user chooses which.
 // Used by every workspace's database table:
-//   RegistrationCell   -- one chip per tool on a database row (state at a glance).
+//   RegistrationCell   -- one line per database row: a lettered square per tool, then the registered tools.
 //   RegistrationDrawer -- tick the tools for one database (or several, in bulk) and Apply.
 // Apply registers the ticked tools and unregisters the unticked ones (single database),
 // or registers the ticked tools on every selected database (bulk). Each tool reports its
@@ -23,12 +23,12 @@ const TONE = {
 };
 
 const chip = (t) => ({
-  display: "inline-flex", alignItems: "center", gap: "5px", padding: "2px 8px", borderRadius: "10px",
-  fontSize: "12px", whiteSpace: "nowrap", background: t.bg, color: t.fg, border: `1px solid ${t.border}`,
+  display: "inline-flex", alignItems: "center", gap: "4px", padding: "1px 7px", borderRadius: "10px",
+  fontSize: "10px", whiteSpace: "nowrap", background: t.bg, color: t.fg, border: `1px solid ${t.border}`,
 });
 const btn = {
   height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A",
-  background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
+  background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
 };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
 const btnStop = { ...btn, background: "#383C40", borderColor: "#C66A6A", color: "#F0B1B1" }; // runshore-consistent-demo-v1: stop-type
@@ -53,29 +53,38 @@ function whereText(db) {
 
 // RegistrationCell: the chips for one database row. Clicking opens the drawer.
 export function RegistrationCell({ db, states, isCustomer, onOpen, disabled, toolRunning }) {
-  const registered = OBS_TOOLS.filter((t) => states?.[t.id]?.status === "registered").length;
-  const usable = OBS_TOOLS.filter((t) => toolAvailability(t, db, isCustomer).ok).length;
+  // runshore-obs-cell-v2: one line per row -- a small lettered square per tool (P / N / S, coloured
+  // by state), then the tools it is registered with, then ›. Hover shows every tool's state.
+  const rows = OBS_TOOLS.map((tool) => {
+    const avail = toolAvailability(tool, db, isCustomer);
+    const key = stateKey(states?.[tool.id], avail);
+    const t = TONE[key !== "registered" && avail.ok && toolRunning && toolRunning(tool.id) === false ? "stopped" : key];
+    return { tool, t, avail, reason: avail.ok ? (states?.[tool.id]?.reason || t.text) : avail.reason, registered: key === "registered" };
+  });
+  const names = rows.filter((r) => r.registered).map((r) => r.tool.label);
+  const usable = rows.filter((r) => r.avail.ok).length;
+  const title = [`${names.length} of ${usable} available tools registered. Select to manage.`,
+    ...rows.map((r) => `${r.tool.label}: ${r.avail.ok ? r.t.text : "not available"}${r.reason && r.reason !== r.t.text ? ` (${r.reason})` : ""}`)].join("\n");
   return (
     <button
       type="button"
       onClick={onOpen}
       disabled={disabled}
-      title={`${registered} of ${usable} available tools registered. Select to choose tools.`}
-      style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", background: "transparent", border: "1px dashed transparent", borderRadius: "6px", padding: "3px", cursor: disabled ? "default" : "pointer" }}
+      title={title}
+      style={{ display: "inline-flex", alignItems: "center", gap: "8px", margin: 0, background: "transparent", border: "1px solid transparent", borderRadius: "6px", padding: "3px 6px", cursor: disabled ? "default" : "pointer", whiteSpace: "nowrap" }}
       onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.borderColor = "#484F5A"; }}
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = "transparent"; }}
     >
-      {OBS_TOOLS.map((tool) => {
-        const avail = toolAvailability(tool, db, isCustomer);
-        const key = stateKey(states?.[tool.id], avail);
-        const t = TONE[key !== "registered" && avail.ok && toolRunning && toolRunning(tool.id) === false ? "stopped" : key];
-        return (
-          <span key={tool.id} style={chip(t)} title={avail.ok ? (states?.[tool.id]?.reason || t.text) : avail.reason}>
-            <span aria-hidden="true">{t.dot}</span>{tool.label}
+      <span style={{ display: "inline-flex", gap: "3px" }}>
+        {rows.map(({ tool, t }) => (
+          <span key={tool.id} aria-label={`${tool.label}: ${t.text}`}
+            style={{ width: "18px", height: "18px", display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: "4px", fontSize: "10px", fontWeight: 700, background: t.bg, color: t.fg, border: `1px solid ${t.border}`, opacity: t === TONE.unavailable ? 0.55 : 1 }}>
+            {tool.label[0]}
           </span>
-        );
-      })}
-      <span style={{ color: "#79B8FF", fontSize: "12px", marginLeft: "2px" }}>Manage ›</span>
+        ))}
+      </span>
+      <span style={{ fontSize: "11px", color: names.length ? TONE.registered.fg : "#8B929C" }}>{names.length ? names.join(", ") : "Not registered"}</span>
+      <span aria-hidden="true" style={{ color: "#79B8FF", fontSize: "12px" }}>›</span>
     </button>
   );
 }
@@ -160,10 +169,10 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
 
   return (
     <section style={{ ...panel, borderColor: "#2E4A66" }} aria-label={heading}>
-      <div style={{ ...header, justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+      <div style={{ ...header, justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", height: "auto", minHeight: "42px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
           <h3 style={title}>{heading}</h3>
-          <span style={{ color: "#A4AAB3", fontSize: "12px" }}>
+          <span style={{ color: "#A4AAB3", fontSize: "11px" }}>
             {single ? "Tick the observability tools this database should report to, then Apply." : `Tick the tools to register on: ${dbs.map((d) => d.name).join(", ")}.`}
           </span>
         </div>
@@ -180,8 +189,8 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
           const stopped = usable && isRunning === false;
           const canStop = usable && isRunning === true && onToolAction && !(toolInUse && toolInUse(tool.id));
           return (
-            <div key={tool.id} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", background: ticks[tool.id] ? "#1B2433" : "#1B1F27", opacity: usable ? 1 : 0.6 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: "150px", cursor: usable ? "pointer" : "not-allowed", color: "#E3E7EC", fontSize: "12px", fontWeight: 600 }}>
+            <div key={tool.id} style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", background: ticks[tool.id] ? "#1B2433" : "#1B1F27", opacity: usable ? 1 : 0.6 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: "150px", cursor: usable ? "pointer" : "not-allowed", color: "#E3E7EC", fontSize: "11px", fontWeight: 600 }}>
                 <input
                   type="checkbox"
                   checked={Boolean(ticks[tool.id]) && usable && !stopped}
@@ -195,7 +204,7 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
               {usable && isRunning !== null && (
                 <span style={chip(isRunning ? TONE.registered : TONE.stopped)} title="Is the tool itself running on local Kubernetes?">{isRunning ? "Running" : "Stopped"}</span>
               )}
-              <span style={{ color: "#A4AAB3", fontSize: "12px", flex: 1 }}>
+              <span style={{ color: "#A4AAB3", fontSize: "11px", flex: "1 1 160px", minWidth: 0 }}>
                 {!avail.ok ? avail.reason
                   : confirm === `Start ${tool.id}` ? `Start ${tool.label} on local Kubernetes? Output appears in the Activity log.`
                   : confirm === `Stop ${tool.id}` ? `Stop removes the ${tool.label} deployment (DESTROY). No database is registered with it.`
@@ -229,7 +238,7 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
           <button type="button" style={plan.length && !running ? btnMain : { ...btnMain, opacity: 0.5, cursor: "not-allowed" }} disabled={!plan.length || Boolean(running)} onClick={() => runSteps(plan)}>
             {running === "apply" ? "Applying…" : `Apply${plan.length ? ` (${plan.length})` : ""}`}
           </button>
-          <span style={{ color: "#A4AAB3", fontSize: "12px" }}>
+          <span style={{ color: "#A4AAB3", fontSize: "11px" }}>
             {plan.length
               ? plan.map((p) => `${p.action} ${p.tool.label}${single ? "" : ` on ${p.db.name}`}`).join(" · ")
               : "Nothing to change."}
@@ -237,7 +246,7 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
         </div>
 
         {results.length > 0 && (
-          <div style={{ marginTop: "4px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", fontFamily: "var(--font-mono, monospace)", fontSize: "12px", lineHeight: 1.8 }}>
+          <div style={{ marginTop: "4px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", fontFamily: "var(--font-mono, monospace)", fontSize: "11px", lineHeight: 1.8 }}>
             {results.map((r, i) => (
               <div key={i}>
                 <span style={{ color: resultColour[r.state] }}>{resultText[r.state]}</span>{"  "}

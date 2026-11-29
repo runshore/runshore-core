@@ -1,10 +1,13 @@
+import PanelSelect from "./shared/PanelSelect"; // runshore-panel-select
+import { displayName, sentenceCase } from "./shared/displayText"; // runshore-sentence-case
+import CollapsibleSection from "./shared/CollapsibleSection"; // runshore-collapse-panels
 import React, { useState } from "react";
 import usePlatform from "../hooks/usePlatform";
 import { inProgressLabel } from "./operationProgress"; // dbplat-in-progress-label
 
 // Same shared text size as the Database panel and Platform Status
 // (styles/tokens.css --text-sm = 11px).
-const PANEL_TEXT = "var(--text-sm, 12px)";
+const PANEL_TEXT = "var(--text-sm, 11px)";
 
 const OBSERVABILITY_OPTIONS = ["PMM", "NEWRELIC", "SPLUNK", "CLOUDWATCH"];
 
@@ -109,10 +112,10 @@ export default function ObservabilityOperationsPanel({
     });
 
   return (
-    <section style={{ ...styles.panel, borderRadius: "5px", flex: "1 1 auto", minHeight: 0, minWidth: 0 }}>
+    <CollapsibleSection id="demo.observability" group="demo.left" style={{ ...styles.panel, borderRadius: "5px", flex: "1 1 auto", minHeight: 0, minWidth: 0 }}>
       <header style={{ ...styles.panelHeader }}>
         <h2 style={{ ...styles.panelTitle, width: "100%", textAlign: "center" }}>
-          Observability
+          Choose observability
         </h2>
       </header>
 
@@ -125,20 +128,17 @@ export default function ObservabilityOperationsPanel({
           minHeight: 0,
         }}
       >
-        <select
+        <PanelSelect
           id="observability-tool"
-          aria-label="Observability Platform"
+          ariaLabel="Observability Platform"
           style={{ ...styles.formSelect, minWidth: 0, width: "100%", padding: "5px 8px" }}
           value={selectedTool}
           onChange={handleToolChange}
-        >
-          <option value="NONE">-- Choose Platform --</option>
-          {OBSERVABILITY_OPTIONS.map((tool) => (
-            <option key={tool} value={tool}>
-              {tool}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "NONE", label: "Choose a platform" },
+            ...OBSERVABILITY_OPTIONS.map((tool) => ({ value: tool, label: displayName(tool) })),
+          ]}
+        />
 
         <div style={{ height: "1px", backgroundColor: "#39404B", margin: "2px 0" }} />
 
@@ -185,15 +185,16 @@ export default function ObservabilityOperationsPanel({
                 <span style={{ display: "flex", alignItems: "center", gap: "7px" }}>
                   <span style={{
                     color: progress ? "#E0B26A" : (groupState ? "#82C9A8" : "#A4AAB3"),
-                    fontSize: "12px",
+                    fontSize: "11px",
                     fontWeight: 500,
                     letterSpacing: "0.02em",
+                    whiteSpace: "nowrap", // runshore-narrow: "NOT REGISTERED" stays on one line
                   }}>
-                    {progress || (group.key === "operation"
+                    {sentenceCase(progress || (group.key === "operation"
                       ? (groupState ? "DEPLOYED" : "NOT DEPLOYED")
-                      : (groupState ? "REGISTERED" : "NOT REGISTERED"))}
+                      : (groupState ? "REGISTERED" : "NOT REGISTERED")))}
                   </span>
-                  <span aria-hidden="true" style={{ color: "#9AA5B3", fontSize: "12px" }}>
+                  <span aria-hidden="true" style={{ color: "#9AA5B3", fontSize: "11px" }}>
                     {expanded ? "−" : "+"}
                   </span>
                 </span>
@@ -252,6 +253,6 @@ export default function ObservabilityOperationsPanel({
           );
         })}
       </div>
-    </section>
+    </CollapsibleSection>
   );
 }

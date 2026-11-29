@@ -2,13 +2,14 @@
 // A read-only inventory of a customer database, read from its system catalogues:
 // server settings, schemas, largest tables, tables without a primary key, and
 // accounts (user@host only). Nothing in the customer database is changed.
+import CollapsibleSection from "../shared/CollapsibleSection"; // runshore-collapse-panels
 import { useCallback, useEffect, useState } from "react";
 import { discoverCustomerDatabase, getCustomerDatabaseDiscovery, listCustomerDatabases } from "./observeApi";
 import { dbOptionLabel } from "./dbContext";
 
 const btn = {
   height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A",
-  background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
+  background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
 };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
 const cell = { padding: "7px 12px", borderTop: "1px solid #313742" };
@@ -27,13 +28,13 @@ const onOff = (v) => (String(v) === "1" ? "ON" : String(v) === "0" ? "OFF" : Str
 
 function Section({ styles, title, note, children }) {
   return (
-    <section style={styles?.panel || {}}>
+    <CollapsibleSection id={`discover.${title}`} style={styles?.panel || {}}>
       <div style={styles?.panelHeader || {}}>
         <h3 style={styles?.panelTitle || {}}>{title}</h3>
-        {note && <span style={{ color: "#A4AAB3", fontSize: "12px" }}>{note}</span>}
+        {note && <span style={{ color: "#A4AAB3", fontSize: "11px" }}>{note}</span>}
       </div>
       <div style={{ overflowX: "auto" }}>{children}</div>
-    </section>
+    </CollapsibleSection>
   );
 }
 
@@ -106,7 +107,7 @@ export default function DiscoverPanel({ styles }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <section style={{ ...(styles?.panel || {}), padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "11px", color: "#A4AAB3" }}>
           Database
           <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected}
             onChange={(e) => { setSelected(e.target.value); loadSaved(e.target.value); }}>
@@ -115,13 +116,13 @@ export default function DiscoverPanel({ styles }) {
           </select>
         </label>
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={run}>{busy ? "Reading..." : "Run discovery"}</button>
-        <span style={{ color: "#A4AAB3", fontSize: "12px" }}>
+        <span style={{ color: "#A4AAB3", fontSize: "11px" }}>
           {discovery ? `Last read ${inv.collected_at || ""} as ${inv.collected_as || ""}` : "Read-only: system catalogues only. Nothing is changed."}
         </span>
       </section>
 
       {(message || checks.length > 0) && (
-        <section style={{ ...(styles?.panel || {}), padding: "10px 12px", fontFamily: "var(--font-mono, monospace)", fontSize: "12px", lineHeight: 1.9 }}>
+        <section style={{ ...(styles?.panel || {}), padding: "10px 12px", fontFamily: "var(--font-mono, monospace)", fontSize: "11px", lineHeight: 1.9 }}>
           {checks.map((line, i) => (
             <div key={i}>
               <span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}
@@ -143,14 +144,14 @@ export default function DiscoverPanel({ styles }) {
               ["Without primary key", fmtInt(noPk.length)],
             ].map(([label, value]) => (
               <div key={label} style={card}>
-                <div style={{ fontSize: "12px", color: "#A4AAB3" }}>{label}</div>
-                <div style={{ fontSize: "18px", fontWeight: 500, marginTop: "4px", color: label === "Without primary key" && noPk.length ? "#E3B341" : "#F3F6FA", wordBreak: "break-word" }}>{value}</div>
+                <div style={{ fontSize: "11px", color: "#A4AAB3" }}>{label}</div>
+                <div style={{ fontSize: "17px", fontWeight: 500, marginTop: "4px", color: label === "Without primary key" && noPk.length ? "#E3B341" : "#F3F6FA", wordBreak: "break-word" }}>{value}</div>
               </div>
             ))}
           </div>
 
           <Section styles={styles} title="Schemas" note="Application schemas (system schemas left out)">
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
               <thead><tr><th style={head}>Schema</th><th style={{ ...head, textAlign: "right" }}>Tables</th><th style={{ ...head, textAlign: "right" }}>Rows (estimate)</th><th style={{ ...head, textAlign: "right" }}>Data</th><th style={{ ...head, textAlign: "right" }}>Indexes</th></tr></thead>
               <tbody>
                 {schemas.map((s) => (
@@ -161,7 +162,7 @@ export default function DiscoverPanel({ styles }) {
           </Section>
 
           <Section styles={styles} title="Largest tables" note={`Top ${tables.length} by size`}>
-            <table style={{ width: "100%", minWidth: "760px", borderCollapse: "collapse", fontSize: "12px" }}>
+            <table style={{ width: "100%", minWidth: "760px", borderCollapse: "collapse", fontSize: "11px" }}>
               <thead><tr><th style={head}>Table</th><th style={head}>Engine</th><th style={{ ...head, textAlign: "right" }}>Rows (estimate)</th><th style={{ ...head, textAlign: "right" }}>Data</th><th style={{ ...head, textAlign: "right" }}>Indexes</th><th style={{ ...head, textAlign: "right" }}>Index count</th><th style={head}>Primary key</th></tr></thead>
               <tbody>
                 {tables.map((t) => (
@@ -177,7 +178,7 @@ export default function DiscoverPanel({ styles }) {
 
           {noPk.length > 0 && (
             <Section styles={styles} title="Tables without a primary key" note="Finding: slows replication and some queries; worth a key">
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
                 <thead><tr><th style={head}>Table</th><th style={{ ...head, textAlign: "right" }}>Rows (estimate)</th></tr></thead>
                 <tbody>
                   {noPk.map((t) => <tr key={`${t.schema}.${t.table}`}><td style={{ ...cell, fontFamily: "var(--font-mono, monospace)" }}>{t.schema}.{t.table}</td><td style={num}>{fmtInt(t.rows_est)}</td></tr>)}
@@ -188,7 +189,7 @@ export default function DiscoverPanel({ styles }) {
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "16px" }}>
             <Section styles={styles} title="Settings">
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
                 <tbody>
                   {(inv.engine === "postgresql"
                     ? [["Database", inv.database || "-"], ["Connections now", fmtInt(server.threads_connected)], ["Read-only standby", server.in_recovery ? "yes" : "no"],
@@ -212,9 +213,9 @@ export default function DiscoverPanel({ styles }) {
             </Section>
             <Section styles={styles} title="Accounts" note="user@host only, never passwords">
               {accounts === null ? (
-                <div style={{ padding: "12px", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.6 }}>Not listed: the monitoring account cannot read mysql.user. This is optional.</div>
+                <div style={{ padding: "12px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>Not listed: the monitoring account cannot read mysql.user. This is optional.</div>
               ) : (
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
                   <tbody>
                     {accounts.map((a) => (
                       <tr key={`${a.user}@${a.host}`}>

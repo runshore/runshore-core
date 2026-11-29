@@ -1,3 +1,6 @@
+import PanelSelect from "./shared/PanelSelect"; // runshore-panel-select
+import { displayName, sentenceCase } from "./shared/displayText"; // runshore-sentence-case
+import CollapsibleSection from "./shared/CollapsibleSection"; // runshore-collapse-panels
 import React, { useState } from "react";
 import usePlatform from "../hooks/usePlatform";
 import { inProgressLabel } from "./operationProgress"; // dbplat-in-progress-label
@@ -7,7 +10,7 @@ import { getDatabaseWorkloadStatus } from "../context/platformReducer";
 
 // One text size for every control in this panel, taken from the shared scale
 // in styles/tokens.css (--text-sm = 11px) so it matches Platform Status.
-const PANEL_TEXT = "var(--text-sm, 12px)";
+const PANEL_TEXT = "var(--text-sm, 11px)";
 
 const DATABASE_OPTIONS = [
   "POSTGRESQL",
@@ -223,7 +226,10 @@ export default function DatabaseOperationsPanel({
 
   return (
     <>
-    <section
+    {/* runshore-accordion-group: "Choose database" is in the left column's group (one panel open at a time);
+        a page's own panel (Workload, Failover / PITR ...) keeps its own state under its own id */}
+    <CollapsibleSection id={showSelect ? "demo.database" : `demo.ops.${String(title).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+      group={showSelect ? "demo.left" : undefined}
       style={{
         ...styles.panel,
         borderRadius: "5px",
@@ -257,9 +263,9 @@ export default function DatabaseOperationsPanel({
       >
 
         {showSelect && (
-        <select
+        <PanelSelect
           id="database-select"
-          aria-label="Database Platform"
+          ariaLabel="Database Platform"
           style={{
             ...styles.formSelect,
             padding: "4px 8px",
@@ -276,23 +282,19 @@ export default function DatabaseOperationsPanel({
               },
             })
           }
-        >
-          <option value="NONE">-- Choose Database --</option>
-
-          {DATABASE_OPTIONS.map((database) => {
-            const runsHere = databaseRunsOn(database, state.scope);
-            return (
-              <option
-                key={database}
-                value={database}
-                disabled={!runsHere}
-                title={runsHere ? undefined : LOCAL_ONLY_NOTE}
-              >
-                {runsHere ? database : `${database} (on request)`}
-              </option>
-            );
-          })}
-        </select>
+          options={[
+            { value: "NONE", label: "Choose a database" },
+            ...DATABASE_OPTIONS.map((database) => {
+              const runsHere = databaseRunsOn(database, state.scope);
+              return {
+                value: database,
+                label: runsHere ? displayName(database) : `${displayName(database)} (on request)`,
+                disabled: !runsHere,
+                title: runsHere ? undefined : LOCAL_ONLY_NOTE,
+              };
+            }),
+          ]}
+        />
         )}
 
         {/* dbplat-diagnostics-find: FIND RESULTS removed - search is built into the diagnostics output */}
@@ -355,17 +357,17 @@ export default function DatabaseOperationsPanel({
                   {groupState !== null && (
                     <span style={{
                       color: progress ? "#E0B26A" : (groupState ? "#82C9A8" : "#A4AAB3"),
-                      fontSize: "12px",
+                      fontSize: "11px",
                       fontWeight: 500,
                       letterSpacing: "0.02em",
                     }}>
-                      {progress || (group.key === "operation"
+                      {sentenceCase(progress || (group.key === "operation"
                         ? (groupState ? "DEPLOYED" : "NOT DEPLOYED")
-                        : (groupState ? "RUNNING" : "STOPPED"))}
+                        : (groupState ? "RUNNING" : "STOPPED")))}
                     </span>
                   )}
                   {!groups && (
-                    <span aria-hidden="true" style={{ color: "#9AA5B3", fontSize: "12px" }}>
+                    <span aria-hidden="true" style={{ color: "#9AA5B3", fontSize: "11px" }}>
                       {expanded ? "−" : "+"}
                     </span>
                   )}
@@ -441,7 +443,7 @@ export default function DatabaseOperationsPanel({
           );
         })}
       </div>
-    </section>
+    </CollapsibleSection>
 
     {diagnosticsFindOpen && (
       <DiagnosticsFindModal

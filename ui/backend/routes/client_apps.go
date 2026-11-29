@@ -46,7 +46,7 @@ type clientApp struct {
 
 var clientApps = []clientApp{
 	{ID: "wordpress", Name: "WordPress", Database: "MySQL", Dir: "wordpress",
-		URL: "http://127.0.0.1:8088/", AppPort: 8088, DBPort: 3307,
+		URL: "http://127.0.0.1:8088/", AppPort: 8088, DBPort: 13307, // runshore-demo-ports-v1 (was 3307)
 		Markers: []string{"wordpress/workload.php"}},
 	{ID: "idurar", Name: "IDURAR ERP/CRM", Database: "MongoDB", Dir: "idurar",
 		URL: "http://localhost:3000/", AppPort: 3000, DBPort: 27018,

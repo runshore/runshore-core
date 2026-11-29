@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, cloneElement, isValidElement } from 'react';
 import usePipeline from './hooks/usePipeline';
 import { getDatabaseWorkloadStatus } from './context/platformReducer';
 import useConnectionInfo from './hooks/useConnectionInfo';
 import PipelineModal from './components/PipelineModal';
 import PlatformStatusPanel from './components/PlatformStatusPanel';
-import DiscoveryPanel from './components/DiscoveryPanel';
+import ClientAppsTab from './components/ClientAppsTab'; // runshore-apps-panel
+import CollapsibleSection from './components/shared/CollapsibleSection';
+import DiscoveryPanel, { OpsActions } from './components/DiscoveryPanel'; // runshore-ops-actions
 import OperationsConsoleModal from "./components/OperationsConsoleModal";
 import DatabaseOperationsPanel from './components/DatabaseOperationsPanel';
 import ObservabilityOperationsPanel from './components/ObservabilityOperationsPanel';
@@ -13,6 +15,8 @@ import AdminCredentialsPanel from "./components/AdminCredentialsPanel";
 import ObserveWorkspace from "./components/observe/ObserveWorkspace"; // dbplat-observe-mode
 import DemoExperience from "./components/observe/DemoExperience";
 import InhouseImportPanel from "./components/inhouse/InhouseImportPanel"; // runshore-workspace-remap-v1
+import PlatformGate from "./components/shared/PlatformGate"; // runshore-platform-gate-v1
+import usePlatformState from "./hooks/usePlatformState"; // runshore-platform-gate-v1
 import CustomerDatabasesPanel from "./components/observe/CustomerDatabasesPanel"; // dbplat-observe-mode
 import { DEMO_ONLY_VIEWS, readAppMode, readObserveView, writeUrl } from "./components/observe/observeMode"; // dbplat-observe-mode
 import usePlatform from './hooks/usePlatform';
@@ -26,10 +30,12 @@ import useScoreboard from "./hooks/useScoreboard";
  import useContainersTab from "./hooks/useContainersTab";
 import { getScopeOptions, getScope, runDatabaseDiagnostics, getHostInfo } from "./services/platformApi";
 import { BACKEND_ORIGIN, PROXY_ORIGIN } from "./services/hosts"; // dbplat-same-host-api
+import { SIDE_WIDTH, PLATFORM_WIDTH, PLATFORM_GRID, RIGHT_COLUMN, THREE_COLUMNS } from "./components/shared/layout";
+import { displayName } from "./components/shared/displayText"; // runshore-sentence-case: top row
 
 
 const styles = {
-  consoleApp: { backgroundColor: '#181C24', color: '#EBEEF1', fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 400, lineHeight: 1.45, minHeight: '100vh', padding: '20px', boxSizing: 'border-box', textAlign: 'left', position: 'relative' },
+  consoleApp: { backgroundColor: '#181C24', color: '#EBEEF1', fontFamily: 'var(--font-sans)', fontSize: '11px', fontWeight: 400, lineHeight: 1.45, minHeight: '100vh', padding: '20px', boxSizing: 'border-box', textAlign: 'left', position: 'relative' },
   masterFlexContainer: { display: 'flex', gap: '24px', alignItems: 'stretch', width: '100%' }, // FIX: was 'stretch', forcing DiscoveryPanel to match the taller sidebar's height regardless of its own content
   // WIDENED (this session): was 25%/50%/25% -- confirmed live via real
   // feedback that the center panel (Containers/Scoreboard/Activity/
@@ -43,46 +49,46 @@ const styles = {
   leftTrack: { width: '20%', display: 'flex', flexDirection: 'column' },
   centerTrack: { width: '60%', minWidth: 0, display: 'flex', flexDirection: 'column' },
   rightTrack: { width: '20%', display: 'flex', flexDirection: 'column', gap: '16px', alignSelf: 'stretch' },
-  titleText: { fontSize: '14px', margin: '0 0 4px 0', fontWeight: 700, color: '#EBEEF1', textAlign: 'center', textTransform: 'none', letterSpacing: '0.01em' },
-  subtitleText: { fontSize: '12px', margin: '0 0 10px 0', color: '#A1A7AF', textAlign: 'center', fontWeight: 400 },
+  titleText: { fontSize: '13px', margin: '0 0 4px 0', fontWeight: 700, color: '#EBEEF1', textAlign: 'center', textTransform: 'none', letterSpacing: '0.01em' },
+  subtitleText: { fontSize: '11px', margin: '0 0 10px 0', color: '#A1A7AF', textAlign: 'center', fontWeight: 400 },
   ribbon: { display: 'flex', flexWrap: 'wrap', gap: '8px', backgroundColor: '#22252F', border: '1px solid #313742', padding: '7px 12px', borderRadius: '6px', marginBottom: '10px', justifyContent: 'center' },
-  badge: { fontSize: '12px', fontFamily: 'var(--font-sans)', fontWeight: 400, backgroundColor: '#262B34', padding: '4px 9px', borderRadius: '4px', border: '1px solid #39404B', color: '#B3B8BE' },
-  scopeBar: { display: 'flex', gap: '18px', alignItems: 'center', fontSize: '12px', fontFamily: 'var(--font-sans)', fontWeight: 400, color: '#AFB4BC', marginBottom: '10px', justifyContent: 'center' },
+  badge: { fontSize: '11px', fontFamily: 'var(--font-sans)', fontWeight: 400, backgroundColor: '#262B34', padding: '4px 9px', borderRadius: '4px', border: '1px solid #39404B', color: '#B3B8BE' },
+  scopeBar: { display: 'flex', gap: '18px', alignItems: 'center', fontSize: '11px', fontFamily: 'var(--font-sans)', fontWeight: 400, color: '#AFB4BC', marginBottom: '10px', justifyContent: 'center' },
   radioLabel: { display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#F9FAFB' },
   panel: { backgroundColor: '#22252F', border: '1px solid #313742', borderRadius: '6px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: 'auto' },
   panelHeader: { backgroundColor: '#293342', borderTop: '1px solid #46515F', borderBottom: '1px solid #39404B', padding: '8px 12px', height: '42px', minHeight: '42px', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
-  panelTitle: { fontSize: '14px', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.055em', color: '#F3F6FA', margin: 0, fontWeight: 700 },
+  panelTitle: { fontSize: '13px', fontFamily: 'var(--font-sans)', letterSpacing: '0.01em', color: '#F3F6FA', margin: 0, fontWeight: 700 },
   panelBody: { padding: '12px', flexGrow: 1, display: 'flex', flexDirection: 'column' },
   listStack: { display: 'flex', flexDirection: 'column', gap: '10px' },
-  listRow: { display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '12px', fontWeight: 400, borderBottom: '1px solid #333A43', paddingBottom: '5px' },
-  listValue: { fontSize: '12px', fontWeight: 500 },
+  listRow: { display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '11px', fontWeight: 400, borderBottom: '1px solid #333A43', paddingBottom: '5px' },
+  listValue: { fontSize: '11px', fontWeight: 500 },
   formGroup: { marginBottom: '10px' },
-  formLabel: { display: 'block', fontSize: '12px', color: '#A8AEB6', margin: '0 0 5px 0', fontWeight: 500, textAlign: 'left' },
-  formSelect: { width: '100%', boxSizing: 'border-box', backgroundColor: '#1C1F27', color: '#EBEEF1', border: '1px solid #3C434E', borderRadius: '4px', padding: '6px 9px', fontSize: '12px', fontWeight: 400, fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer' },
+  formLabel: { display: 'block', fontSize: '11px', color: '#A8AEB6', margin: '0 0 5px 0', fontWeight: 500, textAlign: 'left' },
+  formSelect: { width: '100%', boxSizing: 'border-box', backgroundColor: '#1C1F27', color: '#EBEEF1', border: '1px solid #3C434E', borderRadius: '4px', padding: '6px 9px', fontSize: '11px', fontWeight: 400, fontFamily: 'var(--font-sans)', outline: 'none', cursor: 'pointer' },
   btnDisabled: { opacity: 0.45, cursor: 'not-allowed', backgroundColor: '#484E56', color: '#A4AAB3' },
-  btnPrimary: { width: '100%', boxSizing: 'border-box', fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 500, textTransform: 'none', padding: '8px 10px', borderRadius: '4px', border: '1px solid #48515D', cursor: 'pointer', backgroundColor: '#2D353F', color: '#E3E7EC', marginTop: 'auto' },
-  btnDanger: { background: 'none', border: '1px solid #A85C62', color: '#D58E93', padding: '6px 12px', borderRadius: '4px', fontSize: '12px', fontWeight: 500, cursor: 'pointer', width: '100%' },
-  btnRefresh: { background: '#272C36', border: '1px solid #484F5A', color: '#B5BAC2', padding: '4px 9px', borderRadius: '4px', fontSize: '12px', fontWeight: 500, fontFamily: 'var(--font-sans)', cursor: 'pointer' },
+  btnPrimary: { width: '100%', boxSizing: 'border-box', fontFamily: 'var(--font-sans)', fontSize: '11px', fontWeight: 500, textTransform: 'none', padding: '8px 10px', borderRadius: '4px', border: '1px solid #48515D', cursor: 'pointer', backgroundColor: '#2D353F', color: '#E3E7EC', marginTop: 'auto' },
+  btnDanger: { background: 'none', border: '1px solid #A85C62', color: '#D58E93', padding: '6px 12px', borderRadius: '4px', fontSize: '11px', fontWeight: 500, cursor: 'pointer', width: '100%' },
+  btnRefresh: { background: '#272C36', border: '1px solid #484F5A', color: '#B5BAC2', padding: '4px 9px', borderRadius: '4px', fontSize: '11px', fontWeight: 500, fontFamily: 'var(--font-sans)', cursor: 'pointer' },
   tabNav: { display: 'flex', gap: '4px', marginBottom: '-1px', zIndex: 10, position: 'relative', justifyContent: 'center' },
-  tabNavBtn: { backgroundColor: '#22252F', border: '1px solid #39404B', borderBottom: 'none', color: '#A9AFB7', padding: '7px 13px', fontSize: '12px', fontWeight: 400, borderRadius: '4px 4px 0 0', cursor: 'pointer', textTransform: 'uppercase' },
-  tabNavBtnActive: { backgroundColor: '#2A2F3A', border: '1px solid #39404B', borderBottom: '2px solid #4B8DCC', color: '#EBEEF1', padding: '7px 13px', fontSize: '12px', fontWeight: 500, borderRadius: '4px 4px 0 0', cursor: 'pointer', textTransform: 'uppercase' },
-  terminalBody: { backgroundColor: '#1C1F27', padding: '14px', fontFamily: '"SF Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, Menlo, monospace', fontSize: '12px', fontWeight: 400, flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '380px', borderRadius: '4px', border: '1px solid #39404B' },
+  tabNavBtn: { backgroundColor: '#22252F', border: '1px solid #39404B', borderBottom: 'none', color: '#A9AFB7', padding: '7px 13px', fontSize: '11px', fontWeight: 400, borderRadius: '4px 4px 0 0', cursor: 'pointer', textTransform: 'uppercase' },
+  tabNavBtnActive: { backgroundColor: '#2A2F3A', border: '1px solid #39404B', borderBottom: '2px solid #4B8DCC', color: '#EBEEF1', padding: '7px 13px', fontSize: '11px', fontWeight: 500, borderRadius: '4px 4px 0 0', cursor: 'pointer', textTransform: 'uppercase' },
+  terminalBody: { backgroundColor: '#1C1F27', padding: '14px', fontFamily: '"SF Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, Menlo, monospace', fontSize: '11px', fontWeight: 400, flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '380px', borderRadius: '4px', border: '1px solid #39404B' },
   terminalStream: { color: 'var(--color-text-primary, #F3F3F3)', paddingBottom: '12px', lineHeight: '1.6', textAlign: 'left', maxHeight: '340px', overflowY: 'auto' },
   containerLogBlock: { borderBottom: '1px solid #313742', paddingBottom: '8px', marginBottom: '8px', color: '#3B82F6', whiteSpace: 'nowrap' },
   modalOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(19, 22, 31, 0.85)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 999 },
   modalWindow: { backgroundColor: '#22252F', border: '1px solid #3B82F6', borderRadius: '8px', width: '420px', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)' },
-  modalBtnConfirm: { background: '#315F91', color: '#EAF2FA', border: '1px solid #698198', padding: '8px 16px', borderRadius: '4px', fontFamily: 'var(--font-sans)', fontWeight: 500, cursor: 'pointer', textTransform: 'none', fontSize: '12px' },
-  modalBtnAbort: { background: '#292F39', color: '#B6BBC2', border: '1px solid #4D5661', padding: '8px 16px', borderRadius: '4px', fontFamily: 'var(--font-sans)', cursor: 'pointer', textTransform: 'none', fontSize: '12px', fontWeight: 400 },
+  modalBtnConfirm: { background: '#315F91', color: '#EAF2FA', border: '1px solid #698198', padding: '8px 16px', borderRadius: '4px', fontFamily: 'var(--font-sans)', fontWeight: 500, cursor: 'pointer', textTransform: 'none', fontSize: '11px' },
+  modalBtnAbort: { background: '#292F39', color: '#B6BBC2', border: '1px solid #4D5661', padding: '8px 16px', borderRadius: '4px', fontFamily: 'var(--font-sans)', cursor: 'pointer', textTransform: 'none', fontSize: '11px', fontWeight: 400 },
   evidenceRow: { borderBottom: '1px solid #313742', paddingBottom: '8px', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
-  evidenceLabel: { color: '#EBEEF1', fontSize: '12px', fontWeight: 500 },
-  evidenceSub: { color: '#A8AEB6', fontSize: '12px', display: 'block', marginTop: '2px', fontWeight: 400 },
-  evidenceDownloadBtn: { backgroundColor: '#313742', border: '1px solid #313742', color: '#3B82F6', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', fontFamily: '"SF Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, Menlo, monospace' },
+  evidenceLabel: { color: '#EBEEF1', fontSize: '11px', fontWeight: 500 },
+  evidenceSub: { color: '#A8AEB6', fontSize: '11px', display: 'block', marginTop: '2px', fontWeight: 400 },
+  evidenceDownloadBtn: { backgroundColor: '#313742', border: '1px solid #313742', color: '#3B82F6', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontFamily: '"SF Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, Menlo, monospace' },
   reportCard: { backgroundColor: '#22252F', borderRadius: '4px', padding: '12px', borderLeft: '3px solid #3B82F6', marginBottom: '12px' },
   reportCardWarning: { backgroundColor: '#22252F', borderRadius: '4px', padding: '12px', borderLeft: '3px solid #F59E0B', marginBottom: '12px' },
   connectionInfoPanel: { backgroundColor: '#22252F', border: '1px solid #F59E0B', borderRadius: '6px', padding: '14px 16px', marginBottom: '10px', fontFamily: '"SF Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, Menlo, monospace' },
   connectionInfoBlock: { marginBottom: '12px', paddingBottom: '10px', borderBottom: '1px dashed #313742' },
-  connectionInfoTitle: { fontSize: '14px', fontWeight: 700, color: '#E2B96E', marginBottom: '5px', letterSpacing: '0.035em' },
-  connectionInfoRow: { display: 'flex', justifyContent: 'space-between', gap: '16px', fontSize: '12px', padding: '2px 0' },
+  connectionInfoTitle: { fontSize: '13px', fontWeight: 700, color: '#E2B96E', marginBottom: '5px', letterSpacing: '0.035em' },
+  connectionInfoRow: { display: 'flex', justifyContent: 'space-between', gap: '16px', fontSize: '11px', padding: '2px 0' },
   environmentBar: {
     display: 'flex',
     alignItems: 'center',
@@ -102,7 +108,7 @@ const styles = {
   },
   environmentTitle: {
     color: '#E3E7EC',
-    fontSize: '12px',
+    fontSize: '11px',
     fontFamily: 'var(--font-sans)',
     fontWeight: 500,
     textTransform: 'none',
@@ -110,7 +116,7 @@ const styles = {
   },
   environmentHint: {
     color: '#A8AEB6',
-    fontSize: '12px',
+    fontSize: '11px',
     fontFamily: 'var(--font-sans)',
     fontWeight: 400,
   },
@@ -127,7 +133,7 @@ const styles = {
     color: '#B5BAC2',
     padding: '5px 9px',
     borderRadius: '4px',
-    fontSize: '12px',
+    fontSize: '11px',
     fontFamily: 'var(--font-sans)',
     fontWeight: 500,
     cursor: 'pointer',
@@ -139,7 +145,7 @@ const styles = {
     color: '#D58E93',
     padding: '5px 9px',
     borderRadius: '4px',
-    fontSize: '12px',
+    fontSize: '11px',
     fontFamily: 'var(--font-sans)',
     fontWeight: 500,
     cursor: 'pointer',
@@ -152,7 +158,7 @@ const styles = {
   scopeWaiting: {
     marginLeft: 'auto',
     color: '#D7B66D',
-    fontSize: '12px',
+    fontSize: '11px',
     fontFamily: 'var(--font-sans)',
     fontWeight: 500,
     whiteSpace: 'nowrap',
@@ -177,7 +183,7 @@ const DEMO_PANEL_STYLES = {
 const DEMO_OPS_TITLES = {
   connect: 'Deploy or destroy',
   workload: 'Workload',
-  failover: 'Failover, recovery, replication',
+  failover: 'Failover / PITR',
   assess: 'Recovery and PITR assessment',
 };
 
@@ -551,6 +557,8 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [adminCredentialsOpen]);
   const [environmentAction, setEnvironmentAction] = useState(null);
+  // runshore-platform-gate-v1: the selected scope's platform must answer before any workspace action.
+  const platformState = usePlatformState(domainScope, environmentAction);
   const [environmentMessage, setEnvironmentMessage] = useState(null);
   // Structured progress for the selected cloud provider's live inventory audit.
   const [cloudInventoryProgress, setCloudInventoryProgress] = useState(null);
@@ -1008,8 +1016,8 @@ useEffect(() => {
           font-size: 11px !important;
         }
         /* Right-hand button rows (top bar + PLATFORM): same width, equal buttons, edges line up. */
-        .runshore-refined-ui .runshore-btn-row { display: flex; gap: 6px; width: 500px; }
-        .runshore-refined-ui .runshore-btn-row button { flex: 1 1 0; min-width: 0; }
+        .runshore-refined-ui .runshore-btn-row { display: flex; gap: 6px; width: ${PLATFORM_WIDTH}px; }
+        .runshore-refined-ui .runshore-btn-row button { flex: 1 1 0; min-width: 0 !important; padding-left: 8px !important; padding-right: 8px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       `}</style>
       <PipelineModal
         styles={styles}
@@ -1036,22 +1044,23 @@ useEffect(() => {
         const btn = {
           height: '30px', padding: '0 12px', margin: 0, boxSizing: 'border-box',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap',
-          fontFamily: 'var(--font-sans, system-ui, sans-serif)', fontSize: '12px', fontWeight: 500,
+          fontFamily: 'var(--font-sans, system-ui, sans-serif)', fontSize: '11px', fontWeight: 500,
           letterSpacing: '0.06em', textTransform: 'uppercase', lineHeight: 1,
           background: 'var(--panel-header-bg, #34393E)', color: 'var(--color-text-primary, #E3E7EC)',
           border: '1px solid var(--border-low, #4A5058)', borderRadius: '4px', cursor: 'pointer',
         };
         const off = { opacity: 0.45, cursor: 'not-allowed' };
-        const cap = { fontSize: '12px', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-muted, #A4AAB3)', marginBottom: '4px' };
-        const chip = { ...styles.badge, height: '26px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' };
+        // runshore-captions: WORKSPACE / SCOPE / PLATFORM -- brighter, larger, centred over their buttons.
+        const cap = { fontSize: '12px', fontWeight: 600, letterSpacing: '0.02em', color: '#E3E7EC', textAlign: 'center', marginBottom: '6px' };
+        // runshore-header-chips: the five status chips share the space between the title and the buttons equally.
+        const chip = { ...styles.badge, height: '26px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', fontSize: '11px', flex: '1 1 0', minWidth: 'max-content', whiteSpace: 'nowrap' };
         const envActions = ['deploy', ...(isCloudScope ? [] : ['verify', 'restart', 'shutdown'])];
         const envBusy = Boolean(environmentAction) || scopeSwitching;
         return (
           <>
-            <section className="runshore-top-status" style={{ ...styles.ribbon, justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '7px 10px', marginBottom: '10px' }}>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                {/* Compact header: the RunShore name sits in the status row (no separate title and tagline lines). */}
-                <h1 title="RunShore Database Assessment Platform: Assess · Observe · Learn · Decide" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 8px 0 0', fontSize: '14px', fontWeight: 700, color: '#EBEEF1', letterSpacing: '0.01em' }}>
+            {/* runshore-brand-panel: RunShore on its own panel at the top of the screen */}
+            <section className="runshore-brand" aria-label="RunShore" style={{ ...styles.ribbon, alignItems: 'center', gap: '12px', padding: '6px 12px', marginBottom: '8px' }}>
+                <h1 title="RunShore Database Assessment Platform: Assess · Observe · Learn · Decide" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0, fontSize: '15px', fontWeight: 700, color: '#EBEEF1', letterSpacing: '0.01em' }}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flex: 'none' }}>
                     <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#1B2B3D" stroke="#4B8DCC" strokeWidth="1.5" />
                     <path d="M5 10.5c2.3-2 4.7-2 7 0s4.7 2 7 0" stroke="#4B8DCC" strokeWidth="1.8" strokeLinecap="round" />
@@ -1059,19 +1068,24 @@ useEffect(() => {
                   </svg>
                   <span>RunShore</span>
                 </h1>
-                <span style={chip} title={hostInfo ? `${hostInfo.hostname} -- ${hostInfo.repo}` : 'The proxy (port 9999) is not answering'}>HOST: <strong style={{color: hostInfo?.kind === 'MAC' ? '#A78BFA' : hostInfo?.kind === 'WINDOWS' ? '#22D3EE' : hostInfo?.kind === 'LINUX' ? '#F59E0B' : '#EF4444'}}>{hostInfo ? `${hostInfo.kind}${hostInfo.detail ? ' ' + hostInfo.detail : ''}${hostInfo.branch ? ' · ' + hostInfo.branch : ''}` : '?'}</strong></span>
-                <span style={chip}>ENVIRONMENT: <strong style={{color: '#10B981'}}>{isCloudScope ? 'CLOUD' : 'LOCAL'}</strong></span>
-                <span style={chip}>SCOPE: <strong style={{color: '#3B82F6'}}>{String(domainScope || '').toUpperCase()}</strong></span>
-                <span style={chip}>ENGINE: <strong>{containerList.length > 0 ? 'ACTIVE' : 'NONE'}</strong></span>
-                <span style={chip}>TELEMETRY: <strong>{containerList.some(c => c.name.includes('pmm')) ? 'ACTIVE' : 'NONE'}</strong></span>
+              <span style={{ color: '#A4AAB3', fontSize: '11px' }}>Database Assessment Platform · Assess · Observe · Learn · Decide</span>
+            </section>
+            <section className="runshore-top-status" style={{ ...styles.ribbon, justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '7px 10px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', flex: '1 1 auto', minWidth: 0, marginRight: '16px' }}>
+                {/* runshore-brand-panel: Host is first (left); the RunShore name has its own panel above */}
+                <span style={chip} title={hostInfo ? `${hostInfo.hostname} -- ${hostInfo.repo}` : 'The proxy (port 9999) is not answering'}>Host: <strong style={{color: hostInfo?.kind === 'MAC' ? '#A78BFA' : hostInfo?.kind === 'WINDOWS' ? '#22D3EE' : hostInfo?.kind === 'LINUX' ? '#F59E0B' : '#EF4444'}}>{hostInfo ? `${displayName(hostInfo.kind)}${hostInfo.detail ? ' ' + hostInfo.detail : ''}${hostInfo.branch ? ' · ' + hostInfo.branch : ''}` : '?'}</strong></span>
+                <span style={chip}>Environment: <strong style={{color: '#10B981'}}>{isCloudScope ? 'Cloud' : 'Local'}</strong></span>
+                <span style={chip}>Scope: <strong style={{color: '#3B82F6'}}>{displayName(domainScope || '')}</strong></span>
+                <span style={chip}>Engine: <strong>{containerList.length > 0 ? 'Active' : 'None'}</strong></span>
+                <span style={chip}>Telemetry: <strong>{containerList.some(c => c.name.includes('pmm')) ? 'Active' : 'None'}</strong></span>
               </div>
               {appMode !== 'learn' && (
-              <div className="runshore-btn-row" style={{ alignItems: 'center' }}>
-                <button type="button" style={btn} onClick={toggleConnectionInfo}>
-                  {connectionInfoOpen ? 'Hide Connection Info' : 'Connection Info'}
+              <div className="runshore-btn-row" style={{ alignItems: 'center', display: 'grid', gridTemplateColumns: PLATFORM_GRID }}>
+                <button type="button" style={btn} onClick={toggleConnectionInfo} title="Connection info">
+                  {connectionInfoOpen ? 'Hide connect' : 'Connect'}
                 </button>
-                <button type="button" style={btn} onClick={() => setAdminCredentialsOpen(!adminCredentialsOpen)}>
-                  {adminCredentialsOpen ? 'Hide admin' : 'Admin'}
+                <button type="button" style={{ ...btn, gridColumn: 'span 2' }} onClick={() => setAdminCredentialsOpen(!adminCredentialsOpen)}>
+                  {adminCredentialsOpen ? 'Hide administration' : 'Administration'}
                 </button>
                 {/* dbplat-free-disk: read-only disk report in ACTIVITY (every scope) */}
                 <button
@@ -1110,17 +1124,17 @@ useEffect(() => {
                 on the right, the Platform actions. The LIVE/DEMO meaning is in each button's tooltip. */}
             <section className="runshore-top-scope-platform" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-start', gap: '24px', flexWrap: 'wrap', marginBottom: '12px', padding: '0 11px', boxSizing: 'border-box' }}>
               <div>
-                <div style={cap}>WORKSPACE</div>
-                <div role="radiogroup" aria-label="Workspace" style={{ display: 'flex', gap: '6px' }}>
-                  {[{ id: 'observe', label: 'CUSTOMER', desc: "Customer-owned databases. Administration is opened when requested; database access remains read-only.", accent: '#12261E', border: '#1F5133', fg: '#56D364' },
-                    { id: 'inhouse', label: 'INHOUSE', desc: 'Restore a customer-supplied database dump into a RunShore database. Choose the target version; a newer target upgrades.', accent: '#1F2A3A', border: '#2E4A66', fg: '#79B8FF' },
-                    { id: 'build', label: 'DEMO', desc: 'Every RunShore action, as in V1, on RunShore-deployed databases: deploy, workload, failover / PITR, assess, monitor.', accent: '#2D2410', border: '#5C4813', fg: '#E3B341' }].map((m) => {
+                <div style={cap}>Workspace</div>
+                <div role="radiogroup" aria-label="Workspace" style={{ display: 'flex', gap: '6px', width: `${SIDE_WIDTH}px` }}>
+                  {[{ id: 'observe', label: 'Customer', desc: "Customer-owned databases. Administration is opened when requested; database access remains read-only.", accent: '#12261E', border: '#1F5133', fg: '#56D364' },
+                    { id: 'inhouse', label: 'Inhouse', desc: 'Restore a customer-supplied database dump into a RunShore database. Choose the target version; a newer target upgrades.', accent: '#1F2A3A', border: '#2E4A66', fg: '#79B8FF' },
+                    { id: 'build', label: 'Demo', desc: 'Every RunShore action, as in V1, on RunShore-deployed databases: deploy, workload, failover / PITR, assess, monitor.', accent: '#2D2410', border: '#5C4813', fg: '#E3B341' }].map((m) => {
                     const on = appMode === m.id;
                     return (
                       <button key={m.id} type="button" role="radio" aria-checked={on} title={m.desc}
                         onClick={() => { if (!on) setAppMode(m.id); }}
                         style={{
-                          ...btn, minWidth: '78px', fontWeight: on ? 600 : 400,
+                          ...btn, minWidth: '78px', flex: '1 1 auto', fontWeight: on ? 600 : 400,
                           ...(on ? { background: m.accent, borderColor: m.border, color: m.fg } : {}),
                         }}>
                         {m.label}
@@ -1129,11 +1143,15 @@ useEffect(() => {
                   })}
                 </div>
               </div>
-            {appMode === 'build' && (
+            {/* runshore-platform-gate-v1: Scope and Platform in EVERY workspace (CUSTOMER, INHOUSE, DEMO). */}
+            {appMode !== 'learn' && (
               <>
-              <div>
+              {/* runshore-scope-centre: SCOPE spans the middle panel's width -- from under SCOPE to 16px before
+                  the right-hand column (RIGHT_COLUMN wide, ending under Destroy) -- and centres in it. Against the
+                  row's 24px gap and the PLATFORM row (PLATFORM_WIDTH), that is this negative right margin. */}
+              <div style={{ flex: '1 1 auto', minWidth: 0, marginRight: `-${PLATFORM_WIDTH - RIGHT_COLUMN + 8}px` }}>
                 <div style={cap}>Scope</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
                   <div role="radiogroup" aria-label="Scope" style={{ display: 'flex', gap: '6px' }}>
                     {scopeOptions.flatMap((group) => group.providers).map((provider, i) => {
                       const on = domainScope === provider.id;
@@ -1158,22 +1176,22 @@ useEffect(() => {
                   </div>
                   {scopeSwitching && (
                     <span style={styles.scopeWaiting}>
-                      PLEASE WAIT — SWITCHING TO{' '}
-                      {pendingScope?.toUpperCase() || 'SCOPE'}
+                      Please wait — switching to{' '}
+                      {pendingScope ? displayName(pendingScope) : 'the new scope'}
                     </span>
                   )}
                 </div>
               </div>
 
               <div style={{ marginLeft: 'auto' }}>
-                <div style={{ ...cap, textAlign: 'right' }}>Platform</div>
-                <div className="runshore-btn-row" style={{ alignItems: 'center' }}>
+                <div style={cap}>Platform</div>
+                <div className="runshore-btn-row" style={{ alignItems: 'center', display: 'grid', gridTemplateColumns: PLATFORM_GRID }}>
                   <div style={{ display: 'contents' }}>
                     {envActions.map((action, i) => (
                       <button
                         key={action}
                         type="button"
-                        style={{ ...btn, minWidth: '78px', ...(envBusy ? off : {}) }}
+                        style={{ ...btn, ...(envBusy ? off : {}) }}
                         onClick={() => handleEnvironmentAction(action)}
                         disabled={envBusy}
                       >
@@ -1189,9 +1207,9 @@ useEffect(() => {
                       style={{
                         ...styles.formSelect,
                         padding: "4px 8px",
-                        flex: "1 1 0",
+                        gridColumn: "span 3",
                         minWidth: 0,
-                        width: 0,
+                        width: "100%",
                         boxSizing: "border-box",
                       }}
                       defaultValue=""
@@ -1215,7 +1233,7 @@ useEffect(() => {
                 <button
                     type="button"
                     style={{
-                      ...btn, minWidth: '78px', color: '#F0B1B1', borderColor: '#C66A6A',
+                      ...btn, gridColumn: 5, color: '#F0B1B1', borderColor: '#C66A6A',
                       ...(domainScope === 'docker' || envBusy ? off : {}),
                     }}
                     onClick={() => handleEnvironmentAction('destroy')}
@@ -1248,7 +1266,7 @@ useEffect(() => {
                       teardownCheckResult.allClean ? '#10B981' : '#EF4444'
                     }`,
                     borderRadius: '4px',
-                    fontSize: '12px',
+                    fontSize: '11px',
                   }}
                 >
                   {teardownCheckResult.checks.map((check, index) => (
@@ -1300,7 +1318,7 @@ useEffect(() => {
                       style={{
                         marginTop: '6px',
                         color: '#A4AAB3',
-                        fontSize: '12px',
+                        fontSize: '11px',
                       }}
                     >
                       {teardownCheckResult.note}
@@ -1320,7 +1338,7 @@ useEffect(() => {
             onClick={(event) => event.stopPropagation()}
           >
             <div style={{ padding: '10px 16px', borderBottom: '1px solid #313742', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: '#F9FAFB', fontSize: '12px', fontWeight: 'bold', letterSpacing: '0.06em' }}>Connection Info</span>
+              <span style={{ color: '#F9FAFB', fontSize: '11px', fontWeight: 'bold', letterSpacing: '0.06em' }}>Connection Info</span>
               <button type="button" style={styles.btnRefresh} onClick={toggleConnectionInfo}>✕ Close</button>
             </div>
             <div style={{ overflowY: 'auto', padding: '12px 16px' }}>
@@ -1346,7 +1364,7 @@ useEffect(() => {
             onClick={(event) => event.stopPropagation()}
           >
             <div style={{ padding: '10px 16px', borderBottom: '1px solid #313742', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: '#F9FAFB', fontSize: '12px', fontWeight: 'bold', letterSpacing: '0.06em' }}>Admin</span>
+              <span style={{ color: '#F9FAFB', fontSize: '11px', fontWeight: 'bold', letterSpacing: '0.06em' }}>Admin</span>
               <button type="button" style={styles.btnRefresh} onClick={() => setAdminCredentialsOpen(false)}>✕ Close</button>
             </div>
             <div style={{ overflowY: 'auto', padding: '12px 16px' }}>
@@ -1369,6 +1387,9 @@ useEffect(() => {
           (demoView): no separate Environment screen, nothing shown twice. */}
       {appMode === 'learn' ? (
         <DemoExperience />
+      ) : !platformState.ready ? (
+        <PlatformGate styles={styles} scope={domainScope} platform={platformState}
+          busy={Boolean(environmentAction) || scopeSwitching} onDeploy={() => handleEnvironmentAction('deploy')} />
       ) : appMode === 'inhouse' ? (
         <InhouseImportPanel styles={styles} />
       ) : (
@@ -1391,12 +1412,12 @@ useEffect(() => {
           return {
             embedsShared: true,
             node: (
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 280px) minmax(0, 1fr) minmax(210px, 250px)', gap: '16px', alignItems: 'start', minWidth: 0 }}>
+              <div className="rs-cols" style={{ display: 'grid', gridTemplateColumns: THREE_COLUMNS, gap: '16px', alignItems: 'start', minWidth: 0 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
                   <section aria-label="Deployments" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     <DatabaseOperationsPanel
                     groups={['operation']}
-                    title="Database"
+                    title="Choose database"
                     styles={styles}
                     selectedDB={selectedDB}
                     pipelineStatus={pipelineStatus}
@@ -1428,6 +1449,23 @@ useEffect(() => {
                     handleObservabilityExecution={handleObservabilityExecution}
                     />
                   </section>
+                  {/* runshore-status-move: Platform status sits under Observability */}
+                  <PlatformStatusPanel
+                  compact
+                  styles={styles}
+                  domainScope={domainScope}
+                  isCloudScope={isCloudScope}
+                  containerList={containerList}
+                  selectedDB={selectedDB}
+                  selectedDBDeployed={selectedDBDeployed}
+                  selectedTool={selectedTool}
+                  dbAction={dbAction}
+                  workloadStatus={workloadStatus}
+                  pipelineStatus={pipelineStatus}
+                  registrationStatus={registrationStatus}
+                  replicationStatus={replicationStatus}
+                  replicationDetail={replicationDetail}
+                  />
                   {pageOps.length > 0 && (
                     <DatabaseOperationsPanel
                     groups={pageOps}
@@ -1451,8 +1489,19 @@ useEffect(() => {
                   )}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
-                  {sharedPanel}
+                  {/* runshore-ops-actions: on the Databases page the RunShore databases header carries
+                      Operations Console / Workloads / Run Diagnostics; the row above the tabs is then hidden. */}
+                  {view === 'connect' && isValidElement(sharedPanel)
+                    ? cloneElement(sharedPanel, {
+                        headerActions: (
+                          <OpsActions domainScope={domainScope} onOpenOperationsConsole={() => setOperationsConsoleOpen(true)}
+                            onRunDiagnostics={handleRunDiagnostics} diagnosticsRunning={diagnosticsRunning}
+                            selectedDB={selectedDB} pipelineStatus={pipelineStatus} height="26px" />
+                        ),
+                      })
+                    : sharedPanel}
                   <DiscoveryPanel
+                  hideActions={view === 'connect' && isValidElement(sharedPanel)}
                   styles={DEMO_PANEL_STYLES}
                   activeTab={activeTab}
                   setActiveTab={setActiveTab}
@@ -1480,23 +1529,16 @@ useEffect(() => {
                   diagnosticsRunning={diagnosticsRunning}
                   />
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <PlatformStatusPanel
-                  compact
-                  styles={styles}
-                  domainScope={domainScope}
-                  isCloudScope={isCloudScope}
-                  containerList={containerList}
-                  selectedDB={selectedDB}
-                  selectedDBDeployed={selectedDBDeployed}
-                  selectedTool={selectedTool}
-                  dbAction={dbAction}
-                  workloadStatus={workloadStatus}
-                  pipelineStatus={pipelineStatus}
-                  registrationStatus={registrationStatus}
-                  replicationStatus={replicationStatus}
-                  replicationDetail={replicationDetail}
-                  />
+                <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {/* runshore-apps-panel: the customer apps on DEMO's databases, above Platform status */}
+                  <CollapsibleSection id="demo.apps" centerTitle style={styles.panel} aria-label="Apps">
+                    <div style={styles.panelHeader}>
+                      <h3 title="Client applications on DEMO's databases" style={styles.panelTitle}>Apps</h3>
+                    </div>
+                    <div style={{ padding: '10px 12px 12px' }}>
+                      <ClientAppsTab compact containerList={containerList} domainScope={domainScope} />
+                    </div>
+                  </CollapsibleSection>
                 </div>
               </div>
             ),

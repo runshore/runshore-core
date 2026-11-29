@@ -87,7 +87,7 @@ export default function useContainersTab({
             borderBottom: "1px solid #313742",
             paddingBottom: "4px",
             marginBottom: "8px",
-            fontSize: "11px",
+            fontSize: "10px",
             display: "flex",
             justifyContent: "space-between",
           }}

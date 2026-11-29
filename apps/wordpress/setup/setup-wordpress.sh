@@ -40,9 +40,9 @@ MYSQL_SECRET_KEY="root"
 
 DB_NAME="wordpress_demo"
 DB_USER="wordpress_demo"
-DB_HOST="127.0.0.1:3307"
+DB_HOST="127.0.0.1:13307"   # runshore-demo-ports-v1 (was 3307; see runshore_apps.sh)
 
-LOCAL_PORT=3307
+LOCAL_PORT=13307
 WP_PORT=8088
 WP_URL="http://127.0.0.1:$WP_PORT/"
 
@@ -69,7 +69,8 @@ done
 
 [[ -d "$WP_DIR" ]] || stop "WordPress directory not found: $WP_DIR"
 [[ -f "$WP_DIR/wp-load.php" ]] || stop "WordPress core is incomplete."
-[[ -f "$WP_DIR/wp-config.php" ]] || stop "wp-config.php not found."
+# runshore-wp-ensure-v1: a missing wp-config.php is created in step 5 from WordPress's own sample.
+[[ -f "$WP_DIR/wp-config.php" || -f "$WP_DIR/wp-config-sample.php" ]] || stop "Neither wp-config.php nor wp-config-sample.php found."
 [[ -f "$LAUNCHER" ]] || stop "RunShore application launcher not found."
 [[ -f "$KEEPER" ]] || stop "RunShore forwarding keeper not found."
 
@@ -101,6 +102,15 @@ bash "$LAUNCHER" stop wordpress || stop "Could not stop existing WordPress proce
 
 echo
 echo "[2/7] Starting the MySQL port-forward."
+
+# runshore-demo-ports-v1: only RunShore's own port-forward may hold the port (never a real MySQL).
+HOLDER="$(lsof -nP -iTCP:"$LOCAL_PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)"   # set -e: no listener is not an error
+if [[ -n "$HOLDER" ]] && ! ps -o command= -p "$HOLDER" 2>/dev/null | grep -qE "kubectl.*port-forward.*$LOCAL_PORT:3306|keep_forwarding"; then
+    stop "127.0.0.1:$LOCAL_PORT is held by another program (PID $HOLDER), not RunShore's port-forward. No changes made."
+fi
+if [[ -z "$HOLDER" ]] && { nc -z -w 2 127.0.0.1 "$LOCAL_PORT" >/dev/null 2>&1 || (exec 3<>"/dev/tcp/127.0.0.1/$LOCAL_PORT") 2>/dev/null; }; then
+    stop "127.0.0.1:$LOCAL_PORT is in use by another program, not RunShore's port-forward. No changes made."
+fi
 
 if ! lsof -nP -iTCP:"$LOCAL_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
     python3 - "$STATE/wordpress-db-forward.log" "$KEEPER" "$CTX" \
@@ -232,13 +242,35 @@ echo "[OK] Database and application user verified."
 echo
 echo "[5/7] Updating WordPress configuration."
 
-CONFIG_BACKUP="$BACKUPS/wp-config-$(date +%Y%m%d-%H%M%S).php"
-
-cp -p "$WP_DIR/wp-config.php" "$CONFIG_BACKUP"
-chmod 600 "$CONFIG_BACKUP"
+CONFIG_BACKUP=""
+if [[ -f "$WP_DIR/wp-config.php" ]]; then
+    CONFIG_BACKUP="$BACKUPS/wp-config-$(date +%Y%m%d-%H%M%S).php"
+    cp -p "$WP_DIR/wp-config.php" "$CONFIG_BACKUP"
+    chmod 600 "$CONFIG_BACKUP"
+else
+    # runshore-wp-ensure-v1: first build on this machine. wp-config.php is never in git (it holds a
+    # password), so it is made from WordPress's own sample with fresh secret keys (never printed).
+    echo "+ create wp-config.php from wp-config-sample.php (fresh keys; mode 600)"
+    WP_SAMPLE="$WP_DIR/wp-config-sample.php" WP_CONFIG_NEW="$WP_DIR/wp-config.php" python3 <<'PY'
+import os, re, secrets, string
+from pathlib import Path
+src = Path(os.environ["WP_SAMPLE"]).read_text()
+alphabet = string.ascii_letters + string.digits + "!#%()*+,-./:;<=>?@[]^_{|}~"
+def key(_m): return _m.group(1) + repr("".join(secrets.choice(alphabet) for _ in range(64))) + _m.group(2)
+src, n = re.subn(r"(define\(\s*'(?:AUTH|SECURE_AUTH|LOGGED_IN|NONCE)_(?:KEY|SALT)'\s*,\s*)'put your unique phrase here'(\s*\);)", key, src)
+if n != 8: raise SystemExit(f"STOP: expected 8 secret keys in the sample; found {n}.")
+dst = Path(os.environ["WP_CONFIG_NEW"])
+old = os.umask(0o077)
+try: dst.write_text(src)
+finally: os.umask(old)
+dst.chmod(0o600)
+print("wp-config.php created from the sample (8 fresh keys).")
+PY
+fi
 
 export WP_CONFIG="$WP_DIR/wp-config.php"
 export WP_DB_PASSWORD="$APP_PASSWORD"
+export WP_DB_HOST="$DB_HOST"
 
 python3 <<'PY'
 import os
@@ -253,7 +285,7 @@ settings = {
     "DB_NAME": os.environ.get("WP_DB_NAME", "wordpress_demo"),
     "DB_USER": "wordpress_demo",
     "DB_PASSWORD": os.environ["WP_DB_PASSWORD"],
-    "DB_HOST": "127.0.0.1:3307",
+    "DB_HOST": os.environ["WP_DB_HOST"],
 }
 
 # Replace exactly one definition of each required database setting.
@@ -277,7 +309,7 @@ path.chmod(0o600)
 print("WordPress database configuration updated securely.")
 PY
 
-echo "[OK] Configuration backup: $CONFIG_BACKUP"
+[[ -n "$CONFIG_BACKUP" ]] && echo "[OK] Configuration backup: $CONFIG_BACKUP" || echo "[OK] New wp-config.php (no earlier one to back up)."
 echo "[OK] wp-config.php permissions set to 600."
 
 unset MYSQL_PWD MYSQL_ROOT_PASSWORD ROOT_B64 APP_PASSWORD WP_DB_PASSWORD
@@ -374,8 +406,14 @@ fi
 case "$HTTP_CODE" in
     2*|3*)
         echo "[PASS] WordPress responded with HTTP $HTTP_CODE."
-        echo "[OK] Opening $WP_URL"
-        open "$WP_URL"
+        # runshore-wp-ensure-v1: open a browser only where one can be opened (macOS open, Linux xdg-open).
+        if [[ "${RUNSHORE_NO_BROWSER:-}" != 1 ]] && command -v open >/dev/null 2>&1 && [[ "$(uname -s)" == Darwin ]]; then
+            echo "[OK] Opening $WP_URL"; open "$WP_URL" || true
+        elif [[ "${RUNSHORE_NO_BROWSER:-}" != 1 ]] && command -v xdg-open >/dev/null 2>&1; then
+            echo "[OK] Opening $WP_URL"; xdg-open "$WP_URL" >/dev/null 2>&1 || true
+        else
+            echo "[OK] Open $WP_URL in a browser."
+        fi
         ;;
     *)
         echo "[FAIL] WordPress returned HTTP $HTTP_CODE."

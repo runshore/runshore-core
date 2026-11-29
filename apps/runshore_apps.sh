@@ -3,7 +3,7 @@
 #                   setup idurar   (one time: database user, backend/.env, npm install, IDURAR's own setup)
 # Starts and stops the client apps that use the RunShore databases (local Minikube scope).
 #
-#  wordpress  PHP built-in server on 127.0.0.1:8088 + a kubectl port-forward 127.0.0.1:3307 -> MySQL
+#  wordpress  PHP built-in server on 127.0.0.1:8088 + a kubectl port-forward 127.0.0.1:13307 -> MySQL
 #             (pxc-db-haproxy:3306). The port-forward runs under the platform's keeper
 #             (platform/lib/keep_forwarding.sh), so it comes back when MySQL's pods restart.
 #             The WordPress folder: WP_DIR=..., or the one saved last time, or taken from the PHP
@@ -24,7 +24,7 @@
 #             stop ends a running Customer Orders workload first (gracefully), then the app.
 #
 # Everything starts detached (its own session): closing the Terminal cannot stop it.
-# stop stops only this app's own processes (PHP on 8088, the keeper and kubectl port-forward on 3307);
+# stop stops only this app's own processes (PHP on 8088, the keeper and kubectl port-forward on 13307);
 # it never touches httpd (80, 8000) or anything else. Prints no password. Output is copied to the clipboard.
 set -uo pipefail
 ACTION="${1:-status}"; APP="${2:-all}"
@@ -56,12 +56,17 @@ repair() {   # $1 app, $2 what is missing, then the setup command
   [ $rc -eq 0 ] && echo "  [OK] $what restored" || echo "  [FAIL] $what could not be restored (exit $rc)"
   return $rc
 }
-WP_PORT=8088; WP_DB_PORT=3307
+# runshore-demo-ports-v1: DEMO WordPress reaches RunShore's MySQL on 127.0.0.1:13307 (was 3307). 3307 is a common
+# port for a real MySQL on the same machine (the laptop's customer stand-in uses it), and a DEMO app must never
+# talk to a customer database. The old 3307 port-forward is still stopped by stop (migration).
+WP_PORT=8088; WP_DB_PORT=13307; WP_DB_PORT_OLD=3307
 KEEPER="$REPO/platform/lib/keep_forwarding.sh"
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 x() { echo "+ $*"; "$@"; }
 listener() { lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1; }
+# port_open: something answers on 127.0.0.1:<port>, even a process lsof cannot see (another user's, e.g. mysqld).
+port_open() { if command -v nc >/dev/null 2>&1; then nc -z -w 2 127.0.0.1 "$1" >/dev/null 2>&1; else (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi; }
 cmdof() { ps -o command= -p "$1" 2>/dev/null; }
 detach() {   # log command... : own session, no link to this Terminal
   local log="$1"; shift
@@ -138,10 +143,23 @@ wp_start() {
   [ -n "$d" ] || { echo "  [STOP] WordPress folder not found. Run again with: WP_DIR=/path/to/wordpress bash $0 start wordpress"; return 1; }
   echo "  folder: $d"
   local h; h="$(wp_db_host "$d")"; echo "  wp-config.php DB_HOST: $h"
-  case "$h" in *":$WP_DB_PORT") ;; *) echo "  [WARN] DB_HOST is not 127.0.0.1:$WP_DB_PORT -- the port-forward below may not be the one WordPress uses";; esac
+  case "$h" in
+    *":$WP_DB_PORT") ;;
+    "") ;;   # no wp-config.php yet: the database check below runs the setup, which creates it
+    *) if [ "${RUNSHORE_APPS_REPAIRING:-}" != 1 ]; then   # runshore-demo-ports-v1: e.g. the old 3307
+         repair WordPress "wp-config.php uses $h, not 127.0.0.1:$WP_DB_PORT" bash "$APPS/wordpress/setup/setup-wordpress.sh"; return $?
+       fi
+       echo "  [WARN] DB_HOST is not 127.0.0.1:$WP_DB_PORT";;
+  esac
   local s; s="$(mysql_svc)"
   [ -n "$s" ] || { echo "  [STOP] MySQL is not deployed (no pxc-db-haproxy service). DEPLOY MySQL in the UI, then run this again."; return 1; }
   local f; f="$(listener $WP_DB_PORT)"
+  # A DEMO app must only ever use RunShore's own port-forward: anything else on the port is left alone.
+  if [ -n "$f" ] && ! cmdof "$f" | grep -qE "kubectl.*port-forward.*$WP_DB_PORT:3306|keep_forwarding"; then
+    echo "  [STOP] 127.0.0.1:$WP_DB_PORT is held by PID $f ($(cmdof "$f" | cut -c1-60)), not RunShore's port-forward. Free the port, then Start again."; return 1
+  elif [ -z "$f" ] && port_open $WP_DB_PORT; then
+    echo "  [STOP] 127.0.0.1:$WP_DB_PORT is in use by another program (not RunShore's port-forward). Free the port, then Start again."; return 1
+  fi
   if [ -n "$f" ]; then echo "  [OK] port-forward 127.0.0.1:$WP_DB_PORT already open (PID $f)"
   else
     echo "+ keep_forwarding.sh kubectl --context $CTX port-forward -n ${s% *} svc/${s#* } $WP_DB_PORT:3306 --address 127.0.0.1   (detached)"
@@ -179,6 +197,9 @@ wp_stop() {
   sleep 1
   local f; f="$(listener $WP_DB_PORT)"
   if [ -n "$f" ] && cmdof "$f" | grep -qE "kubectl.*port-forward.*$WP_DB_PORT:3306"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $WP_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
+  # runshore-demo-ports-v1 migration: an older RunShore's WordPress port-forward on 3307 (only if it really is one)
+  local o; o="$(listener $WP_DB_PORT_OLD)"
+  if [ -n "$o" ] && cmdof "$o" | grep -qE "kubectl.*port-forward.*pxc-db-haproxy.*$WP_DB_PORT_OLD:3306"; then x kill "$o"; fi
   rm -f "$ST/wordpress-db-forward.pid" "$ST/wordpress-php.pid"
   sleep 1
   echo "  [OK] stopped: 127.0.0.1:$WP_PORT $( [ -z "$(listener $WP_PORT)" ] && echo free || echo 'still in use')," \

@@ -43,9 +43,10 @@ const (
 	customerDBActivityDir = "shared/runtime/observe/activity"
 )
 
-// customerDBEngines lists the engines OBSERVE accepts today. MongoDB and
-// Sybase ASE follow the same contract (customer_db.sh per engine).
-var customerDBEngines = map[string]bool{"mysql": true, "postgresql": true}
+// customerDBEngines lists the engines OBSERVE accepts. Each follows the same contract (customer_db.sh
+// per engine). runshore-cdb-mongodb-v1: MongoDB added. runshore-cdb-sybase-v1: SAP ASE added (Test with
+// FreeTDS tsql; monitored by New Relic and Splunk, not PMM).
+var customerDBEngines = map[string]bool{"mysql": true, "postgresql": true, "mongodb": true, "sybase": true}
 
 // customerDBReserved are BUILD names; a customer database may never use one,
 // so a BUILD action can never be pointed at a customer database by name.
@@ -279,7 +280,7 @@ func validateCustomerDB(in customerDBInput, existing []customerDB) string {
 		return "Environment must be production, staging, test or development (or left empty)."
 	}
 	if !customerDBEngines[in.Engine] {
-		return "Only MySQL and PostgreSQL can be added in this version. MongoDB and Sybase ASE follow."
+		return "Only MySQL, PostgreSQL, MongoDB and Sybase ASE can be added."
 	}
 	if in.Engine == "postgresql" && !customerDBDatabasePattern.MatchString(in.Database) {
 		return "Enter the database name (letters, digits, _ $ -; up to 63 characters)."

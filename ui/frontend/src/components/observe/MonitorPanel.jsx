@@ -2,12 +2,13 @@
 // What PMM knows about a customer database: registration, collector agents,
 // whether the database is up and when PMM last collected from it, plus links
 // to the PMM dashboards filtered to this database and customer.
+import CollapsibleSection from "../shared/CollapsibleSection"; // runshore-collapse-panels
 import { useCallback, useEffect, useState } from "react";
 import { checkCustomerDatabaseMonitoring, listCustomerDatabases, openPMM } from "./observeApi";
 import ContextBadge from "./ContextBadge";
 import { dbOptionLabel } from "./dbContext";
 
-const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
+const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
 const card = { background: "#262B34", border: "1px solid #313742", borderRadius: "6px", padding: "10px 12px", minWidth: 0 };
 const mono = { fontFamily: "var(--font-mono, monospace)" };
@@ -159,7 +160,7 @@ export default function MonitorPanel({ styles }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <section style={{ ...panel, padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "11px", color: "#A4AAB3" }}>
           Database
           <select
             style={{ ...(styles?.formSelect || {}), width: "260px" }}
@@ -190,25 +191,25 @@ export default function MonitorPanel({ styles }) {
           <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
           <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
         </>}
-        <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Asks the monitoring tools only. The database is not touched.</span>
+        <span style={{ color: "#A4AAB3", fontSize: "11px" }}>Asks the monitoring tools only. The database is not touched.</span>
       </section>
 
       {selected === "__all__" && message && (
-        <section style={{ ...panel, padding: "10px 12px", color: notice ? "#C9CED5" : "#F28B82", fontSize: "12px" }}>
+        <section style={{ ...panel, padding: "10px 12px", color: notice ? "#C9CED5" : "#F28B82", fontSize: "11px" }}>
           {message}
         </section>
       )}
 
       {selected === "__all__" && databases.length > 0 && (
-        <section style={panel}>
+        <CollapsibleSection id="monitor.overview" style={panel}>
           <div style={styles?.panelHeader || {}}>
             <h3 style={styles?.panelTitle || {}}>Database observability overview</h3>
-            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>
+            <span style={{ color: "#A4AAB3", fontSize: "11px" }}>
               {busy ? "Checking database targets..." : `${allResults.length} of ${databases.length} database targets checked`}
             </span>
           </div>
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", minWidth: "720px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px", minWidth: "720px" }}>
               <thead>
                 <tr style={{ color: "#A4AAB3", textAlign: "left" }}>
                   {["Database", "Engine", "Monitoring", "Registered tools", "Collectors", "Last collected", "Details"].map((heading) => (
@@ -263,15 +264,15 @@ export default function MonitorPanel({ styles }) {
             </table>
           </div>
           {allResults.some((item) => item.message) && (
-            <div style={{ padding: "8px 12px", fontSize: "11px", color: "#A4AAB3" }}>
+            <div style={{ padding: "8px 12px", fontSize: "10px", color: "#A4AAB3" }}>
               Some checks are not yet available. Select Details for the individual response and diagnostic checks.
             </div>
           )}
-        </section>
+        </CollapsibleSection>
       )}
 
       {selected !== "__all__" && (message || checks.length > 0) && (
-        <section style={{ ...panel, padding: "10px 12px", ...mono, fontSize: "12px", lineHeight: 1.9 }}>
+        <section style={{ ...panel, padding: "10px 12px", ...mono, fontSize: "11px", lineHeight: 1.9 }}>
           {checks.map((line, i) => (
             <div key={i}><span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}</div>
           ))}
@@ -288,24 +289,24 @@ export default function MonitorPanel({ styles }) {
             ["Last collected", clock(state.last_sample), state.sample_age_s > 120 ? "#E3B341" : "#F3F6FA", `${sampleAge(state)}; checked at ${clock(state.checked_at)}`],
           ].map(([label, value, color, note]) => (
             <div key={label} style={card}>
-              <div style={{ fontSize: "12px", color: "#A4AAB3" }}>{label}</div>
-              <div style={{ fontSize: "17px", fontWeight: 500, marginTop: "4px", color }}>{value}</div>
-              {note && <div style={{ fontSize: "11px", color: "#A4AAB3", marginTop: "2px" }}>{note}</div>}
+              <div style={{ fontSize: "11px", color: "#A4AAB3" }}>{label}</div>
+              <div style={{ fontSize: "16px", fontWeight: 500, marginTop: "4px", color }}>{value}</div>
+              {note && <div style={{ fontSize: "10px", color: "#A4AAB3", marginTop: "2px" }}>{note}</div>}
             </div>
           ))}
         </div>
       )}
 
       {selected && selected !== "__all__" && (
-        <section style={panel}>
+        <CollapsibleSection id="monitor.collector" style={panel}>
           <div style={styles?.panelHeader || {}}>
             <h3 style={styles?.panelTitle || {}}>Collector</h3>
-            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Where RunShore sends this database's monitoring{state && state.checked_at ? `, checked at ${clock(state.checked_at)}` : ""}</span>
+            <span style={{ color: "#A4AAB3", fontSize: "11px" }}>Where RunShore sends this database's monitoring{state && state.checked_at ? `, checked at ${clock(state.checked_at)}` : ""}</span>
           </div>
           {collectors.length === 0 ? (
-            <div style={{ padding: "10px 12px", fontSize: "12px", color: "#A4AAB3" }}>{busy ? "Checking..." : "Press Check monitoring."}</div>
+            <div style={{ padding: "10px 12px", fontSize: "11px", color: "#A4AAB3" }}>{busy ? "Checking..." : "Press Check monitoring."}</div>
           ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
               <tbody>
                 {collectors.map((c) => {
                   const [word, color] = COLLECTOR_STATUS[c.status] || [c.status, "#A4AAB3"];
@@ -328,9 +329,9 @@ export default function MonitorPanel({ styles }) {
               </tbody>
             </table>
           )}
-        </section>
+        </CollapsibleSection>
       )}
-      <div style={{ ...card, fontSize: "12px", color: "#A4AAB3", lineHeight: 1.6 }}>
+      <div style={{ ...card, fontSize: "11px", color: "#A4AAB3", lineHeight: 1.6 }}>
         {selected === "__all__"
           ? "The overview checks every database in the selected operating context. Select Details to inspect an individual database and open its supported dashboards."
           : `Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment=${db?.owner === "runshore" ? "inhouse" : "customer"}, customer=${db?.customer || "-"}. Sybase ASE is not supported by PMM.`

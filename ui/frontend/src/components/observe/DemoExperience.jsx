@@ -34,7 +34,7 @@ const C = {
 };
 const button = {
   height: 32, padding: "0 12px", borderRadius: 4, border: `1px solid ${C.border}`,
-  background: C.panelAlt, color: C.text, fontSize: 12, cursor: "pointer",
+  background: C.panelAlt, color: C.text, fontSize: 11, cursor: "pointer",
   fontFamily: "var(--font-sans, system-ui, sans-serif)",
 };
 const panel = { background: C.panel, border: `1px solid ${C.border}`, borderRadius: 6, minWidth: 0 };
@@ -49,8 +49,8 @@ function Pill({ children, tone = C.green }) {
 function Metric({ name, value, suffix = "", tone = C.blue }) {
   return <div style={{ ...panel, padding: 13 }}>
     <div style={cap}>{name}</div>
-    <div style={{ marginTop: 7, fontSize: 22, fontWeight: 600, color: tone, fontVariantNumeric: "tabular-nums" }}>
-      {value}<span style={{ fontSize: 11, color: C.muted, marginLeft: 4 }}>{suffix}</span>
+    <div style={{ marginTop: 7, fontSize: 21, fontWeight: 600, color: tone, fontVariantNumeric: "tabular-nums" }}>
+      {value}<span style={{ fontSize: 10, color: C.muted, marginLeft: 4 }}>{suffix}</span>
     </div>
   </div>;
 }
@@ -58,8 +58,8 @@ function Metric({ name, value, suffix = "", tone = C.blue }) {
 function Heading({ title, subtitle, status }) {
   return <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
     <div>
-      <div style={{ fontSize: 17, fontWeight: 600, color: C.text }}>{title}</div>
-      <div style={{ marginTop: 4, color: C.muted, fontSize: 12 }}>{subtitle}</div>
+      <div style={{ fontSize: 16, fontWeight: 600, color: C.text }}>{title}</div>
+      <div style={{ marginTop: 4, color: C.muted, fontSize: 11 }}>{subtitle}</div>
     </div>
     {status && <Pill tone={C.amber}>{status}</Pill>}
   </div>;
@@ -87,8 +87,8 @@ export default function DemoExperience() {
       <Heading title="Explore RunShore" subtitle="A guided introduction to the database assessment and operations workspace." status="GUIDED DEMO" />
       <section style={{ ...panel, padding: 18, marginBottom: 13, background: "linear-gradient(120deg, #202B39, #202630)" }}>
         <div style={{ color: C.blue, fontSize: 10, letterSpacing: "0.12em", fontWeight: 600 }}>RUNSHORE DATABASE PLATFORM</div>
-        <div style={{ color: C.text, fontSize: 22, fontWeight: 600, marginTop: 9 }}>Assess. Observe. Recover. Improve.</div>
-        <p style={{ color: C.muted, fontSize: 13, maxWidth: 720, lineHeight: 1.7, margin: "8px 0 0" }}>
+        <div style={{ color: C.text, fontSize: 21, fontWeight: 600, marginTop: 9 }}>Assess. Observe. Recover. Improve.</div>
+        <p style={{ color: C.muted, fontSize: 12, maxWidth: 720, lineHeight: 1.7, margin: "8px 0 0" }}>
           Explore a sample database estate through discovery, activity review, recovery assessment and monitoring. The examples are illustrative; this experience does not connect to customer systems or deploy infrastructure.
         </p>
       </section>
@@ -99,9 +99,9 @@ export default function DemoExperience() {
           ["03", "Assess", "Understand backup and recovery readiness."],
           ["04", "Monitor", "Review health, collectors and service metrics."],
         ].map(([number, title, text]) => <div key={number} style={{ ...panel, padding: 14 }}>
-          <div style={{ color: C.blue, fontSize: 11, fontWeight: 600 }}>{number}</div>
-          <div style={{ color: C.text, fontSize: 14, fontWeight: 600, marginTop: 7 }}>{title}</div>
-          <div style={{ color: C.muted, fontSize: 12, lineHeight: 1.6, marginTop: 5 }}>{text}</div>
+          <div style={{ color: C.blue, fontSize: 10, fontWeight: 600 }}>{number}</div>
+          <div style={{ color: C.text, fontSize: 13, fontWeight: 600, marginTop: 7 }}>{title}</div>
+          <div style={{ color: C.muted, fontSize: 11, lineHeight: 1.6, marginTop: 5 }}>{text}</div>
         </div>)}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 9, marginTop: 13 }}>
@@ -114,7 +114,7 @@ export default function DemoExperience() {
     body = <>
       <Heading title="Database inventory" subtitle="One inventory can contain multiple engines and deployment locations." status="3 SAMPLE TARGETS" />
       <div style={{ ...panel, overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, minWidth: 680 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, minWidth: 680 }}>
           <thead><tr>{["Database", "Engine", "Platform", "Role", "Size", "Status"].map((x) => <th key={x} style={th}>{x}</th>)}</tr></thead>
           <tbody>{DBS.map((db) => <tr key={db.name}>
             <td style={{ ...td, fontWeight: 600 }}>{db.name}</td><td style={td}>{db.engine}</td><td style={td}>{db.platform}</td><td style={td}>{db.role}</td><td style={td}>{db.size}</td>
@@ -122,7 +122,7 @@ export default function DemoExperience() {
           </tr>)}</tbody>
         </table>
       </div>
-      <p style={{ color: C.muted, fontSize: 12, lineHeight: 1.7 }}>CUSTOMER represents customer-owned connections. INHOUSE represents RunShore-owned platform databases. DEMO uses fictional targets so you can learn the same concepts without registering a real connection.</p>
+      <p style={{ color: C.muted, fontSize: 11, lineHeight: 1.7 }}>CUSTOMER represents customer-owned connections. INHOUSE represents RunShore-owned platform databases. DEMO uses fictional targets so you can learn the same concepts without registering a real connection.</p>
     </>;
   } else if (active === "discover") {
     body = <>
@@ -130,14 +130,14 @@ export default function DemoExperience() {
       <div style={{ display: "grid", gridTemplateColumns: "minmax(180px, 0.8fr) minmax(260px, 1.5fr)", gap: 12 }}>
         <div style={{ ...panel, padding: 13 }}>
           <div style={cap}>orders-mysql · schemas</div>
-          {["orders", "customers", "products", "audit"].map((name, i) => <div key={name} style={{ padding: "10px 4px", borderBottom: `1px solid ${C.border}`, color: i === 0 ? C.blue : C.text, fontSize: 12 }}>{name}<span style={{ float: "right", color: C.faint }}>{[12, 8, 6, 4][i]} tables</span></div>)}
+          {["orders", "customers", "products", "audit"].map((name, i) => <div key={name} style={{ padding: "10px 4px", borderBottom: `1px solid ${C.border}`, color: i === 0 ? C.blue : C.text, fontSize: 11 }}>{name}<span style={{ float: "right", color: C.faint }}>{[12, 8, 6, 4][i]} tables</span></div>)}
         </div>
         <div style={{ ...panel, padding: 13 }}>
           <div style={cap}>Selected schema · orders</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 9, marginTop: 12 }}>
             <Metric name="Tables" value="12" /><Metric name="Rows" value="284k" /><Metric name="Indexes" value="31" /><Metric name="Largest table" value="orders" suffix="86k rows" />
           </div>
-          <p style={{ color: C.muted, fontSize: 12, lineHeight: 1.6 }}>Discovery presents structure and metadata. It does not change the source database.</p>
+          <p style={{ color: C.muted, fontSize: 11, lineHeight: 1.6 }}>Discovery presents structure and metadata. It does not change the source database.</p>
         </div>
       </div>
     </>;
@@ -148,12 +148,12 @@ export default function DemoExperience() {
         <Metric name="Operations today" value="24" /><Metric name="Successful" value="22" tone={C.green} /><Metric name="Needs attention" value="02" tone={C.amber} />
       </div>
       <div style={{ ...panel, overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, minWidth: 620 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, minWidth: 620 }}>
           <thead><tr>{["Time", "Type", "Database", "Event", "Result"].map((x) => <th key={x} style={th}>{x}</th>)}</tr></thead>
           <tbody>{EVENTS.map((event, i) => <tr key={`${event[0]}-${i}`}>{event.map((value, j) => <td key={j} style={{ ...td, color: j === 4 ? (value === "SUCCESS" ? C.green : C.amber) : C.text }}>{value}</td>)}</tr>)}</tbody>
         </table>
       </div>
-      <p style={{ color: C.muted, fontSize: 12, lineHeight: 1.6 }}>In the operational workspace, Activity is where you follow execution output and return to evidence from completed runs.</p>
+      <p style={{ color: C.muted, fontSize: 11, lineHeight: 1.6 }}>In the operational workspace, Activity is where you follow execution output and return to evidence from completed runs.</p>
     </>;
   } else if (active === "assess") {
     body = <>
@@ -170,7 +170,7 @@ export default function DemoExperience() {
           ["Restore validation", "Sample restore completed within target", C.green],
           ["Off-site copy", "Evidence is present but retention needs review", C.amber],
         ].map(([title, description, tone]) => <div key={title} style={{ padding: "11px 0", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <div><div style={{ color: C.text, fontSize: 12, fontWeight: 600 }}>{title}</div><div style={{ color: C.muted, fontSize: 11, marginTop: 3 }}>{description}</div></div>
+          <div><div style={{ color: C.text, fontSize: 11, fontWeight: 600 }}>{title}</div><div style={{ color: C.muted, fontSize: 10, marginTop: 3 }}>{description}</div></div>
           <Pill tone={tone}>{tone === C.green ? "PASS" : "REVIEW"}</Pill>
         </div>)}
       </div>
@@ -184,9 +184,9 @@ export default function DemoExperience() {
       <div style={{ ...panel, padding: 14 }}>
         <div style={cap}>Collector coverage · sample targets</div>
         {DBS.map((db, i) => <div key={db.name} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 1fr) minmax(100px, 2fr) 70px", gap: 12, alignItems: "center", padding: "12px 0", borderBottom: `1px solid ${C.border}` }}>
-          <span style={{ color: C.text, fontSize: 12 }}>{db.name}</span>
+          <span style={{ color: C.text, fontSize: 11 }}>{db.name}</span>
           <div style={{ height: 7, background: "#11161E", borderRadius: 5, overflow: "hidden" }}><div style={{ width: `${[100, 100, 72][i]}%`, height: "100%", background: i === 2 ? C.amber : C.green }} /></div>
-          <span style={{ color: i === 2 ? C.amber : C.green, fontSize: 11 }}>{["100%", "100%", "72%"][i]}</span>
+          <span style={{ color: i === 2 ? C.amber : C.green, fontSize: 10 }}>{["100%", "100%", "72%"][i]}</span>
         </div>)}
       </div>
     </>;
@@ -194,13 +194,13 @@ export default function DemoExperience() {
     body = <>
       <Heading title="Workload testing" subtitle="Explore a controlled workload without sending queries to a real database." status="LOCAL SIMULATION" />
       <div style={{ ...panel, padding: 16 }}>
-        <div style={{ fontSize: 14, color: C.text, fontWeight: 600 }}>Customer orders workload</div>
-        <p style={{ color: C.muted, fontSize: 12, lineHeight: 1.6 }}>A representative read/write mix against the fictional orders-mysql dataset.</p>
+        <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>Customer orders workload</div>
+        <p style={{ color: C.muted, fontSize: 11, lineHeight: 1.6 }}>A representative read/write mix against the fictional orders-mysql dataset.</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Pill>70% reads</Pill><Pill>30% writes</Pill><Pill>60 seconds · sample</Pill></div>
         <button type="button" style={{ ...button, marginTop: 16, borderColor: C.blue, color: C.blue }} onClick={() => setWorkloadRun(true)}>Run sample workload</button>
         {workloadRun && <div role="status" style={{ marginTop: 14, padding: 12, border: `1px solid ${C.green}66`, borderRadius: 5, background: "#153024" }}>
-          <div style={{ color: C.green, fontWeight: 600, fontSize: 12 }}>Sample workload complete</div>
-          <div style={{ color: C.text, fontSize: 12, marginTop: 5 }}>1,240 transactions/sec · 18 ms p95 · 0.2% simulated errors</div>
+          <div style={{ color: C.green, fontWeight: 600, fontSize: 11 }}>Sample workload complete</div>
+          <div style={{ color: C.text, fontSize: 11, marginTop: 5 }}>1,240 transactions/sec · 18 ms p95 · 0.2% simulated errors</div>
           <div style={{ color: C.muted, fontSize: 10, marginTop: 5 }}>UI-only simulation. No SQL was executed.</div>
         </div>}
       </div>
@@ -216,11 +216,11 @@ export default function DemoExperience() {
             ["03", "Restore", "Recover into an isolated target."],
             ["04", "Validate", "Check application and data consistency."],
           ].map(([n, title, description]) => <div key={n} style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 5, padding: 12 }}>
-            <div style={{ color: C.blue, fontSize: 11 }}>{n}</div><div style={{ color: C.text, fontSize: 13, fontWeight: 600, marginTop: 6 }}>{title}</div><div style={{ color: C.muted, fontSize: 11, lineHeight: 1.5, marginTop: 5 }}>{description}</div>
+            <div style={{ color: C.blue, fontSize: 10 }}>{n}</div><div style={{ color: C.text, fontSize: 12, fontWeight: 600, marginTop: 6 }}>{title}</div><div style={{ color: C.muted, fontSize: 10, lineHeight: 1.5, marginTop: 5 }}>{description}</div>
           </div>)}
         </div>
         <button type="button" style={{ ...button, marginTop: 16, borderColor: C.amber, color: C.amber }} onClick={() => setRecoveryRun(true)}>Simulate recovery sequence</button>
-        {recoveryRun && <div role="status" style={{ marginTop: 14, padding: 12, border: `1px solid ${C.green}66`, borderRadius: 5, background: "#153024", color: C.green, fontSize: 12 }}>Sample recovery completed. Restore validation: PASSED. No database or infrastructure operation was performed.</div>}
+        {recoveryRun && <div role="status" style={{ marginTop: 14, padding: 12, border: `1px solid ${C.green}66`, borderRadius: 5, background: "#153024", color: C.green, fontSize: 11 }}>Sample recovery completed. Restore validation: PASSED. No database or infrastructure operation was performed.</div>}
       </div>
     </>;
   }
@@ -229,7 +229,7 @@ export default function DemoExperience() {
     <nav aria-label="DEMO learning topics" style={{ flex: "0 0 220px", minWidth: 190, display: "flex", flexDirection: "column", gap: 5, minHeight: 0, overflowY: "auto", paddingRight: 2 }}>
       <div style={{ padding: "2px 4px 8px" }}>
         <div style={{ color: C.amber, fontSize: 10, letterSpacing: "0.12em", fontWeight: 600 }}>DEMO · LEARN RUNSHORE</div>
-        <div style={{ color: C.muted, fontSize: 11, marginTop: 5, lineHeight: 1.5 }}>Choose a topic or follow the guided sequence.</div>
+        <div style={{ color: C.muted, fontSize: 10, marginTop: 5, lineHeight: 1.5 }}>Choose a topic or follow the guided sequence.</div>
       </div>
       {TOPICS.map(([id, title, detail], i) => {
         const selected = id === active;
@@ -237,8 +237,8 @@ export default function DemoExperience() {
         return <button key={id} type="button" onClick={() => openTopic(id)} aria-current={selected ? "page" : undefined}
           style={{ textAlign: "left", padding: "9px 10px", borderRadius: 5, cursor: "pointer", border: `1px solid ${selected ? "#5C4813" : C.border}`, background: selected ? "#2D2410" : "#202630", color: selected ? C.amber : C.text, fontFamily: "var(--font-sans, system-ui, sans-serif)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>{String(i + 1).padStart(2, "0")} · {title}</span>
-            <span style={{ color: complete ? C.green : C.faint, fontSize: 11 }}>{complete ? "✓" : "○"}</span>
+            <span style={{ fontSize: 11, fontWeight: 600 }}>{String(i + 1).padStart(2, "0")} · {title}</span>
+            <span style={{ color: complete ? C.green : C.faint, fontSize: 10 }}>{complete ? "✓" : "○"}</span>
           </div>
           <div style={{ marginTop: 3, color: C.muted, fontSize: 10, lineHeight: 1.4 }}>{detail}</div>
         </button>;
@@ -255,8 +255,8 @@ export default function DemoExperience() {
     <main style={{ ...panel, flex: "1 1 0", display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
       <header style={{ padding: "12px 15px", borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
         <div>
-          <div style={{ color: C.text, fontSize: 13, fontWeight: 600 }}>Guided product familiarisation</div>
-          <div style={{ color: C.muted, fontSize: 11, marginTop: 3 }}>Topic {index + 1} of {TOPICS.length} · {topic[1]}</div>
+          <div style={{ color: C.text, fontSize: 12, fontWeight: 600 }}>Guided product familiarisation</div>
+          <div style={{ color: C.muted, fontSize: 10, marginTop: 3 }}>Topic {index + 1} of {TOPICS.length} · {topic[1]}</div>
         </div>
         <Pill tone={C.amber}>SAMPLE DATA · NO LIVE CONNECTIONS</Pill>
       </header>

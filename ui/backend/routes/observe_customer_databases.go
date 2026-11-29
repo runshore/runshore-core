@@ -265,7 +265,7 @@ func customerDatabaseActionHandler(c *gin.Context) {
 		customerDBMu.Lock()
 		if latest, err := loadCustomerDBs(root); err == nil {
 			for i := range latest {
-				if latest[i].Name == name {
+				if latest[i].Name == name && actionSetsConnectionResult(action) { // runshore-connection-result: Assess does not
 					latest[i].LastChecked = time.Now().Format("2006-01-02 15:04")
 					latest[i].LastResult = map[bool]string{true: "FAIL", false: "OK"}[problem != ""]
 				}
@@ -324,8 +324,13 @@ func customerDatabaseActionHandler(c *gin.Context) {
 			if list[i].Name != name {
 				continue
 			}
-			list[i].LastChecked = time.Now().Format("2006-01-02 15:04")
-			list[i].LastResult = result
+			// runshore-connection-result: only the actions that log in (Test, Register) set the
+			// connection result. Monitor, Discover, Activity and Unregister report their own outcome;
+			// a failed Monitor check on a database not yet registered must not block registering it.
+			if actionSetsConnectionResult(action) {
+				list[i].LastChecked = time.Now().Format("2006-01-02 15:04")
+				list[i].LastResult = result
+			}
 			if address != "" {
 				list[i].Address = address
 			}
@@ -408,4 +413,10 @@ func editCustomerDatabaseHandler(c *gin.Context) {
 		msg += " New password stored."
 	}
 	c.JSON(http.StatusOK, gin.H{"message": msg + " Next: Test, then Register.", "database": updated})
+}
+
+// actionSetsConnectionResult: the actions whose outcome is the database's connection result
+// (LastResult / LastChecked) -- the ones that log in to the database.
+func actionSetsConnectionResult(action string) bool {
+	return action == "test" || action == "register"
 }

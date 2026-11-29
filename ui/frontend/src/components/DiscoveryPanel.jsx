@@ -4,10 +4,11 @@ import { runId, runLabel } from "../hooks/activityHistory"; // dbplat-activity-h
 import ContainersTab from "./ContainersTab";
 import AskAiTab from "./AskAiTab";
 import LearnTab from "./LearnTab"; // dbplat-learn
-import ClientAppsTab from "./ClientAppsTab"; // dbplat-client-apps
 import DiagnosticsView from "./DiagnosticsView"; // dbplat-diagnostics-find
 import InsightsView from "./InsightsView"; // dbplat-insights-charts
 import ScoreboardTimings from "./ScoreboardTimings"; // dbplat-scoreboard-timings
+import useCollapsed from "./shared/useCollapsed"; // runshore-collapse-panels
+import { CollapseButton } from "./shared/CollapsibleSection"; // runshore-collapse-end (was missing: Demo crashed)
 import useResourceStats from "../hooks/useResourceStats";
 import { databaseRunsOn, LOCAL_ONLY_NOTE, ON_REQUEST_LABEL } from "../hooks/scopeSupport"; // dbplat-sybase-local-only
 
@@ -18,7 +19,7 @@ const TABS = [
   "RESOURCES",
   "ASK AI",
   "LEARN",
-  "APPS", // dbplat-client-apps
+  // runshore-apps-panel: Apps is a panel in DEMO's right-hand column now (above Platform status)
 ];
 import { PROXY_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 
@@ -50,7 +51,7 @@ function RunTimer({ entry }) {
         borderBottom: "1px solid #313742",
         padding: "4px 0 6px",
         marginBottom: "8px",
-        fontSize: "12px",
+        fontSize: "11px",
         fontWeight: 600,
         color: running ? "#FBBF24" : failed ? "#F87171" : "#34D399",
       }}
@@ -79,7 +80,7 @@ function ActivityView({ activeLogContext }) {
         whiteSpace: "pre-wrap",
         fontFamily:
           '"SF Mono","JetBrains Mono","Fira Code","Cascadia Code",Consolas,Menlo,monospace',
-        fontSize: "12px",
+        fontSize: "11px",
         lineHeight: "1.5",
       }}
     >
@@ -122,7 +123,7 @@ function CloudInventoryProgressView({ progress }) {
         backgroundColor: "#22252F",
         border: "1px solid #3B414C",
         borderRadius: "5px",
-        fontSize: "11px",
+        fontSize: "10px",
       }}
     >
       <div
@@ -136,7 +137,7 @@ function CloudInventoryProgressView({ progress }) {
           borderBottom: "1px solid #313742",
         }}
       >
-        <strong style={{ color: "#E5E7EB", fontSize: "12px" }}>
+        <strong style={{ color: "#E5E7EB", fontSize: "11px" }}>
           {String(progress.provider).toUpperCase()} resource inventory
         </strong>
 
@@ -300,7 +301,7 @@ function StatusCell({ result, notApplicable }) {
             display: "inline-block",
             padding: "3px 8px",
             borderRadius: "10px",
-            fontSize: "12px",
+            fontSize: "11px",
             fontWeight: "bold",
             color: "#767E89",
             border: "1px dashed #59616B",
@@ -329,7 +330,7 @@ function StatusCell({ result, notApplicable }) {
           display: "inline-block",
           padding: "3px 8px",
           borderRadius: "10px",
-          fontSize: "12px",
+          fontSize: "11px",
           fontWeight: "bold",
           color: statusColor(status),
           backgroundColor: `${statusColor(status)}22`,
@@ -389,7 +390,7 @@ function ScoreboardView({
             padding: "7px 12px",
             cursor: "pointer",
             fontFamily: "inherit",
-            fontSize: "12px",
+            fontSize: "11px",
           }}
         >
           RETRY
@@ -421,7 +422,7 @@ function ScoreboardView({
       style={{
         fontFamily:
           '"SF Mono","JetBrains Mono","Fira Code","Cascadia Code",Consolas,Menlo,monospace',
-        fontSize: "12px",
+        fontSize: "11px",
       }}
     >
       <div
@@ -445,7 +446,7 @@ function ScoreboardView({
           <div
             style={{
               color: "#A4AAB3",
-              fontSize: "12px",
+              fontSize: "11px",
               marginTop: "3px",
             }}
           >
@@ -463,7 +464,7 @@ function ScoreboardView({
             padding: "7px 12px",
             cursor: "pointer",
             fontFamily: "inherit",
-            fontSize: "12px",
+            fontSize: "11px",
           }}
         >
           Refresh
@@ -486,7 +487,7 @@ function ScoreboardView({
             padding: "7px 12px",
             cursor: "pointer",
             fontFamily: "inherit",
-            fontSize: "12px",
+            fontSize: "11px",
             marginLeft: "8px",
           }}
         >
@@ -517,7 +518,7 @@ function ScoreboardView({
                 style={{
                   padding: "8px 6px",
                   borderBottom: "1px solid #313742",
-                  fontSize: "12px",
+                  fontSize: "11px",
                 }}
               >
                 Database
@@ -529,7 +530,7 @@ function ScoreboardView({
                   style={{
                     padding: "8px 6px",
                     borderBottom: "1px solid #313742",
-                    fontSize: "12px",
+                    fontSize: "11px",
                     textAlign: "center",
                   }}
                 >
@@ -571,7 +572,7 @@ function ScoreboardView({
         style={{
           marginTop: "10px",
           color: "#A4AAB3",
-          fontSize: "12px",
+          fontSize: "11px",
         }}
       >
         PASS/FAIL/UNKNOWN/NOT_RUN values are derived from backend assessment
@@ -594,7 +595,7 @@ function ResourcesView({ domainScope }) {
   };
 
   return (
-    <div style={{ fontFamily: "monospace", fontSize: "12px" }}>
+    <div style={{ fontFamily: "monospace", fontSize: "11px" }}>
       <div style={{ marginBottom: "10px", display: "flex", alignItems: "center", gap: "10px" }}>
         <button
           onClick={refresh}
@@ -604,14 +605,14 @@ function ResourcesView({ domainScope }) {
             border: "1px solid #313742",
             borderRadius: "4px",
             padding: "4px 10px",
-            fontSize: "12px",
+            fontSize: "11px",
             fontFamily: "monospace",
             cursor: "pointer",
           }}
         >
           Refresh
         </button>
-        <span style={{ fontSize: "12px", color: "#A4AAB3" }}>
+        <span style={{ fontSize: "11px", color: "#A4AAB3" }}>
           {loading
             ? "loading..."
             : lastFetchedAt
@@ -660,6 +661,120 @@ function ResourcesView({ domainScope }) {
   );
 }
 
+// runshore-ops-actions: Operations Console / Workloads / Run Diagnostics. One copy, used in two places:
+// the RunShore databases header (DEMO Databases page) and, on the other pages, the row above the tabs.
+export function OpsActions({ domainScope, onOpenOperationsConsole, onRunDiagnostics, diagnosticsRunning = false, selectedDB, pipelineStatus, height = "30px" }) {
+  const pipelineRunning = String(pipelineStatus || "").toUpperCase() === "RUNNING";
+  return (
+    <>
+{ ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
+        <button
+            type="button"
+            onClick={onOpenOperationsConsole}
+            style={{
+              flex: "0 0 auto",
+              minWidth: "max-content",
+              boxSizing: "border-box",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
+              whiteSpace: "nowrap",
+              height,
+              margin: "0",
+              padding: "0 12px",
+              border: "1px solid #59616B",
+              borderRadius: "4px",
+              background: "#2A2F3B",
+              color: "#E3E7EC",
+              fontFamily: "var(--font-sans)",
+              fontSize: "11px",
+              fontWeight: 500,
+              lineHeight: 1.1,
+              letterSpacing: "0.01em",
+              cursor: "pointer",
+            }}
+          >
+            Operations Console
+          </button>
+        )}
+
+        { ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
+          <button
+            type="button"
+            title="Workloads: processes, pods, throughput, replication and failover - live, read only"
+            onClick={() => window.open( // dbplat-workloads-button
+              `${PROXY_ORIGIN}/workload-monitor?scope=${encodeURIComponent(String(domainScope || "kubernetes").toLowerCase())}`,
+              "runshore-workloads",
+            )}
+            style={{
+              flex: "0 0 auto",
+              minWidth: "max-content",
+              boxSizing: "border-box",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
+              whiteSpace: "nowrap",
+              height,
+              margin: "0",
+              padding: "0 12px",
+              border: "1px solid #59616B",
+              borderRadius: "4px",
+              background: "#2A2F3B",
+              color: "#E3E7EC",
+              fontFamily: "var(--font-sans)",
+              fontSize: "11px",
+              fontWeight: 500,
+              lineHeight: 1.1,
+              letterSpacing: "0.01em",
+              cursor: "pointer",
+            }}
+          >
+            Workloads
+          </button>
+        )}
+
+
+        { ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
+          <button
+            type="button"
+            onClick={onRunDiagnostics}
+            disabled={diagnosticsRunning || selectedDB === "NONE" || pipelineRunning}
+            style={{
+              flex: "0 0 auto",
+              minWidth: "max-content",
+              boxSizing: "border-box",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
+              whiteSpace: "nowrap",
+              height,
+              margin: "0",
+              padding: "0 12px",
+              border: "1px solid #347D63",
+              borderRadius: "4px",
+              background: diagnosticsRunning ? "#1F3D35" : "#17352D",
+              color: "#D9F3E8",
+              fontFamily: "var(--font-sans)",
+              fontSize: "11px",
+              fontWeight: 500,
+              lineHeight: 1.1,
+              letterSpacing: "0.01em",
+              cursor: diagnosticsRunning || pipelineRunning ? "wait" : "pointer",
+              opacity: diagnosticsRunning || selectedDB === "NONE" || pipelineRunning ? 0.65 : 1,
+            }}
+          >
+            {diagnosticsRunning ? "Running Diagnostics…" : "Run Diagnostics"}
+          </button>
+        )}
+
+
+    </>
+  );
+}
+
 export default function DiscoveryPanel({
   styles,
   activeTab,
@@ -686,7 +801,9 @@ export default function DiscoveryPanel({
   onOpenOperationsConsole,
   onRunDiagnostics,
   diagnosticsRunning = false,
+  hideActions = false, // runshore-ops-actions
 }) {
+  const [feedCollapsed, setFeedCollapsed] = useCollapsed("runshore.collapse.activity"); // runshore-collapse-panels
   // Match the existing database panel pipeline guard.
   const pipelineRunning = String(pipelineStatus || "").toUpperCase() === "RUNNING";
   const handleClearLog = () => {
@@ -734,8 +851,6 @@ export default function DiscoveryPanel({
         return <AskAiTab domainScope={domainScope} />;
       case "LEARN":
         return <LearnTab />;
-      case "APPS":
-        return <ClientAppsTab containerList={containerList} domainScope={domainScope} />;
 
       default:
         return null;
@@ -743,8 +858,19 @@ export default function DiscoveryPanel({
   };
 
   return (
-    <section style={{ ...styles.centerTrack, position: "relative" }}>
-      <div style={{ ...styles.panel, flex: "1 1 auto" }}>
+    <section style={{ ...styles.centerTrack, position: "relative", display: "flex", flexDirection: "column", gap: "16px", minHeight: 0 }}>
+      {/* runshore-feed-panel: the tabs are one panel, the feed another -- so each lines up with the panel beside it
+          (Choose observability | tabs, Platform status | feed) */}
+      <div style={{ ...styles.panel, flex: "0 0 auto", height: "44px", boxSizing: "border-box", overflow: "hidden" }}>
+        {/* runshore-action-toolbar: Operations Console / Workloads / Run Diagnostics -- a row above the tabs,
+            unless the page shows them in the RunShore databases header (hideActions) */}
+        {!hideActions && (
+          <div className="runshore-action-group" style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "6px", padding: "8px 10px", borderBottom: "1px solid #39404B", whiteSpace: "nowrap", flexWrap: "wrap" }}>
+            <OpsActions domainScope={domainScope} onOpenOperationsConsole={onOpenOperationsConsole} onRunDiagnostics={onRunDiagnostics}
+              diagnosticsRunning={diagnosticsRunning} selectedDB={selectedDB} pipelineStatus={pipelineStatus} />
+          </div>
+        )}
+
         <nav style={{ ...styles.tabNav, justifyContent: "flex-start", flexWrap: "wrap", alignItems: "stretch", overflowX: "hidden", minWidth: 0, width: "100%", boxSizing: "border-box", gap: "4px", height: "auto", minHeight: "42px" }} /* runshore-tabwrap-v1: wraps when the centre column is narrow, so no button is cut off */>
           <div className="runshore-discovery-tabs" style={{ display: "flex", flex: "0 0 auto", alignItems: "center", gap: "4px", whiteSpace: "nowrap" }}>
 
@@ -752,122 +878,18 @@ export default function DiscoveryPanel({
           <button
             key={tab}
             type="button"
-            style={{ ...(activeTab === tab ? styles.tabNavBtnActive : styles.tabNavBtn), flex: "0 0 auto", minWidth: "max-content", boxSizing: "border-box", display: "inline-flex", alignItems: "center", justifyContent: "center", textAlign: "center", whiteSpace: "nowrap", minHeight: "42px", padding: "7px 10px", fontFamily: "var(--font-sans)", fontSize: "18px", fontWeight: activeTab === tab ? 700 : 600, lineHeight: 1.1, letterSpacing: "0.01em", textTransform: "none" }}
-            onClick={() => setActiveTab(tab)}
+            style={{ ...(activeTab === tab ? styles.tabNavBtnActive : styles.tabNavBtn), flex: "0 0 auto", minWidth: "max-content", boxSizing: "border-box", display: "inline-flex", alignItems: "center", justifyContent: "center", textAlign: "center", whiteSpace: "nowrap", minHeight: "42px", padding: "7px 10px", fontFamily: "var(--font-sans)", fontSize: "17px", fontWeight: activeTab === tab ? 700 : 600, lineHeight: 1.1, letterSpacing: "0.01em", textTransform: "none" }}
+            onClick={() => { setActiveTab(tab); if (feedCollapsed) setFeedCollapsed(false); }}
           >
               {tab === "ASK AI" ? "Ask AI" : tab.charAt(0) + tab.slice(1).toLowerCase()}
             </button>
           ))}
 
           </div>
-          <div className="runshore-action-group" style={{ display: "flex", flex: "0 0 auto", alignItems: "center", gap: "6px", marginLeft: "auto", paddingLeft: "10px", borderLeft: "1px solid #39404B", whiteSpace: "nowrap" }}>
-{ ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
-          <button
-            type="button"
-            onClick={onOpenOperationsConsole}
-            style={{
-              flex: "0 0 auto",
-              minWidth: "max-content",
-              boxSizing: "border-box",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              textAlign: "center",
-              whiteSpace: "nowrap",
-              minHeight: "42px",
-              margin: "0",
-              padding: "7px 9px",
-              border: "1px solid #59616B",
-              borderRadius: "4px",
-              background: "#2A2F3B",
-              color: "#E3E7EC",
-              fontFamily: "var(--font-sans)",
-              fontSize: "18px",
-              fontWeight: 600,
-              lineHeight: 1.1,
-              letterSpacing: "0.01em",
-              cursor: "pointer",
-            }}
-          >
-            Operations Console
-          </button>
-        )}
-
-        { ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
-          <button
-            type="button"
-            title="Workloads: processes, pods, throughput, replication and failover - live, read only"
-            onClick={() => window.open( // dbplat-workloads-button
-              `${PROXY_ORIGIN}/workload-monitor?scope=${encodeURIComponent(String(domainScope || "kubernetes").toLowerCase())}`,
-              "runshore-workloads",
-            )}
-            style={{
-              flex: "0 0 auto",
-              minWidth: "max-content",
-              boxSizing: "border-box",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              textAlign: "center",
-              whiteSpace: "nowrap",
-              minHeight: "42px",
-              margin: "0",
-              padding: "7px 9px",
-              border: "1px solid #59616B",
-              borderRadius: "4px",
-              background: "#2A2F3B",
-              color: "#E3E7EC",
-              fontFamily: "var(--font-sans)",
-              fontSize: "18px",
-              fontWeight: 600,
-              lineHeight: 1.1,
-              letterSpacing: "0.01em",
-              cursor: "pointer",
-            }}
-          >
-            Workloads
-          </button>
-        )}
-
-
-        { ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
-          <button
-            type="button"
-            onClick={onRunDiagnostics}
-            disabled={diagnosticsRunning || selectedDB === "NONE" || pipelineRunning}
-            style={{
-              flex: "0 0 auto",
-              minWidth: "max-content",
-              boxSizing: "border-box",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              textAlign: "center",
-              whiteSpace: "nowrap",
-              minHeight: "42px",
-              margin: "0",
-              padding: "7px 9px",
-              border: "1px solid #347D63",
-              borderRadius: "4px",
-              background: diagnosticsRunning ? "#1F3D35" : "#17352D",
-              color: "#D9F3E8",
-              fontFamily: "var(--font-sans)",
-              fontSize: "18px",
-              fontWeight: 700,
-              lineHeight: 1.1,
-              letterSpacing: "0.01em",
-              cursor: diagnosticsRunning || pipelineRunning ? "wait" : "pointer",
-              opacity: diagnosticsRunning || selectedDB === "NONE" || pipelineRunning ? 0.65 : 1,
-            }}
-          >
-            {diagnosticsRunning ? "Running Diagnostics…" : "Run Diagnostics"}
-          </button>
-        )}
-
-
-          </div>
         </nav>
+      </div>
 
+      <div style={{ ...styles.panel, flex: "1 1 auto", minHeight: 0 }}>
         <div style={styles.panelHeader}>
           <h2 style={styles.panelTitle}>
             {activeTab === "ASK AI" ? "Ask AI" : activeTab.charAt(0) + activeTab.slice(1).toLowerCase()} Discovery Feed
@@ -908,10 +930,11 @@ export default function DiscoveryPanel({
             >
               {copyFeedback ? "Copied" : "Copy Log"}
             </button>
+            <CollapseButton collapsed={feedCollapsed} onToggle={() => setFeedCollapsed(!feedCollapsed)} label="the activity feed" />
           </div>
         </div>
 
-        <div style={styles.panelBody}>
+        {!feedCollapsed && (<div style={styles.panelBody}>
           <div style={styles.terminalBody}>
             {/* LEARN lifts the height limit. Use overflowY (the same longhand as
                 styles.terminalStream), never the "overflow" shorthand: when React
@@ -928,7 +951,7 @@ export default function DiscoveryPanel({
             </div>
 
           </div>
-        </div>
+        </div>)}
       </div>
     </section>
   );

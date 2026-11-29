@@ -65,7 +65,7 @@ function TimeChart({ title, points, index, unit, color, tests = [], outages = []
   };
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption style={{ color: C.muted, fontSize: "11px", marginBottom: "4px" }}>
+      <figcaption style={{ color: C.muted, fontSize: "10px", marginBottom: "4px" }}>
         {title} <span style={{ opacity: 0.8 }}>({unit})</span>
         {hover && <span style={{ color: C.text, marginLeft: "10px" }}>{hhmmss(hover[0])} · {fmt(hover[index], nd)}</span>}
       </figcaption>
@@ -102,8 +102,8 @@ function ToolBars({ tools }) {
   const top = niceMax(Math.max(1, ...tools.map((b) => b.ops || 0)));
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption style={{ color: C.muted, fontSize: "11px", marginBottom: "6px" }}>Average ops/s · the workload and each monitoring tool (same window)</figcaption>
-      <div style={{ display: "grid", gridTemplateColumns: "88px 1fr 70px", gap: "6px 10px", alignItems: "center", fontSize: "12px" }}>
+      <figcaption style={{ color: C.muted, fontSize: "10px", marginBottom: "6px" }}>Average ops/s · the workload and each monitoring tool (same window)</figcaption>
+      <div style={{ display: "grid", gridTemplateColumns: "88px 1fr 70px", gap: "6px 10px", alignItems: "center", fontSize: "11px" }}>
         {tools.map((b) => (
           <React.Fragment key={b.label}>
             <span style={{ color: C.text }}>{b.label}</span>
@@ -124,7 +124,7 @@ function TestTable({ tests }) {
   if (!tests?.length) return null;
   const cell = { padding: "4px 8px", borderBottom: `1px solid ${C.border}`, textAlign: "left" };
   return (
-    <table style={{ borderCollapse: "collapse", fontSize: "12px", color: C.text }}>
+    <table style={{ borderCollapse: "collapse", fontSize: "11px", color: C.text }}>
       <thead><tr style={{ color: C.muted }}>
         <th style={cell}>Test</th><th style={cell}>Started</th><th style={cell}>Result</th>
         <th style={cell}>Normal</th><th style={cell}>Lowest</th><th style={cell}>Below normal for</th>
@@ -151,9 +151,9 @@ export default function InsightsView({ entry }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: "14px", paddingBottom: "12px", borderBottom: `1px solid ${C.border}` }}>
-        <div style={{ color: C.text, fontSize: "13px", fontWeight: 600 }}>
+        <div style={{ color: C.text, fontSize: "12px", fontWeight: 600 }}>
           {data.database} · workload {hhmmss(data.points[0][0])} to {hhmmss(data.points[data.points.length - 1][0])}
-          <span style={{ color: C.muted, fontWeight: 400, marginLeft: "10px", fontSize: "11px" }}>
+          <span style={{ color: C.muted, fontWeight: 400, marginLeft: "10px", fontSize: "10px" }}>
             <span style={{ color: C.test }}>■</span> test&nbsp;&nbsp;<span style={{ color: C.outage }}>■</span> workload stopped
           </span>
         </div>

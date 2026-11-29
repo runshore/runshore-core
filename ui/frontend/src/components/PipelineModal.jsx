@@ -10,7 +10,7 @@ function ExecutionPlan({ steps }) {
       <div
         style={{
           color: "#A4AAB3",
-          fontSize: "11px",
+          fontSize: "10px",
           marginBottom: "6px",
           letterSpacing: "0.05em",
         }}
@@ -22,7 +22,7 @@ function ExecutionPlan({ steps }) {
         <div
           key={`${step.step}-${index}`}
           style={{
-            fontSize: "12px",
+            fontSize: "11px",
             padding: "4px 0",
             borderBottom: "1px dashed #313742",
           }}
@@ -49,7 +49,7 @@ function ExecutionPlan({ steps }) {
               <div
                 style={{
                   color: "#F59E0B",
-                  fontSize: "11px",
+                  fontSize: "10px",
                   marginLeft: "16px",
                 }}
               >
@@ -61,7 +61,7 @@ function ExecutionPlan({ steps }) {
             <div
               style={{
                 color: "#EF4444",
-                fontSize: "11px",
+                fontSize: "10px",
                 marginLeft: "16px",
                 fontWeight: "bold",
               }}
@@ -88,7 +88,7 @@ function LocalCapacityWarning({ load }) {
         borderRadius: "4px",
         padding: "10px",
         marginBottom: "12px",
-        fontSize: "12px",
+        fontSize: "11px",
         lineHeight: "1.5",
       }}
     >
@@ -172,7 +172,7 @@ export default function PipelineModal({
               '"SF Mono","JetBrains Mono","Fira Code","Cascadia Code",Consolas,Menlo,monospace',
             fontWeight: "bold",
             color: borderColor,
-            fontSize: "13px",
+            fontSize: "12px",
           }}
         >
           🔧 PIPELINE AUTHORIZATION PROTOCOL
@@ -181,7 +181,7 @@ export default function PipelineModal({
         <div
           style={{
             padding: "20px 16px",
-            fontSize: "13px",
+            fontSize: "12px",
             lineHeight: "1.5",
             color: "#F9FAFB",
           }}
@@ -247,7 +247,7 @@ export default function PipelineModal({
                 <div
                   style={{
                     color: "#EF4444",
-                    fontSize: "11px",
+                    fontSize: "10px",
                     marginBottom: "8px",
                   }}
                 >

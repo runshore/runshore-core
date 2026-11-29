@@ -3,7 +3,7 @@
  --border-low:#444A50; --border-mid:#697077;
  --font-monospace:"JetBrains Mono","Fira Code",monospace;
  --font-sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
- --text-xl:14px; --text-lg:14px; --text-md:12px; --text-sm:12px;
+ --text-xl:13px; --text-lg:13px; --text-md:11px; --text-sm:11px;
  --color-text-primary:#F0F2F4; --color-text-muted:#B2B6BB;
  --status-idle:#32A879; --status-active:#6B9ACB; --status-warning:#D6A34D; --status-critical:#D46A6A;
  --action-start-bg:#246B52; --action-start-hover:#2B8061; --action-danger-bg:#383C40; --action-danger-border:#C66A6A; --action-danger-text:#F0B1B1;

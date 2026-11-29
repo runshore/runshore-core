@@ -20,7 +20,7 @@ export default function ActivityConsole({
             <div
                 style={{
                     marginTop: "12px",
-                    fontSize: "12px",
+                    fontSize: "11px",
                     color: "#A4AAB3"
                 }}
             >

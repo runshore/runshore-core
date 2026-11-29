@@ -2,13 +2,14 @@
 // What the customer's own application is doing, read from the statistics the
 // database already keeps (performance_schema for MySQL). RunShore never
 // generates load here and never resets the statistics (a reset is a write).
+import CollapsibleSection from "../shared/CollapsibleSection"; // runshore-collapse-panels
 import { useCallback, useEffect, useState } from "react";
 import { getCustomerDatabaseActivity, listCustomerDatabases, readCustomerDatabaseActivity } from "./observeApi";
 import { dbOptionLabel } from "./dbContext";
 
 const btnMain = {
   height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #347D63", background: "#246B52",
-  color: "#FFFFFF", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
+  color: "#FFFFFF", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)",
 };
 const cell = { padding: "7px 12px", borderTop: "1px solid #313742", verticalAlign: "top" };
 const head = { padding: "7px 12px", fontWeight: 500, color: "#A4AAB3", textAlign: "left" };
@@ -35,22 +36,22 @@ function rates(before, after, interval) {
 
 function Section({ styles, title, note, children }) {
   return (
-    <section style={styles?.panel || {}}>
+    <CollapsibleSection id={`activity.${title}`} style={styles?.panel || {}}>
       <div style={styles?.panelHeader || {}}>
         <h3 style={styles?.panelTitle || {}}>{title}</h3>
-        {note && <span style={{ color: "#A4AAB3", fontSize: "12px" }}>{note}</span>}
+        {note && <span style={{ color: "#A4AAB3", fontSize: "11px" }}>{note}</span>}
       </div>
       <div style={{ overflowX: "auto" }}>{children}</div>
-    </section>
+    </CollapsibleSection>
   );
 }
 
 function QueryTable({ rows }) {
   if (!rows.length) {
-    return <div style={{ padding: "12px", color: "#A4AAB3", fontSize: "12px" }}>No application statements recorded yet. Let the application run, then take another reading.</div>;
+    return <div style={{ padding: "12px", color: "#A4AAB3", fontSize: "11px" }}>No application statements recorded yet. Let the application run, then take another reading.</div>;
   }
   return (
-    <table style={{ width: "100%", minWidth: "900px", borderCollapse: "collapse", fontSize: "12px" }}>
+    <table style={{ width: "100%", minWidth: "900px", borderCollapse: "collapse", fontSize: "11px" }}>
       <thead>
         <tr>
           <th style={head}>Statement (values shown as ?)</th><th style={head}>Schema</th>
@@ -163,7 +164,7 @@ export default function ActivityPanel({ styles }) {
         }
       `}</style>
       <section style={{ ...(styles?.panel || {}), padding: "12px", flexDirection: "row", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: "#A4AAB3" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "11px", color: "#A4AAB3" }}>
           Database
           <select style={{ ...(styles?.formSelect || {}), width: "260px" }} value={selected}
             onChange={(e) => { setSelected(e.target.value); loadSaved(e.target.value); }}>
@@ -172,14 +173,14 @@ export default function ActivityPanel({ styles }) {
           </select>
         </label>
         <button type="button" style={btnMain} disabled={busy || !selected} onClick={run}>{busy ? "Reading (about 10 s)..." : "Take a reading"}</button>
-        <span style={{ color: "#A4AAB3", fontSize: "12px" }}>
+        <span style={{ color: "#A4AAB3", fontSize: "11px" }}>
           {reading ? `Last reading ${a.collected_at || ""}` : "Read-only: statistics the database already keeps. RunShore generates no load."}
         </span>
       </section>
 
       <div className="runshore-activity-scroll">
       {(message || checks.length > 0) && (
-        <section style={{ ...(styles?.panel || {}), padding: "10px 12px", ...mono, fontSize: "12px", lineHeight: 1.9 }}>
+        <section style={{ ...(styles?.panel || {}), padding: "10px 12px", ...mono, fontSize: "11px", lineHeight: 1.9 }}>
           {checks.map((line, i) => (
             <div key={i}>
               <span style={{ color: line.status === "PASS" ? "#56D364" : line.status === "WARN" ? "#E3B341" : "#F28B82" }}>{line.status}</span>{"  "}{line.text}
@@ -203,13 +204,13 @@ export default function ActivityPanel({ styles }) {
               ["Slow queries", `${fmt(r.slow)} in 5 s`],
             ].map(([label, value]) => (
               <div key={label} style={card}>
-                <div style={{ fontSize: "12px", color: "#A4AAB3" }}>{label}</div>
-                <div style={{ fontSize: "17px", fontWeight: 500, marginTop: "4px", color: "#F3F6FA" }}>{value}</div>
+                <div style={{ fontSize: "11px", color: "#A4AAB3" }}>{label}</div>
+                <div style={{ fontSize: "16px", fontWeight: 500, marginTop: "4px", color: "#F3F6FA" }}>{value}</div>
               </div>
             ))}
           </div>
 
-          <div style={{ ...card, fontSize: "12px", color: "#C9CED5", lineHeight: 1.7 }}>
+          <div style={{ ...card, fontSize: "11px", color: "#C9CED5", lineHeight: 1.7 }}>
             Rates are from two readings 5 seconds apart. Statement totals below are counted since {a.statistics_since || "the database started"} ({a.engine === "postgresql" ? "pg_stat_statements; they start again when its statistics are reset" : "they start again when MySQL restarts"}; RunShore never resets them).
             {a.replica ? ` This database is a replica${a.replica_lag_s !== null && a.replica_lag_s !== undefined ? `, ${a.replica_lag_s} s behind its source` : ""}.` : " This database is not a replica."}
           </div>
@@ -231,7 +232,7 @@ export default function ActivityPanel({ styles }) {
             </Section>
           )}
           <Section styles={styles} title="Waits" note={a.engine === "postgresql" ? "Sessions waiting now, by wait event" : "Top wait events since MySQL started"}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
               <thead><tr><th style={head}>Event</th><th style={{ ...head, textAlign: "right" }}>Count</th><th style={{ ...head, textAlign: "right" }}>Total</th></tr></thead>
               <tbody>
                 {waits.map((w) => <tr key={w.event}><td style={{ ...cell, ...mono }}>{w.event}</td><td style={num}>{fmt(w.count)}</td><td style={num}>{fmt(w.total_s, 3)} s</td></tr>)}

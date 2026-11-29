@@ -36,7 +36,7 @@ function Row({ label, value, command = false, styles }) {
           justifyContent: "space-between",
           gap: "24px",
           padding: "3px 0",
-          fontSize: "11px",
+          fontSize: "10px",
         }
       }
     >
@@ -97,7 +97,7 @@ function PmmWebAccessRow({ url, initialStatus }) {
   const running = status === "RUNNING";
 
   return (
-    <div style={{ padding: "3px 0", fontSize: "11px" }}>
+    <div style={{ padding: "3px 0", fontSize: "10px" }}>
       <div
         style={{
           display: "flex",
@@ -167,7 +167,7 @@ function CredentialRow({
         justifyContent: "space-between",
         gap: "24px",
         padding: "3px 0",
-        fontSize: "11px",
+        fontSize: "10px",
       }}
     >
       <span style={{ color: "#A4AAB3" }}>{label}</span>
@@ -240,7 +240,7 @@ function DatabaseBlock({
         <div
           style={{
             color: "#EF4444",
-            fontSize: "11px",
+            fontSize: "10px",
           }}
         >
           [ERROR] {db.error}
@@ -249,7 +249,7 @@ function DatabaseBlock({
         <div
           style={{
             color: "#A4AAB3",
-            fontSize: "11px",
+            fontSize: "10px",
           }}
         >
           Not deployed or not currently running in the selected scope.
@@ -348,7 +348,7 @@ function DatabaseBlock({
             <div
               style={{
                 color: "#F59E0B",
-                fontSize: "11px",
+                fontSize: "10px",
                 marginTop: "4px",
               }}
             >
@@ -360,7 +360,7 @@ function DatabaseBlock({
             <div
               style={{
                 color: "#F59E0B",
-                fontSize: "11px",
+                fontSize: "10px",
                 marginTop: "4px",
               }}
             >
@@ -427,7 +427,7 @@ function ObservabilityBlock({
               alignItems: "center",
               gap: "12px",
               padding: "4px 0",
-              fontSize: "11px",
+              fontSize: "10px",
             }}
           >
             <span style={{ color: "#A4AAB3" }}>RunShore Workload Monitor (Sybase)</span>
@@ -447,7 +447,7 @@ function ObservabilityBlock({
         <div
           style={{
             color: "#A4AAB3",
-            fontSize: "11px",
+            fontSize: "10px",
           }}
         >
           Not discovered in the current scope.
@@ -675,7 +675,7 @@ function ObservabilityBlock({
             <div
               style={{
                 color: "#F59E0B",
-                fontSize: "11px",
+                fontSize: "10px",
                 marginTop: "4px",
               }}
             >
@@ -687,7 +687,7 @@ function ObservabilityBlock({
             <div
               style={{
                 color: "#F59E0B",
-                fontSize: "11px",
+                fontSize: "10px",
                 marginTop: "4px",
               }}
             >
@@ -810,7 +810,7 @@ export default function ConnectionInfoPanel({
         <div
           style={{
             color: "#A4AAB3",
-            fontSize: "12px",
+            fontSize: "11px",
           }}
         >
           Loading…
@@ -821,7 +821,7 @@ export default function ConnectionInfoPanel({
         <div
           style={{
             color: "#EF4444",
-            fontSize: "12px",
+            fontSize: "11px",
           }}
         >
           [ERROR] {connectionInfoError}
@@ -852,7 +852,7 @@ export default function ConnectionInfoPanel({
             <div
               style={{
                 color: "#A4AAB3",
-                fontSize: "11px",
+                fontSize: "10px",
               }}
             >
               No running databases discovered in the current scope.
@@ -864,7 +864,7 @@ export default function ConnectionInfoPanel({
               <div
                 style={{
                   color: "#F59E0B",
-                  fontSize: "12px",
+                  fontSize: "11px",
                   fontWeight: "bold",
                   marginTop: "8px",
                   marginBottom: "6px",

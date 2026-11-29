@@ -64,7 +64,7 @@ function CredentialField({ styles, cred, onSave }) {
       >
         <span
           style={{
-            fontSize: "11px",
+            fontSize: "10px",
             fontWeight: "bold",
             color: "#F9FAFB",
           }}
@@ -167,7 +167,7 @@ function LicenseFileStatus({ licenseFile }) {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "baseline",
-          fontSize: "11px",
+          fontSize: "10px",
         }}
       >
         <span style={{ fontWeight: "bold", color: "#F9FAFB" }}>
@@ -254,7 +254,7 @@ function SplunkLicenseSection({ styles, help, licenseFile, onUploaded }) {
     <div>
       <div
         style={{
-          fontSize: "12px",
+          fontSize: "11px",
           fontWeight: "bold",
           color: "#F59E0B",
           marginBottom: "8px",
@@ -280,27 +280,27 @@ function SplunkLicenseSection({ styles, help, licenseFile, onUploaded }) {
       <LicenseFileStatus licenseFile={licenseFile} />
 
       {loading && (
-        <div style={{ fontSize: "11px", color: "#A4AAB3" }}>
+        <div style={{ fontSize: "10px", color: "#A4AAB3" }}>
           Running Splunk: checking…
         </div>
       )}
 
       {!loading && status && !status.available && (
-        <div style={{ fontSize: "11px", color: "#A4AAB3", marginBottom: "8px" }}>
+        <div style={{ fontSize: "10px", color: "#A4AAB3", marginBottom: "8px" }}>
           Running Splunk: {status.reason}
         </div>
       )}
 
       {!loading && status && status.available && (
         <div style={{ marginBottom: "10px" }}>
-          <div style={{ fontSize: "11px", color: "#A4AAB3" }}>
+          <div style={{ fontSize: "10px", color: "#A4AAB3" }}>
             Running Splunk:
           </div>
           {status.licenses.map((lic, i) => (
             <div
               key={i}
               style={{
-                fontSize: "11px",
+                fontSize: "10px",
                 display: "flex",
                 justifyContent: "space-between",
                 padding: "2px 0",
@@ -429,11 +429,11 @@ export default function AdminCredentialsPanel({
         </div>
 
         {loading && (
-          <div style={{ fontSize: "11px", color: "#A4AAB3" }}>Loading…</div>
+          <div style={{ fontSize: "10px", color: "#A4AAB3" }}>Loading…</div>
         )}
 
         {!loading && credentials.length === 0 && (
-          <div style={{ fontSize: "11px", color: "#A4AAB3" }}>
+          <div style={{ fontSize: "10px", color: "#A4AAB3" }}>
             No credentials relevant to this scope.
           </div>
         )}

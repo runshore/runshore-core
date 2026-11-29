@@ -72,7 +72,7 @@ export default function OperationsConsoleModal({ scope, onClose }) {
               id="runshore-operations-console-title"
               style={{
                 margin: 0,
-                fontSize: "12px",
+                fontSize: "11px",
                 fontWeight: 600,
                 letterSpacing: "0.055em",
               }}
@@ -135,7 +135,7 @@ export default function OperationsConsoleModal({ scope, onClose }) {
               }}
             />
           ) : (
-            <div style={{ padding: "24px", color: "#F0CA7D", fontSize: "13px" }}>
+            <div style={{ padding: "24px", color: "#F0CA7D", fontSize: "12px" }}>
               The Operations Console is available for Kubernetes, AWS, Azure and GCP scopes.
             </div>
           )}

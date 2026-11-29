@@ -24,7 +24,7 @@ export default function LiveLogsModal({
     <div style={styles.modalOverlay}>
       <div style={{ ...styles.modalWindow, width: '780px', maxWidth: '90vw' }}>
         <div style={{ padding: '14px 16px', borderBottom: '1px solid #313742', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ color: '#F9FAFB', fontSize: '13px', fontWeight: 'bold' }}>
+          <span style={{ color: '#F9FAFB', fontSize: '12px', fontWeight: 'bold' }}>
             📜 LIVE LOG — {liveLogFileRef.current || '(locating log file...)'}
           </span>
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -32,11 +32,11 @@ export default function LiveLogsModal({
             <button style={styles.btnRefresh} onClick={() => openLiveLogs('destroy')}>Destroy Log</button>
           </div>
         </div>
-        <div style={{ padding: '10px 16px', backgroundColor: '#313742', color: '#A4AAB3', fontSize: '11px', borderBottom: '1px solid #313742' }}>
+        <div style={{ padding: '10px 16px', backgroundColor: '#313742', color: '#A4AAB3', fontSize: '10px', borderBottom: '1px solid #313742' }}>
           Platform-wide orchestrator logs (New Relic, EKS/cluster setup, and other multi-cloud infrastructure steps) — not a specific database's own deploy/backup logs. For a database's own logs, use its VIEW LOGS action instead.
         </div>
         {liveLogNote && (
-          <div style={{ padding: '16px', color: '#F59E0B', fontSize: '12px' }}>{liveLogNote}</div>
+          <div style={{ padding: '16px', color: '#F59E0B', fontSize: '11px' }}>{liveLogNote}</div>
         )}
         <div style={{ padding: '16px' }}>
           <div style={{ ...styles.terminalBody, height: '420px' }}>

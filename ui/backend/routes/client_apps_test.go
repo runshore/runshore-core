@@ -131,7 +131,7 @@ func TestClientAppsStatus(t *testing.T) {
 	oldDir, oldPort := clientAppStateDir, clientAppPortOpen
 	defer func() { clientAppStateDir, clientAppPortOpen = oldDir, oldPort }()
 	clientAppStateDir = func() string { return dir }
-	clientAppPortOpen = func(p int) bool { return p == 8088 || p == 3307 }
+	clientAppPortOpen = func(p int) bool { return p == 8088 || p == 13307 }
 
 	r := clientAppsTestEngine()
 	w := httptest.NewRecorder()

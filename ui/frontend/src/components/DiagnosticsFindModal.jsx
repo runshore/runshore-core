@@ -242,7 +242,7 @@ export default function DiagnosticsFindModal({
               id="diagnostics-find-title"
               style={{
                 margin: 0,
-                fontSize: "12px",
+                fontSize: "11px",
                 fontWeight: 700,
                 letterSpacing: "0.06em",
               }}
@@ -289,7 +289,7 @@ export default function DiagnosticsFindModal({
               background: "#181C25",
               color: "#F9FAFB",
               padding: "9px 11px",
-              fontSize: "12px",
+              fontSize: "11px",
             }}
           />
           <span
@@ -297,7 +297,7 @@ export default function DiagnosticsFindModal({
             style={{
               minWidth: "100px",
               color: "#D4D8DD",
-              fontSize: "11px",
+              fontSize: "10px",
               textAlign: "right",
               fontVariantNumeric: "tabular-nums",
             }}
@@ -379,7 +379,7 @@ export default function DiagnosticsFindModal({
             overflow: "auto",
             padding: "12px 16px",
             fontFamily: '"SFMono-Regular", Consolas, "Liberation Mono", monospace',
-            fontSize: "11px",
+            fontSize: "10px",
             lineHeight: 1.6,
             userSelect: "text",
             cursor: "text",

@@ -112,7 +112,7 @@ export default function DiagnosticsView({ entry }) {
     );
   };
 
-  const btn = { background: C.input, border: `1px solid ${C.border}`, color: C.text, padding: "3px 8px", borderRadius: "4px", cursor: "pointer", fontFamily: "inherit", fontSize: "11px" };
+  const btn = { background: C.input, border: `1px solid ${C.border}`, color: C.text, padding: "3px 8px", borderRadius: "4px", cursor: "pointer", fontFamily: "inherit", fontSize: "10px" };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px", minHeight: 0 }}>
@@ -124,9 +124,9 @@ export default function DiagnosticsView({ entry }) {
             placeholder="Find in diagnostics (pod, error, OOMKilled, ...)"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") step(e.shiftKey ? -1 : 1); }}
-            style={{ flex: 1, minWidth: 0, background: C.input, border: `1px solid ${C.border}`, color: C.text, borderRadius: "4px", padding: "5px 8px", fontFamily: "var(--font-sans, inherit)", fontSize: "12px" }}
+            style={{ flex: 1, minWidth: 0, background: C.input, border: `1px solid ${C.border}`, color: C.text, borderRadius: "4px", padding: "5px 8px", fontFamily: "var(--font-sans, inherit)", fontSize: "11px" }}
           />
-          <span style={{ color: C.muted, fontSize: "11px", whiteSpace: "nowrap" }}>
+          <span style={{ color: C.muted, fontSize: "10px", whiteSpace: "nowrap" }}>
             {query.trim() ? (matches.length ? `${current + 1} of ${matches.length}` : "no matches") : ""}
           </span>
           <button type="button" style={btn} onClick={() => step(-1)} disabled={!matches.length} title="Previous (Shift+Enter)">↑</button>
@@ -145,7 +145,7 @@ export default function DiagnosticsView({ entry }) {
           </div>
         )}
       </div>
-      <div style={{ whiteSpace: "pre-wrap", fontFamily: "var(--font-monospace, monospace)", fontSize: "12px", lineHeight: 1.5, color: C.text }}>
+      <div style={{ whiteSpace: "pre-wrap", fontFamily: "var(--font-monospace, monospace)", fontSize: "11px", lineHeight: 1.5, color: C.text }}>
         {lines.map(renderLine)}
       </div>
     </div>

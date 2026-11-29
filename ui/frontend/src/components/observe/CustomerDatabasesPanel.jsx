@@ -22,13 +22,17 @@ import {
 import { isLive, readAppMode } from "./observeMode";
 import ContextBadge from "./ContextBadge";
 import { RegistrationCell, RegistrationDrawer } from "../shared/ObsRegistration";
+import { CollapseButton, headerToggle } from "../shared/CollapsibleSection"; // runshore-collapse-end
 import { OBS_TOOLS } from "../shared/obsTools";
+import useCollapsed from "../shared/useCollapsed";
+import CollapsibleSection from "../shared/CollapsibleSection";
+import { TWO_COLUMNS } from "../shared/layout";
 
 const ENGINES = [
   { id: "mysql", label: "MySQL", port: 3306, short: "mysql" },
   { id: "postgresql", label: "PostgreSQL", port: 5432, short: "pg" },
-  { id: "mongodb", label: "MongoDB (coming)", port: 27017, short: "mongo" },
-  { id: "sybase", label: "Sybase ASE (coming)", port: 5000, short: "ase" },
+  { id: "mongodb", label: "MongoDB", port: 27017, short: "mongo" },
+  { id: "sybase", label: "Sybase ASE", port: 5000, short: "ase" },
 ];
 
 // Use the existing registration matrix: PMM supports MySQL, PostgreSQL and
@@ -80,7 +84,7 @@ const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,40}$/;
 
 const btn = {
   height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A",
-  background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer",
+  background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer",
   fontFamily: "var(--font-sans)",
 };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
@@ -91,7 +95,7 @@ const WORKING = { Test: "Testing...", Register: "Registering...", Unregister: "U
 const PULSE_CSS = "@keyframes rsObservePulse{0%,100%{opacity:1}50%{opacity:.4}}";
 const pulse = { animation: "rsObservePulse 1.2s ease-in-out infinite" };
 const btnWorking = { ...btn, background: "#1F2A3A", borderColor: "#2E4A66", color: "#79B8FF", cursor: "wait", opacity: 1, ...pulse };
-const label = { display: "flex", flexDirection: "column", gap: "5px", fontSize: "12px", color: "#A4AAB3" };
+const label = { display: "flex", flexDirection: "column", gap: "5px", fontSize: "11px", color: "#A4AAB3" };
 const pill = (tone) => {
   const tones = {
     ok: { background: "#12261E", color: "#56D364", border: "#1F5133" },
@@ -100,7 +104,7 @@ const pill = (tone) => {
     info: { background: "#1F2A3A", color: "#79B8FF", border: "#2E4A66" },
   };
   const t = tones[tone] || tones.info;
-  return { display: "inline-block", padding: "2px 8px", borderRadius: "10px", fontSize: "12px", background: t.background, color: t.color, border: `1px solid ${t.border}` };
+  return { display: "inline-block", padding: "2px 8px", borderRadius: "10px", fontSize: "11px", background: t.background, color: t.color, border: `1px solid ${t.border}` };
 };
 
 // statusPill: the database's own state. Observability registration has its own column.
@@ -112,12 +116,13 @@ function statusPill(db) {
   return <span style={pill("info")}>Not tested</span>;
 }
 
-export default function CustomerDatabasesPanel({ styles, onDemoRegistrationAction, onToolAction, isToolRunning }) {
+export default function CustomerDatabasesPanel({ styles, onDemoRegistrationAction, onToolAction, isToolRunning, headerActions = null }) {
   const [rows, setRows] = useState([]);
   const [available, setAvailable] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [form, setForm] = useState(EMPTY_FORM);
-  const [adminOpen, setAdminOpen] = useState(false);
+  // runshore-admin-panel: Customer administration is a normal collapsible panel (collapsed at first).
+  const [adminCollapsed, setAdminCollapsed] = useCollapsed("runshore.collapse.customer.administration", true);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState(null);
@@ -130,6 +135,7 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   const [regBusy, setRegBusy] = useState(false);
   const loadInFlight = useRef(false);
   const live = isLive(readAppMode());
+  const [collapsed, setCollapsed] = useCollapsed(live ? "runshore.collapse.customerDatabases" : "runshore.collapse.runshoreDatabases");
 
   const load = useCallback(async (showRefreshing = false) => {
     if (loadInFlight.current) return;
@@ -256,6 +262,8 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   // and is any database on this screen registered with it (then Stop is not offered).
   const toolRunning = (id) => (typeof isToolRunning === "function" ? Boolean(isToolRunning(id)) : null);
   const toolInUse = (id) => rows.some((db) => statesFor(db)?.[id]?.status === "registered");
+  // runshore-obs-left: the Actions column only when some row has actions (customer rows; LIVE always).
+  const showActions = live || rows.some((db) => !isDemoRow(db));
   const executeToolAction = async (tool, action) => {
     if (typeof onToolAction !== "function") return { ok: false, message: "Starting and stopping tools is not available on this screen." };
     const status = await onToolAction({ tool: tool.id, action });
@@ -315,7 +323,7 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   };
 
   const startEdit = (db) => {
-    setAdminOpen(true);
+    setAdminCollapsed(false);
     setEditing(db.name);
     setNameTouched(true);
     setFormError("");
@@ -333,98 +341,8 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   const header = styles?.panelHeader || {};
   const title = styles?.panelTitle || {};
 
-  return (
-    <div className="runshore-observe-connect" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <style>{`.runshore-observe-connect input::placeholder { color: #6B7280; font-style: italic; } ${PULSE_CSS}`}</style>
-      {!available && (
-        <div style={{ ...pill("info"), borderRadius: "6px", padding: "10px 12px", lineHeight: 1.6 }}>
-          This screen is ready, but this RunShore version cannot store or register customer databases yet.
-          That arrives in the next update (pull connections first, for MySQL).
-        </div>
-      )}
-      {loadError && <div style={{ ...pill("bad"), borderRadius: "6px", padding: "10px 12px" }}>{loadError}</div>}
-
-      <section style={panel}>
-        <div style={{ ...header, justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <h3 style={title}>{live ? "Customer databases" : "RunShore databases"}</h3>
-            <span style={{ color: "#A4AAB3", fontSize: "12px" }}>{live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."}</span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            {live && (
-              <button
-                type="button"
-                style={adminOpen ? btnWorking : btn}
-                aria-expanded={adminOpen}
-                aria-controls="customer-db-admin"
-                onClick={() => setAdminOpen((open) => !open)}
-              >
-                {adminOpen ? "Close administration ▴" : "Administration ▾"}
-              </button>
-            )}
-            <span aria-live="polite" style={{ color: "#A4AAB3", fontSize: "11px" }}>Last updated: {lastUpdated || "not yet"}</span>
-            <button type="button" aria-label="Refresh database inventory" style={refreshing ? btnWorking : btn} disabled={refreshing} onClick={() => load(true)}>
-              {refreshing ? "Refreshing..." : "Refresh"}
-            </button>
-          </div>
-        </div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", minWidth: "880px", borderCollapse: "collapse", fontSize: "12px" }}>
-            <thead>
-              <tr style={{ color: "#A4AAB3", textAlign: "left" }}>
-                {["Owner", "Customer", "Name", "Engine", "Direction", "Address", "Status", "Observability", "Last checked", "Actions"].map((h) => (
-                  <th key={h} style={{ padding: "8px 12px", fontWeight: 500 }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={10} style={{ padding: "14px 12px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
-                    {live ? "No customer databases yet. Open Administration to add a connection." : "No demo databases yet. Deploy one with the Platform buttons above."}
-                  </td>
-                </tr>
-              )}
-              {rows.map((db) => (
-                <tr key={db.name} style={{ borderTop: "1px solid #313742", background: drawer && drawer.includes(db.name) ? "#1B2433" : "transparent" }}>
-                  <td style={{ padding: "9px 12px" }}><ContextBadge db={db} /></td>
-                  <td style={{ padding: "9px 12px" }}>{db.customer}</td>
-                  <td style={{ padding: "9px 12px" }}>{db.name}</td>
-                  <td style={{ padding: "9px 12px" }}>{((ENGINES.find((e) => e.id === db.engine) || {}).label || db.engine).replace(" (coming)", "")}</td>
-                  <td style={{ padding: "9px 12px" }}>{db.deployed ? "RunShore deployed" : db.direction === "push" ? "Customer sends" : "RunShore connects"}</td>
-                  <td style={{ padding: "9px 12px", fontFamily: "var(--font-mono, monospace)" }}>
-                    {db.deployed
-                      ? `${db.where === "docker" ? "Docker" : "Kubernetes"} · ${db.host}`
-                      : `${db.location === "this" ? `This machine${db.address ? ` (${db.address.split(":")[0]})` : ""}` : db.host}:${db.port}`}
-                  </td>
-                  <td style={{ padding: "9px 12px" }}>{statusPill(db)}</td>
-                  <td style={{ padding: "6px 12px" }}>
-                    <RegistrationCell db={db} states={statesFor(db)} toolRunning={toolRunning} isCustomer={!isDemoRow(db)} disabled={regBusy || Boolean(busy)} onOpen={() => setDrawer([db.name])} />
-                  </td>
-                  <td style={{ padding: "9px 12px", color: "#A4AAB3" }}>{db.lastChecked || "-"}</td>
-                  <td style={{ padding: "9px 12px" }}>
-                    {isDemoRow(db) ? (
-                      <span style={{ color: "#A4AAB3" }}>{db.deployed ? "Deploy and destroy below" : "-"}</span>
-                    ) : (
-                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                      <button type="button" title="Test the connection and the monitoring account (read only)" style={busyOn(db.name) === "Test" ? btnWorking : btn} disabled={Boolean(busy) || regBusy} onClick={() => run(`Test ${db.name}`, () => testCustomerDatabase(db.name))}>{busyOn(db.name) === "Test" ? WORKING.Test : "Test connection"}</button>
-                      {!db.registered && (
-                        <button type="button" style={btn} disabled={Boolean(busy) || regBusy} onClick={() => startEdit(db)}>Edit</button>
-                      )}
-                      {!db.registered && (
-                        <button type="button" style={busyOn(db.name) === "Remove" ? btnWorking : btnStop} disabled={Boolean(busy) || regBusy} onClick={() => run(`Remove ${db.name}`, () => removeCustomerDatabase(db.name))}>{busyOn(db.name) === "Remove" ? WORKING.Remove : "Remove"}</button>
-                      )}
-                    </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {drawer && drawerDbs.length > 0 && (
+  // runshore-two-columns: CUSTOMER -- databases | right column: Add database, then registration (Manage).
+  const registrationDrawer = drawer && drawerDbs.length > 0 ? (
         <RegistrationDrawer
           key={drawer.join(",")}
           styles={styles}
@@ -439,12 +357,104 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
           onDone={() => load(true)}
           onClose={() => setDrawer(null)}
         />
+  ) : null;
+  return (
+    <div className={live ? "runshore-observe-connect rs-cols" : "runshore-observe-connect"} style={live
+      ? { display: "grid", gridTemplateColumns: TWO_COLUMNS, gap: "16px", alignItems: "start" }
+      : { display: "flex", flexDirection: "column", gap: "16px" }}>
+      <style>{`.runshore-observe-connect input::placeholder { color: #6B7280; font-style: italic; } ${PULSE_CSS}`}</style>
+      <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, gridColumn: 1, gridRow: 1 }}>
+      {!available && (
+        <div style={{ ...pill("info"), borderRadius: "6px", padding: "10px 12px", lineHeight: 1.6 }}>
+          This screen is ready, but this RunShore version cannot store or register customer databases yet.
+          That arrives in the next update (pull connections first, for MySQL).
+        </div>
       )}
+      {loadError && <div style={{ ...pill("bad"), borderRadius: "6px", padding: "10px 12px" }}>{loadError}</div>}
+
+      <section style={panel}>
+        {/* runshore-collapse-end: title | Last updated + Refresh | chevron at the right edge (same as every panel) */}
+        <div onClick={headerToggle(() => setCollapsed(!collapsed))} style={{ ...header, display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", alignItems: "center", gap: "10px", height: "42px", boxSizing: "border-box", cursor: "pointer" }}>
+          {/* runshore-panel-heights: one line, 42px like every other panel header -- title, then the note cut short with "…" */}
+          <div style={{ display: "flex", alignItems: "baseline", gap: "10px", minWidth: 0, whiteSpace: "nowrap" }}>
+            <h3 style={{ ...title, flex: "0 0 auto" }}>{live ? "Customer databases" : "RunShore databases"}</h3>
+            <span title={live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."} style={{ color: "#A4AAB3", fontSize: "11px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."}{collapsed ? ` · ${rows.length} ${rows.length === 1 ? "database" : "databases"}` : ""}</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px", whiteSpace: "nowrap" }}>
+            {/* runshore-ops-actions: DEMO puts Operations Console / Workloads / Run Diagnostics here; "Last updated" then moves to Refresh's hover text */}
+            {headerActions}
+            {!headerActions && <span aria-live="polite" style={{ color: "#A4AAB3", fontSize: "10px" }}>Last updated: {lastUpdated || "not yet"}</span>}
+            <button type="button" aria-label="Refresh database inventory" title={`Last updated: ${lastUpdated || "not yet"}`} style={{ ...(refreshing ? btnWorking : btn), height: "26px", padding: "0 10px", boxSizing: "border-box" }} disabled={refreshing} onClick={() => load(true)}>
+              {refreshing ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+          <CollapseButton collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} label="the databases table" />
+        </div>
+        {/* runshore-obs-left: DEMO rows have no row actions (Deploy / Destroy are in the DATABASE panel), so the column only shows when a customer row is listed */}
+        {!collapsed && (<div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", minWidth: 0, borderCollapse: "collapse", fontSize: "11px", textAlign: "center" }}>
+            <thead>
+              <tr style={{ color: "#A4AAB3", textAlign: "center" }}>
+                {[...(live ? [] : ["Owner"]), "Customer", "Name", "Engine", "Direction", "Address", "Status", "Observability", "Last checked", ...(showActions ? ["Actions"] : [])].map((h) => (
+                  <th key={h} style={{ padding: "7px 6px", fontWeight: 500, whiteSpace: "nowrap", textAlign: h === "Observability" ? "left" : "center" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={(live ? 8 : 9) + (showActions ? 1 : 0)} style={{ padding: "14px 8px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
+                    {live ? "No customer databases yet. Add one with Add database on the right." : "No demo databases yet. Deploy one with the Platform buttons above."}
+                  </td>
+                </tr>
+              )}
+              {rows.map((db) => (
+                <tr key={db.name} style={{ borderTop: "1px solid #313742", background: drawer && drawer.includes(db.name) ? "#1B2433" : "transparent" }}>
+                  {!live && <td style={{ padding: "7px 6px" }}><ContextBadge db={db} /></td>}
+                  <td style={{ padding: "7px 6px" }}>{db.customer}</td>
+                  <td style={{ padding: "7px 6px" }}>{db.name}</td>
+                  <td style={{ padding: "7px 6px" }}>{((ENGINES.find((e) => e.id === db.engine) || {}).label || db.engine).replace(" (coming)", "")}</td>
+                  <td style={{ padding: "7px 6px" }}>{db.deployed ? "RunShore deployed" : db.direction === "push" ? "Customer sends" : "RunShore connects"}</td>
+                  <td style={{ padding: "7px 6px", fontFamily: "var(--font-mono, monospace)" }}>
+                    {db.deployed
+                      ? `${db.where === "docker" ? "Docker" : "Kubernetes"} · ${db.host}`
+                      : `${db.location === "this" ? `This machine${db.address ? ` (${db.address.split(":")[0]})` : ""}` : db.host}:${db.port}`}
+                  </td>
+                  <td style={{ padding: "7px 6px" }}>{statusPill(db)}</td>
+                  <td style={{ padding: "5px 6px", textAlign: "left" }}>
+                    <RegistrationCell db={db} states={statesFor(db)} toolRunning={toolRunning} isCustomer={!isDemoRow(db)} disabled={regBusy || Boolean(busy)} onOpen={() => setDrawer([db.name])} />
+                  </td>
+                  <td style={{ padding: "7px 6px", color: "#A4AAB3", whiteSpace: "nowrap" }}>{db.lastChecked || "-"}</td>
+                  {showActions && <td style={{ padding: "7px 6px" }}>
+                    {isDemoRow(db) ? (
+                      <span style={{ color: "#A4AAB3" }}>{db.deployed ? "Deploy and destroy below" : "-"}</span>
+                    ) : (
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" }}>
+                      <button type="button" title="Test the connection and the monitoring account (read only)" style={busyOn(db.name) === "Test" ? btnWorking : btn} disabled={Boolean(busy) || regBusy} onClick={() => run(`Test ${db.name}`, () => testCustomerDatabase(db.name))}>{busyOn(db.name) === "Test" ? WORKING.Test : "Test connection"}</button>
+                      {!db.registered && (
+                        <button type="button" style={btn} disabled={Boolean(busy) || regBusy} onClick={() => startEdit(db)}>Edit</button>
+                      )}
+                      {!db.registered && (
+                        <button type="button" style={busyOn(db.name) === "Remove" ? btnWorking : btnStop} disabled={Boolean(busy) || regBusy} onClick={() => run(`Remove ${db.name}`, () => removeCustomerDatabase(db.name))}>{busyOn(db.name) === "Remove" ? WORKING.Remove : "Remove"}</button>
+                      )}
+                    </div>
+                    )}
+                  </td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>)}
+      </section>
+
+      {!live && registrationDrawer}
 
       {result && (
-        <section style={{ ...panel, padding: "10px 12px", fontFamily: "var(--font-mono, monospace)", fontSize: "12px", lineHeight: 1.9 }}>
-          <div style={{ color: result.ok ? "#56D364" : "#F28B82", fontFamily: "var(--font-sans)" }}>
-            {result.title}: {result.ok ? "done" : "failed"}
+        <section style={{ ...panel, padding: "10px 12px", fontFamily: "var(--font-mono, monospace)", fontSize: "11px", lineHeight: 1.9 }}>
+          {/* runshore-result-clear: the result box can be dismissed */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", fontFamily: "var(--font-sans)" }}>
+            <span style={{ color: result.ok ? "#56D364" : "#F28B82" }}>{result.title}: {result.ok ? "done" : "failed"}</span>
+            <button type="button" style={btn} title="Clear this result" onClick={() => setResult(null)}>Clear</button>
           </div>
           {result.lines.map((line, i) => (
             <div key={i}>
@@ -455,56 +465,64 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
         </section>
       )}
 
-      {live && adminOpen && (<section id="customer-db-admin" style={{ ...panel, maxHeight: "calc(100svh - 260px)", overflowY: "auto" }}>
-          <div style={header}>
-            <h3 style={title}>{editing ? `Edit ${editing}` : "Customer administration · Add database"}</h3>
-            {editing && <span style={{ color: "#A4AAB3", fontSize: "12px" }}>Name, engine and direction stay the same</span>}
-          </div>
-          <div style={{ padding: "14px 12px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px 16px" }}>
-            <label style={label}>Customer<input style={styles?.formSelect} value={form.customer} onChange={update("customer")} placeholder="for example acme" /></label>
-            <label style={label}>Name in RunShore<input style={styles?.formSelect} value={form.name} onChange={update("name")} placeholder="filled in from Customer and Engine" disabled={Boolean(editing)} /></label>
-            <label style={label}>Engine
-              <select style={styles?.formSelect} value={form.engine} onChange={update("engine")} disabled={Boolean(editing)}>
-                {ENGINES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
-              </select>
-            </label>
-            <label style={label}>Direction
-              <select style={styles?.formSelect} value={form.direction} onChange={update("direction")} disabled={Boolean(editing)}>
-                <option value="pull">RunShore connects to it (pull)</option>
-                <option value="push">Customer sends to RunShore (push, coming)</option>
-              </select>
-            </label>
-            {form.direction === "pull" && (
-              <label style={label}>Location
-                <select style={styles?.formSelect} value={form.location} onChange={update("location")}>
-                  <option value="this">This machine</option>
-                  <option value="another">Another machine</option>
-                </select>
-              </label>
-            )}
-            {form.direction === "pull" && form.location === "another" && (
-              <label style={label}>Host name or IP address<input style={styles?.formSelect} value={form.host} onChange={update("host")} placeholder="for example 192.0.2.10" /></label>
-            )}
-            <label style={label}>Port<input style={styles?.formSelect} value={form.port} onChange={update("port")} inputMode="numeric" /></label>
-            {form.engine === "postgresql" && (
-              <label style={label}>Database<input style={styles?.formSelect} value={form.database} onChange={update("database")} placeholder="the application's database, for example django" autoComplete="off" /></label>
-            )}
-            <label style={label}>Monitoring account (cannot change data)<input style={styles?.formSelect} value={form.user} onChange={update("user")} autoComplete="off" /></label>
-            <label style={label}>Password<input style={styles?.formSelect} type="password" value={form.password} onChange={update("password")} autoComplete="new-password" placeholder={editing ? "leave empty to keep the current password" : ""} /></label>
-          </div>
-          <div style={{ padding: "0 12px 14px", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.6 }}>
-            {form.direction === "pull"
-              ? `RunShore tests the connection from inside its cluster${form.engine === "postgresql" ? " over TLS (a database without TLS is refused)" : ""}, checks the account cannot change data, then registers it with PMM (query examples off, so real values are not kept).${form.engine === "postgresql" ? " The account needs LOGIN and pg_monitor only." : ""}`
-              : "RunShore creates a customer agent pack. The customer runs one command on the database host; the agent connects out to RunShore over HTTPS. Their database port is never opened."}
-          </div>
-          <div style={{ padding: "10px 12px", borderTop: "1px solid #313742", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            {formError && <span style={{ color: "#F28B82", fontSize: "12px" }}>{formError}</span>}
-            <span style={{ flex: 1 }} />
-            <button type="button" style={{ ...btn, opacity: 0.6 }} title="Arrives with the backend update" onClick={() => setFormError("Find databases on this host arrives with the backend update.")}>Find databases on this host</button>
-            {editing && <button type="button" style={btn} onClick={cancelEdit}>Cancel</button>}
-            <button type="button" style={busy === "Save" ? btnWorking : btnMain} disabled={Boolean(busy)} onClick={save}>{busy === "Save" ? "Saving..." : editing ? "Save changes" : "Save"}</button>
-          </div>
-        </section>)}
+      </div>
+      {live && (
+        <div style={{ gridColumn: 2, gridRow: 1, display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
+          {live && (<CollapsibleSection id="customer.administration" collapsed={adminCollapsed} onToggle={() => setAdminCollapsed(!adminCollapsed)} style={{ ...panel, maxHeight: "calc(100svh - 260px)", overflowY: "auto" }}>
+              <div style={header}>
+                <h3 style={title}>{editing ? `Edit ${editing}` : "Add database"}</h3>
+                {editing && <span style={{ color: "#A4AAB3", fontSize: "11px" }}>Name, engine and direction stay the same</span>}
+              </div>
+              <div style={{ padding: "14px 12px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px 16px" }}>
+                <label style={label}>Customer<input style={styles?.formSelect} value={form.customer} onChange={update("customer")} placeholder="for example acme" /></label>
+                <label style={label}>Name in RunShore<input style={styles?.formSelect} value={form.name} onChange={update("name")} placeholder="filled in from Customer and Engine" disabled={Boolean(editing)} /></label>
+                <label style={label}>Engine
+                  <select style={styles?.formSelect} value={form.engine} onChange={update("engine")} disabled={Boolean(editing)}>
+                    {ENGINES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                  </select>
+                </label>
+                <label style={label}>Direction
+                  <select style={styles?.formSelect} value={form.direction} onChange={update("direction")} disabled={Boolean(editing)}>
+                    <option value="pull">RunShore connects to it (pull)</option>
+                    <option value="push">Customer sends to RunShore (push, coming)</option>
+                  </select>
+                </label>
+                {form.direction === "pull" && (
+                  <label style={label}>Location
+                    <select style={styles?.formSelect} value={form.location} onChange={update("location")}>
+                      <option value="this">This machine</option>
+                      <option value="another">Another machine</option>
+                    </select>
+                  </label>
+                )}
+                {form.direction === "pull" && form.location === "another" && (
+                  <label style={label}>Host name or IP address<input style={styles?.formSelect} value={form.host} onChange={update("host")} placeholder="for example 192.0.2.10" /></label>
+                )}
+                <label style={label}>Port<input style={styles?.formSelect} value={form.port} onChange={update("port")} inputMode="numeric" /></label>
+                {form.engine === "postgresql" && (
+                  <label style={label}>Database<input style={styles?.formSelect} value={form.database} onChange={update("database")} placeholder="the application's database, for example django" autoComplete="off" /></label>
+                )}
+                <label style={label}>Monitoring account (cannot change data)<input style={styles?.formSelect} value={form.user} onChange={update("user")} autoComplete="off" /></label>
+                <label style={label}>Password<input style={styles?.formSelect} type="password" value={form.password} onChange={update("password")} autoComplete="new-password" placeholder={editing ? "leave empty to keep the current password" : ""} /></label>
+              </div>
+              <div style={{ padding: "0 12px 14px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>
+                {form.direction === "pull" && form.engine === "sybase"
+                  ? "RunShore tests the login from this machine (FreeTDS tsql), checks the login has mon_role only (no sa_role, sso_role or oper_role), and reads whether monitoring and SSL are on in ASE. Sybase ASE is monitored by New Relic and Splunk; PMM does not support it."
+                  : form.direction === "pull"
+                  ? `RunShore tests the connection from inside its cluster over TLS (a database without TLS is refused), checks the account cannot change data, then registers it with PMM (query examples off, so real values are not kept).${form.engine === "postgresql" ? " The account needs LOGIN and pg_monitor only." : form.engine === "mongodb" ? " The account needs Percona's monitoring roles only: pmmMonitor, read on local, clusterMonitor (and directShardOperations on 8.0+)." : form.engine === "mysql" ? " The account needs SELECT, PROCESS, REPLICATION CLIENT and RELOAD only." : ""}`
+                  : "RunShore creates a customer agent pack. The customer runs one command on the database host; the agent connects out to RunShore over HTTPS. Their database port is never opened."}
+              </div>
+              <div style={{ padding: "10px 12px", borderTop: "1px solid #313742", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                {formError && <span style={{ color: "#F28B82", fontSize: "11px" }}>{formError}</span>}
+                <span style={{ flex: 1 }} />
+                <button type="button" style={{ ...btn, opacity: 0.6 }} title="Arrives with the backend update" onClick={() => setFormError("Find databases on this host arrives with the backend update.")}>Find databases on this host</button>
+                {editing && <button type="button" style={btn} onClick={cancelEdit}>Cancel</button>}
+                <button type="button" style={busy === "Save" ? btnWorking : btnMain} disabled={Boolean(busy)} onClick={save}>{busy === "Save" ? "Saving..." : editing ? "Save changes" : "Save"}</button>
+              </div>
+            </CollapsibleSection>)}
+          {registrationDrawer}
+        </div>
+      )}
     </div>
   );
 }

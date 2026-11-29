@@ -1,4 +1,7 @@
-import React from "react";
+import CollapsibleSection from "./shared/CollapsibleSection"; // runshore-collapse-panels
+import { displayName, sentenceCase } from "./shared/displayText"; // runshore-sentence-case
+import React, { useRef } from "react";
+import useFitToWindow from "./shared/useFitToWindow"; // runshore-fit-window
 
 export default function PlatformStatusPanel({
   styles,
@@ -15,6 +18,9 @@ export default function PlatformStatusPanel({
   // the top row already shows ENVIRONMENT and SCOPE.
   compact = false,
 }) {
+  // runshore-fit-window: the status list stops at the bottom of the window and scrolls inside.
+  const listRef = useRef(null);
+  const listMax = useFitToWindow(listRef);
   const dockerDatabaseRunning = containerList.some((container) => {
     const name = String(container.name || "").toLowerCase();
     const database = String(selectedDB || "").toLowerCase();
@@ -88,23 +94,23 @@ export default function PlatformStatusPanel({
       { label: "Pipeline", value: pipelineStatus ?? "READY", color: pipelineStatus === "FAILED" ? "#F28B82" : "#E5E7EB" },
     ];
     return (
-      <section
+      <CollapsibleSection id="demo.platformStatus" group="demo.left"
         aria-label="Platform status"
         style={{ ...styles.panel, display: "flex", flexDirection: "column", width: "100%", height: "auto", minHeight: 0, padding: 0, gap: 0 }}
       >
-        <header style={{ ...styles.panelHeader, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", padding: "10px 14px" }}>
-          <h3 style={{ ...styles.panelTitle, margin: 0 }}>Platform Status</h3>
-          <span style={{ color: "#A4AAB3", fontSize: "11px" }}>Live runtime and operation state</span>
+        <header style={{ ...styles.panelHeader, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+          <h3 title="Live runtime and operation state" style={{ ...styles.panelTitle, margin: 0 }}>Platform status</h3>
         </header>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: "8px", padding: "10px 12px 12px" }}>
+        {/* runshore-fit-screen: one line per item (label | value), like the Operation rows above */}
+        <div ref={listRef} style={{ display: "flex", flexDirection: "column", gap: "4px", padding: "8px 10px 10px", maxHeight: listMax, overflowY: "auto" }}>
           {items.map((item) => (
-            <div key={item.label} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "4px", padding: "9px 10px", border: "1px solid #313742", borderRadius: "6px", background: "#202630" }}>
-              <span style={{ color: "#A4AAB3", fontSize: "10px", letterSpacing: "0.06em", textTransform: "uppercase" }}>{item.label}</span>
-              <strong style={{ color: item.color, fontSize: "13px", overflowWrap: "anywhere" }}>{item.value}</strong>
+            <div key={item.label} style={{ minWidth: 0, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "6px 10px", border: "1px solid #313742", borderRadius: "6px", background: "#202630" }}>
+              <span style={{ color: "#A4AAB3", fontSize: "11px", whiteSpace: "nowrap" }}>{sentenceCase(item.label)}</span>
+              <strong style={{ color: item.color, fontSize: "11px", textAlign: "right", overflowWrap: "anywhere" }}>{displayName(item.value)}</strong>
             </div>
           ))}
         </div>
-      </section>
+      </CollapsibleSection>
     );
   }
 
@@ -126,7 +132,7 @@ export default function PlatformStatusPanel({
         <div style={styles.panelBody}>
           <div style={styles.listStack}>
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 Environment
               </span>
 
@@ -136,7 +142,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 Target
               </span>
 
@@ -146,7 +152,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 Database
               </span>
 
@@ -162,7 +168,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 DB Status
               </span>
 
@@ -178,7 +184,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 Observability
               </span>
 
@@ -194,7 +200,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 OB Status
               </span>
 
@@ -210,7 +216,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 Registration
               </span>
 
@@ -224,7 +230,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 Workload
               </span>
 
@@ -234,7 +240,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "12px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
                 Pipeline
               </span>
 

@@ -31,6 +31,9 @@ func RegisterEnvironmentControl(r *gin.Engine) {
 
 	environment := r.Group("/api/v1/environment")
 
+	// runshore-platform-gate-v1: read-only "is this scope's platform up?" (platform_state.go).
+	environment.GET("/state/:scope", platformStateHandler)
+
 	environment.POST("/deploy/:scope", func(c *gin.Context) {
 		runEnvironment("deploy", c.Param("scope"), c)
 	})

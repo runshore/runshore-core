@@ -13,13 +13,15 @@ import AssessPanel from "./AssessPanel";
 import MonitorPanel from "./MonitorPanel";
 import { DEMO_ONLY_VIEWS, OBSERVE_VIEWS } from "./observeMode";
 import { CONTEXTS } from "./dbContext";
+import { SIDE_WIDTH } from "../shared/layout";
+import { DEPTH_CSS } from "../shared/workspaceDepth"; // runshore-depth
 
 const MENU = {
   connect: { label: "Databases", live: "Add, test and register customer databases", demo: "Databases RunShore deployed" },
   discover: { label: "Discover", live: "What the database holds", demo: "What the database holds" },
   activity: { label: "Activity", live: "What the application runs", demo: "What the application runs" },
   assess: { label: "Assess", live: "The assessment report", demo: "The assessment report" },
-  monitor: { label: "Monitor", live: "Customer observability and dashboards", demo: "Observability across RunShore demo databases" },
+  monitor: { label: "Monitor", live: "Customer observability and dashboards", demo: "Observability across demo databases" },
   workload: { label: "Workload", live: "DEMO only", demo: "Generate load, then read the insights" },
   failover: { label: "Failover / PITR", live: "DEMO only", demo: "Failover, recovery and replication tests" },
 };
@@ -34,7 +36,7 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
   const panel = styles?.panel || {};
   const header = styles?.panelHeader || {};
   const title = styles?.panelTitle || {};
-  const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
+  const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
   // runshore-registration-v1: the Registration panel needs the shared pipeline callback in every workspace.
   const shared = current === "connect" ? <CustomerDatabasesPanel styles={styles} onDemoRegistrationAction={onRegistrationAction} onToolAction={onToolAction} isToolRunning={isToolRunning} />
     : current === "discover" ? <DiscoverPanel styles={styles} />
@@ -60,10 +62,9 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
         ...(fullHeight ? { height: "calc(100svh - 190px)", minHeight: "420px", overflow: "hidden" } : {}),
       }}
     >
-      <nav aria-label={`${live ? "LIVE" : "DEMO"} menu`} style={{ flex: "0 0 220px", width: "220px", minWidth: "190px", maxWidth: "240px", display: "flex", flexDirection: "column", gap: "6px", minHeight: 0, overflowY: fullHeight ? "auto" : "visible" }}>
-        <div style={{ fontSize: "12px", letterSpacing: "0.08em", textTransform: "uppercase", color: ctx.fg, padding: "0 4px 4px" }}>
-          {live ? "CUSTOMER" : "DEMO"}
-        </div>
+      <nav aria-label={`${live ? "LIVE" : "DEMO"} menu`} style={{ flex: `0 0 ${SIDE_WIDTH}px`, width: `${SIDE_WIDTH}px`, minWidth: `${SIDE_WIDTH}px`, maxWidth: `${SIDE_WIDTH}px`, display: "flex", flexDirection: "column", gap: "6px", minHeight: 0, overflowY: fullHeight ? "auto" : "visible" }}>
+        {/* runshore-menu-no-label: no workspace label here -- the menu's colour shows the workspace, and
+            the menu's first card lines up with the first panel on the right. */}
         {OBSERVE_VIEWS.map((id) => {
           const on = id === current;
           const lock = live && DEMO_ONLY_VIEWS.includes(id);
@@ -78,39 +79,43 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
                 border: `1px solid ${on ? ctx.border : "#313742"}`,
                 background: on ? ctx.bg : "#22252F",
                 color: lock ? "#6B7280" : on ? ctx.fg : "#E3E7EC",
-                fontFamily: "var(--font-sans)", fontSize: "12px",
+                fontFamily: "var(--font-sans)", fontSize: "11px",
               }}
             >
-              <div style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>{MENU[id].label}{lock ? " (locked)" : ""}</div>
+              <div style={{ fontWeight: 600, fontSize: "12px" }}>{MENU[id].label}{lock ? " (locked)" : ""}</div>
               <div style={{ color: lock ? "#6B7280" : "#A4AAB3", marginTop: "2px" }}>{live ? MENU[id].live : MENU[id].demo}</div>
             </button>
           );
         })}
-        <div style={{ marginTop: "8px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.6 }}>
+        <div style={{ marginTop: "8px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>
           {live
             ? "Customer-owned databases. RunShore does not deploy, load, fail over or destroy customer databases."
             : "RunShore demo environments. Every action is available here: deploy, workload, failover / PITR, assess, monitor."}
         </div>
       </nav>
 
-      <div style={{ flex: "1 1 0", minWidth: 0, minHeight: 0, height: fullHeight ? "100%" : "auto", overflow: fullHeight ? "hidden" : "visible" }}>
+      <style>{DEPTH_CSS}</style>
+      {/* runshore-depth: everything beside the menu ends level with the bottom of the menu (Activity in CUSTOMER keeps its full-screen layout) */}
+      <div className={fullHeight ? undefined : "rs-depth-area"} style={fullHeight ? { flex: "1 1 0", minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden" } : undefined}>
+        <div className={fullHeight ? undefined : "rs-depth-fill"} style={fullHeight ? { height: "100%" } : undefined}>
         {locked ? (
           <section style={panel}>
             <div style={header}>
               <h3 style={title}>{MENU[current].label}</h3>
-              <span style={{ color: "#A4AAB3", fontSize: "12px" }}>DEMO only</span>
+              <span style={{ color: "#A4AAB3", fontSize: "11px" }}>DEMO only</span>
             </div>
-            <div style={{ padding: "14px 12px", color: "#C9CED5", fontSize: "12px", lineHeight: 1.8 }}>
+            <div style={{ padding: "14px 12px", color: "#C9CED5", fontSize: "11px", lineHeight: 1.8 }}>
               <p style={{ margin: "0 0 10px" }}>{MENU[current].label} changes databases, so it is only available for RunShore's own demo databases.</p>
               <button type="button" style={btn} onClick={() => onWorldChange && onWorldChange("build", current)}>Open in DEMO</button>
             </div>
           </section>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, minHeight: 0, height: fullHeight ? "100%" : "auto", overflow: fullHeight ? "hidden" : "visible" }}>
+          <div className="rs-depth-stack" style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, minHeight: 0, height: fullHeight ? "100%" : "auto", overflow: fullHeight ? "hidden" : "visible" }}>
             {embeds ? null : shared}
             {demoExtra}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

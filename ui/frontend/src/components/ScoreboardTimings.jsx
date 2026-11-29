@@ -62,7 +62,7 @@ function Toggle({ items, value, onPick }) {
           style={{
             height: "26px", padding: "0 10px", border: 0, borderLeft: i ? `1px solid ${C.border}` : 0, margin: 0,
             background: key === value ? C.on : "transparent", color: key === value ? C.text : C.muted,
-            fontFamily: "inherit", fontSize: "11px", letterSpacing: "0.05em", textTransform: "uppercase",
+            fontFamily: "inherit", fontSize: "10px", letterSpacing: "0.05em", textTransform: "uppercase",
             fontWeight: key === value ? 600 : 400, cursor: "pointer",
           }}
         >
@@ -90,7 +90,7 @@ function Cell({ t, isFastest }) {
       title={tip || undefined}
       style={{ display: "inline-block", minWidth: "104px", padding: "4px 6px", borderRadius: "6px", border: `1px solid ${isFastest ? C.pass : "transparent"}` }}
     >
-      <div style={{ fontSize: "13px", fontWeight: "bold", color: pass ? (slow ? C.slow : C.pass) : t.latest_not_started ? C.muted : C.fail }}>
+      <div style={{ fontSize: "12px", fontWeight: "bold", color: pass ? (slow ? C.slow : C.pass) : t.latest_not_started ? C.muted : C.fail }}>
         {big}
       </div>
       {t.latest_untimed && <div style={{ fontSize: "10px", color: C.dim }}>no time recorded</div>}
@@ -126,7 +126,7 @@ function Panel({ title, sub, children, right }) {
     <div style={{ border: `1px solid ${C.border}`, borderRadius: "4px", padding: "10px 12px", minWidth: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "8px", marginBottom: "8px" }}>
         <div>
-          <div style={{ color: C.text, fontSize: "11px", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>{title}</div>
+          <div style={{ color: C.text, fontSize: "10px", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>{title}</div>
           {sub && <div style={{ color: C.dim, fontSize: "10px", marginTop: "2px" }}>{sub}</div>}
         </div>
         {right}
@@ -157,11 +157,11 @@ function PassRate({ rows, focus, onFocus }) {
           <button key={r.db} type="button" onClick={() => onFocus(r.db)}
             title={`${r.name}: ${r.passed} of ${r.ran} runs passed${r.notStarted ? `, ${r.notStarted} did not start` : ""}${r.load ? `, ${r.load} under load` : ""}`}
             style={{ display: "grid", gridTemplateColumns: "84px 1fr 92px", alignItems: "center", gap: "8px", width: "100%", background: "none", border: 0, padding: "3px 0", cursor: "pointer", opacity: focus && focus !== r.db ? 0.45 : 1, fontFamily: "inherit" }}>
-            <span style={{ color: C.text, fontSize: "11px", textAlign: "left" }}>{r.name}</span>
+            <span style={{ color: C.text, fontSize: "10px", textAlign: "left" }}>{r.name}</span>
             <span style={{ height: "12px", background: "rgba(255,255,255,0.06)", borderRadius: "0 4px 4px 0", overflow: "hidden" }}>
               <span style={{ display: "block", height: "100%", width: `${pct}%`, background: DB_COLOR[r.db], borderRadius: "0 4px 4px 0" }} />
             </span>
-            <span style={{ color: C.text, fontSize: "11px", textAlign: "right", whiteSpace: "nowrap" }}>
+            <span style={{ color: C.text, fontSize: "10px", textAlign: "right", whiteSpace: "nowrap" }}>
               {r.ran ? `${Math.round(pct)}%` : "—"} <span style={{ color: C.dim }}>{r.ran ? `${r.passed}/${r.ran}` : ""}</span>
             </span>
           </button>
@@ -225,7 +225,7 @@ function Trend({ tests, platforms, cell, focus, onFocus }) {
   return (
     <Panel title="Trend" sub="every timed run (last 40 per database): × failed · ○ under load">
       <div style={{ marginBottom: "6px" }}>{pick}</div>
-      {series.length === 0 ? <div style={{ color: C.dim, fontSize: "11px", padding: "30px 0", textAlign: "center" }}>No timed runs of this test on this scope.</div> : (
+      {series.length === 0 ? <div style={{ color: C.dim, fontSize: "10px", padding: "30px 0", textAlign: "center" }}>No timed runs of this test on this scope.</div> : (
         <>
           <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Run times over time, ${test}`} onMouseLeave={() => setHover(null)} style={{ display: "block" }}>
             {[0, 0.5, 1].map((f) => (
@@ -281,14 +281,14 @@ export default function ScoreboardTimings({ scoreboard, scopes }) {
 
   if (anyData("all").length === 0) {
     return (
-      <div style={{ color: C.muted, padding: "12px 0", fontSize: "11px" }}>
+      <div style={{ color: C.muted, padding: "12px 0", fontSize: "10px" }}>
         TIMINGS: no test runs yet. They appear after the first PITR, failover or replication run.
       </div>
     );
   }
 
   const scope = withData.includes(picked) ? picked : withData.includes("kubernetes") ? "kubernetes" : withData[0];
-  const th = { padding: "8px 6px", borderBottom: `1px solid ${C.border}`, fontSize: "11px", textAlign: "center", color: C.muted, fontWeight: "bold" };
+  const th = { padding: "8px 6px", borderBottom: `1px solid ${C.border}`, fontSize: "10px", textAlign: "center", color: C.muted, fontWeight: "bold" };
   const td = { padding: "6px", borderBottom: `1px solid ${C.border}`, textAlign: "center", verticalAlign: "top" };
   const totals = platforms.reduce((a, p) => {
     for (const [test] of TESTS) {
@@ -362,7 +362,7 @@ export default function ScoreboardTimings({ scoreboard, scopes }) {
               const fastest = typicals.length > 1 ? Math.min(...typicals) : null;
               return (
                 <tr key={test}>
-                  <td style={{ ...td, textAlign: "left", color: C.text, fontSize: "11px", verticalAlign: "middle" }}>{label}</td>
+                  <td style={{ ...td, textAlign: "left", color: C.text, fontSize: "10px", verticalAlign: "middle" }}>{label}</td>
                   {platforms.map((p) => {
                     const t = cellFor(p, win, scope, test);
                     const everRun = cellFor(p, "all", scope, test);

@@ -25,6 +25,7 @@ warn() { echo "CHECK WARN $*"; }
 fail() { echo "CHECK FAIL $*"; FAILS=$((FAILS+1)); }
 show() { echo "  + $*"; }
 finish() { [ "$FAILS" -eq 0 ] && echo "RESULT=OK" || echo "RESULT=FAIL"; exit 0; }
+. "$R/observability/lib/customer_db_where.sh"   # runshore-cdb-where-v1: shared "where the check runs" (all engines, all tools)
 
 for v in CDB_NAME CDB_CUSTOMER CDB_LOCATION CDB_PORT CDB_USER CDB_SECRET_FILE; do
   [ -n "${!v:-}" ] || { fail "missing input $v"; finish; }
@@ -124,14 +125,8 @@ else
 fi
 echo "ADDRESS $HOST:$CDB_PORT"
 
-# ---- password -------------------------------------------------------------------------------
-if [ ! -e "$CDB_SECRET_FILE" ]; then
-  fail "the stored password file is missing ($(basename "$(dirname "$CDB_SECRET_FILE")")/$(basename "$CDB_SECRET_FILE")). Use Edit to enter the password again."; finish
-elif [ ! -r "$CDB_SECRET_FILE" ]; then
-  fail "the stored password file exists but user $(id -un) cannot read it. Use Edit to enter the password again."; finish
-fi
-PASS="$(sed -n 's/^CUSTOMER_DB_PASS_B64=//p' "$CDB_SECRET_FILE" | head -1 | base64 --decode 2>/dev/null)"
-[ -n "$PASS" ] || { fail "the stored password cannot be read. Remove and add the database again."; finish; }
+# ---- password -------------------------------------------------------------------------
+cdb_read_password "$CDB_SECRET_FILE" || finish
 
 # ---- 1. network, from inside the cluster -------------------------------------------------------
 show "kubectl exec $POD -c $PMM_CTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
@@ -142,26 +137,15 @@ else
   finish
 fi
 
-# ---- 2. client: psql in the PMM pod (same network path as PMM), else this host's psql -------------
-SQL_WHERE=""
-if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- sh -c 'command -v psql' >/dev/null 2>&1; then SQL_WHERE=pod
-elif command -v psql >/dev/null 2>&1; then SQL_WHERE=host; fi
-SQL_HOST="$HOST"
-if [ "$SQL_WHERE" = host ] && [[ "$HOST" =~ ^([a-z0-9-]+)\.([a-z0-9-]+)\.svc(\.cluster\.local)?$ ]]; then
-  show "kubectl get svc ${BASH_REMATCH[1]} -n ${BASH_REMATCH[2]} -o jsonpath={.spec.clusterIP}   (cluster name -> cluster IP for this host's client)"
-  CIP="$(kubectl get svc "${BASH_REMATCH[1]}" -n "${BASH_REMATCH[2]}" -o jsonpath='{.spec.clusterIP}' 2>/dev/null)"
-  if [[ "$CIP" =~ ^[0-9.]+$ ]]; then SQL_HOST="$CIP"; else warn "could not find the cluster IP of $HOST; trying the name"; fi
-fi
+# ---- 2. client ------------------------------------------------------------------------------------
+# runshore-cdb-where-v1: psql runs at the first place that has it (observability/lib/customer_db_where.sh):
+# the PMM server pod, another pod in the cluster, then this host; the network check is repeated from there.
+cdb_choose_place psql "$HOST"
+SQL_WHERE="$CDB_PLACE"; SQL_HOST="$CDB_ADDR"
+if [ -n "$SQL_WHERE" ]; then cdb_net_check "$HOST" "$CDB_PORT" || finish; fi
 # qd <database> "<sql>": one value per line. TLS required (sslmode=require). The password goes in on stdin.
 qd() {
-  local conn
-  if [ "$SQL_WHERE" = pod ]; then
-    conn="host=$HOST port=$CDB_PORT dbname=$1 user=$CDB_USER sslmode=require connect_timeout=5 application_name=runshore"
-    printf '%s\n' "$PASS" | kubectl exec -i -n "$NS" "$POD" -c "$PMM_CTR" -- sh -c 'IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql "$0" -X -q -At -v ON_ERROR_STOP=1 -c "$1"' "$conn" "$2"
-  else
-    conn="host=$SQL_HOST port=$CDB_PORT dbname=$1 user=$CDB_USER sslmode=require connect_timeout=5 application_name=runshore"
-    printf '%s\n' "$PASS" | sh -c 'IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql "$0" -X -q -At -v ON_ERROR_STOP=1 -c "$1"' "$conn" "$2"
-  fi
+  cdb_run PGPASSWORD psql "host=$SQL_HOST port=$CDB_PORT dbname=$1 user=$CDB_USER sslmode=require connect_timeout=5 application_name=runshore" -X -q -At -v ON_ERROR_STOP=1 -c "$2"
 }
 q() { qd "$DB" "$1"; }
 # JSON results on one line (json_agg puts line breaks between elements; the backend reads one line).
@@ -173,7 +157,7 @@ if [ -z "$SQL_WHERE" ]; then
   fail "No PostgreSQL client here (psql) and none in the PMM pod: install postgresql-client."
   finish
 fi
-show "psql \"host=$SQL_HOST port=$CDB_PORT dbname=$DB user=$CDB_USER sslmode=require\" -c 'SELECT version()'   (from the $SQL_WHERE; password on stdin, not shown)"
+show "psql \"host=$SQL_HOST port=$CDB_PORT dbname=$DB user=$CDB_USER sslmode=require\" -c 'SELECT version()'   (from $CDB_PLACE_TEXT; password on stdin, not shown)"
 if V="$(q "SELECT current_setting('server_version')" 2>&1)" && [ -n "$V" ]; then
   pass "Login: $CDB_USER accepted on database $DB (PostgreSQL $V)"
 else
@@ -396,23 +380,31 @@ fi
 [ -n "$PGSS_DB" ] || warn "Registering without pg_stat_statements: PMM shows metrics but no Query Analytics"
 pmm_auth
 HELP="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add postgresql --help 2>&1)"
-QX=""; printf '%s' "$HELP" | grep -q -- '--disable-queryexamples' && QX="--disable-queryexamples"
+# runshore-qx-v1: "--disable-queryexamples" or "--[no-]disable-queryexamples" (version-dependent); accept both.
+show "pmm-admin add postgresql --help | grep -i queryexamples   (can this PMM keep real values out?)"
+printf '%s\n' "$HELP" | grep -i 'queryexamples' | sed 's/^ */    /' | head -3
+QX=""; printf '%s' "$HELP" | grep -qE -- '--(\[no-\])?disable-queryexamples' && QX="--disable-queryexamples"
 # TLS for PMM's own connection too: encrypted; certificate not verified until a CA is supplied.
-TLSF=(); printf '%s' "$HELP" | grep -q -- '--tls ' && TLSF+=(--tls); printf '%s' "$HELP" | grep -q -- '--tls-skip-verify' && TLSF+=(--tls-skip-verify)
+# runshore-pg-tls-v1: pmm-admin prints the flag as "--tls" or "--[no-]tls" (version-dependent); accept both.
+show "pmm-admin add postgresql --help | grep -i tls   (TLS options this PMM offers)"
+printf '%s\n' "$HELP" | grep -iE -- '--(\[no-\])?tls' | sed 's/^ */    /' | head -8
+TLSF=()
+printf '%s' "$HELP" | grep -qE -- '--(\[no-\])?tls([[:space:]=]|$)' && TLSF+=(--tls)
+printf '%s' "$HELP" | grep -qE -- '--(\[no-\])?tls-skip-verify' && TLSF+=(--tls-skip-verify)
 show "pmm-admin remove postgresql $SVC   (clean start)"
 kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin remove postgresql --server-url="$PMM_URL" --server-insecure-tls "$SVC" >/dev/null 2>&1 || true
 show "pmm-admin add postgresql --service-name=$SVC --host=$HOST --port=$CDB_PORT --username=$CDB_USER --password=<stored> --database=${PGSS_DB:-$DB} --query-source=pgstatements ${QX:+$QX }${TLSF[*]} --environment=$PMM_ENV --custom-labels=customer=$LABEL_CUSTOMER,engine=postgresql,k8s=false,source=runshore-observe"
 OUT="$(kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- pmm-admin add postgresql --server-url="$PMM_URL" --server-insecure-tls \
         --service-name="$SVC" --host="$HOST" --port="$CDB_PORT" --username="$CDB_USER" --password="$PASS" \
-        --database="${PGSS_DB:-$DB}" --query-source=pgstatements ${QX:+"$QX"} "${TLSF[@]}" --environment="$PMM_ENV" \
+        --database="${PGSS_DB:-$DB}" --query-source=pgstatements ${QX:+"$QX"} ${TLSF[@]+"${TLSF[@]}"} --environment="$PMM_ENV" \
         --custom-labels="customer=$LABEL_CUSTOMER,engine=postgresql,k8s=false,source=runshore-observe" 2>&1)"
-printf '%s\n' "$OUT" | grep -vi password | sed 's/^/    /' | head -6
+cdb_masked "$OUT" | sed 's/^/    /' | head -12   # runshore-cdb-mask-v1: mask, never drop lines
 if printf '%s' "$OUT" | grep -qi 'added\|Service ID' && in_pmm; then
   pass "Registered in PMM as $SVC (environment $PMM_ENV, customer=$LABEL_CUSTOMER)"
   if [ "${#TLSF[@]}" -gt 0 ]; then pass "PMM connects with TLS"; else warn "This PMM has no TLS option for PostgreSQL: PMM's own connection may not be encrypted"; fi
   if [ -n "$QX" ]; then pass "Query examples are off: PMM keeps statement shapes, not real values"
   else warn "This PMM cannot switch off query examples: Query Analytics may keep real values from statements"; fi
 else
-  fail "PMM did not accept $SVC: $(printf '%s\n' "$OUT" | grep -vi password | tail -1)"
+  fail "PMM did not accept $SVC: $(cdb_reason "$OUT")"
 fi
 finish

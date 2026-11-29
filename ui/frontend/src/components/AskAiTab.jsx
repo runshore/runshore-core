@@ -329,7 +329,7 @@ export default function AskAiTab({ domainScope }) {
     <div
       style={{
         fontFamily: MONO,
-        fontSize: "12px",
+        fontSize: "11px",
         display: "flex",
         flexDirection: "column",
         height: "100%",
@@ -341,7 +341,7 @@ export default function AskAiTab({ domainScope }) {
       <div
         style={{
           color: "#A4AAB3",
-          fontSize: "11px",
+          fontSize: "10px",
           marginBottom: "8px",
           display: "flex",
           justifyContent: "space-between",
@@ -526,7 +526,7 @@ export default function AskAiTab({ domainScope }) {
                     padding: 0,
                     color: c.id === chatId ? "#93C5FD" : "#F9FAFB",
                     fontFamily: MONO,
-                    fontSize: "11px",
+                    fontSize: "10px",
                     cursor: "pointer",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -570,7 +570,7 @@ export default function AskAiTab({ domainScope }) {
             borderRadius: "4px",
             padding: "8px",
             fontFamily: MONO,
-            fontSize: "12px",
+            fontSize: "11px",
           }}
         />
         <button
@@ -584,7 +584,7 @@ export default function AskAiTab({ domainScope }) {
             borderRadius: "4px",
             padding: "0 16px",
             fontFamily: MONO,
-            fontSize: "11px",
+            fontSize: "10px",
             fontWeight: 700,
             cursor: loading || !input.trim() ? "default" : "pointer",
           }}

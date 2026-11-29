@@ -49,7 +49,7 @@ function inline(text, keyBase) {
     const tok = m[0];
     const k = `${keyBase}-${i++}`;
     if (tok.startsWith("`")) {
-      out.push(<code key={k} style={{ fontFamily: MONO, fontSize: "11.5px", background: C.code, border: `1px solid ${C.border}`, borderRadius: "3px", padding: "0 4px" }}>{tok.slice(1, -1)}</code>);
+      out.push(<code key={k} style={{ fontFamily: MONO, fontSize: "10.5px", background: C.code, border: `1px solid ${C.border}`, borderRadius: "3px", padding: "0 4px" }}>{tok.slice(1, -1)}</code>);
     } else if (tok.startsWith("**")) {
       out.push(<strong key={k} style={{ color: C.text }}>{tok.slice(2, -2)}</strong>);
     } else if (tok.startsWith("[")) {
@@ -128,12 +128,12 @@ function Markdown({ text, env }) {
       i++;
       while (i < lines.length && !lines[i].trim().startsWith("```")) body.push(lines[i++]);
       i++;
-      blocks.push(<pre key={k++} style={{ fontFamily: MONO, fontSize: "11.5px", background: C.code, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "8px 10px", overflowX: "auto", whiteSpace: "pre", margin: "6px 0 10px" }}>{body.join("\n")}</pre>);
+      blocks.push(<pre key={k++} style={{ fontFamily: MONO, fontSize: "10.5px", background: C.code, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "8px 10px", overflowX: "auto", whiteSpace: "pre", margin: "6px 0 10px" }}>{body.join("\n")}</pre>);
       continue;
     }
     const h = /^(#{1,4})\s+(.*)$/.exec(t);
     if (h) {
-      const size = { 1: "16px", 2: "14px", 3: "13px", 4: "12px" }[h[1].length];
+      const size = { 1: "15px", 2: "13px", 3: "12px", 4: "11px" }[h[1].length];
       blocks.push(<div key={k++} style={{ fontSize: size, fontWeight: 600, color: C.text, margin: h[1].length === 1 ? "0 0 8px" : "14px 0 6px" }}>{inline(h[2], `h${k}`)}</div>);
       i++;
       continue;
@@ -146,7 +146,7 @@ function Markdown({ text, env }) {
       const [head, ...rest] = body;
       blocks.push(
         <div key={k++} style={{ overflowX: "auto", margin: "6px 0 10px" }}>
-          <table style={{ borderCollapse: "collapse", fontSize: "11.5px" }}>
+          <table style={{ borderCollapse: "collapse", fontSize: "10.5px" }}>
             <thead><tr>{cells(head || "").map((c, n) => <th key={n} style={{ textAlign: "left", color: C.text, borderBottom: `1px solid ${C.border}`, padding: "4px 10px 4px 0", fontWeight: 600 }}>{inline(c, `th${k}-${n}`)}</th>)}</tr></thead>
             <tbody>{rest.map((r, rn) => <tr key={rn}>{cells(r).map((c, n) => <td key={n} style={{ borderBottom: `1px solid ${C.border}`, padding: "4px 10px 4px 0", verticalAlign: "top" }}>{inline(c, `td${k}-${rn}-${n}`)}</td>)}</tr>)}</tbody>
           </table>
@@ -211,19 +211,19 @@ async function askTutor({ message, history, learn }) {
   }
 }
 
-const smallBtn = (on) => ({ background: on ? C.sel : "transparent", color: on ? C.text : C.muted, border: `1px solid ${on ? C.accent : C.border}`, borderRadius: "4px", padding: "3px 9px", fontFamily: SANS, fontSize: "11.5px", cursor: "pointer" });
-const actionBtn = { background: "#263244", color: C.text, border: `1px solid ${C.accent}`, borderRadius: "4px", padding: "5px 11px", fontFamily: SANS, fontSize: "12px", cursor: "pointer" };
+const smallBtn = (on) => ({ background: on ? C.sel : "transparent", color: on ? C.text : C.muted, border: `1px solid ${on ? C.accent : C.border}`, borderRadius: "4px", padding: "3px 9px", fontFamily: SANS, fontSize: "10.5px", cursor: "pointer" });
+const actionBtn = { background: "#263244", color: C.text, border: `1px solid ${C.accent}`, borderRadius: "4px", padding: "5px 11px", fontFamily: SANS, fontSize: "11px", cursor: "pointer" };
 const section = { borderTop: `1px solid ${C.border}`, marginTop: "16px", paddingTop: "10px" };
-const sectionTitle = { fontSize: "12px", letterSpacing: "0.06em", textTransform: "uppercase", color: C.faint, marginBottom: "8px" };
+const sectionTitle = { fontSize: "11px", letterSpacing: "0.06em", textTransform: "uppercase", color: C.faint, marginBottom: "8px" };
 
 function Citations({ items, webSearch }) {
   if (!items || !items.length) {
     return webSearch === "off" || webSearch === "unavailable"
-      ? <div style={{ color: C.faint, fontSize: "10.5px", marginTop: "4px" }}>Web search is {webSearch}; links in the answer come from the lesson's references or the model.</div>
+      ? <div style={{ color: C.faint, fontSize: "10px", marginTop: "4px" }}>Web search is {webSearch}; links in the answer come from the lesson's references or the model.</div>
       : null;
   }
   return (
-    <div style={{ color: C.muted, fontSize: "10.5px", marginTop: "6px" }}>
+    <div style={{ color: C.muted, fontSize: "10px", marginTop: "6px" }}>
       From the web:{" "}
       {items.map((c, i) => <span key={c.url}>{i > 0 && " · "}{link(c.url, c.title || c.url, c.url)}</span>)}
     </div>
@@ -254,7 +254,7 @@ function Quiz({ lesson, onScore }) {
               </label>
             );
           })}
-          {checked && <div style={{ color: C.muted, fontSize: "11.5px", margin: "3px 0 0 20px" }}>{inline(q.explanation, `x${q.id}`)}</div>}
+          {checked && <div style={{ color: C.muted, fontSize: "10.5px", margin: "3px 0 0 20px" }}>{inline(q.explanation, `x${q.id}`)}</div>}
         </div>
       ))}
       {!checked ? (
@@ -302,13 +302,13 @@ function Exercises({ lesson, env }) {
               onChange={(e) => setAnswers((p) => ({ ...p, [ex.id]: e.target.value }))}
               placeholder="Your answer: commands, output and explanation. Do not paste passwords or keys."
               rows={4}
-              style={{ width: "100%", boxSizing: "border-box", background: C.code, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "6px 8px", fontFamily: MONO, fontSize: "11.5px", resize: "vertical" }}
+              style={{ width: "100%", boxSizing: "border-box", background: C.code, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "6px 8px", fontFamily: MONO, fontSize: "10.5px", resize: "vertical" }}
             />
             <div style={{ display: "flex", gap: "8px", alignItems: "center", marginTop: "4px" }}>
               <button type="button" style={actionBtn} disabled={busy !== "" || !(answers[ex.id] || "").trim()} onClick={() => check(ex)}>
                 {busy === ex.id ? "Ask AI is checking..." : "Check my answer with Ask AI"}
               </button>
-              <span style={{ color: C.faint, fontSize: "10.5px" }}>Ask AI explains what is right, what is missing and why.</span>
+              <span style={{ color: C.faint, fontSize: "10px" }}>Ask AI explains what is right, what is missing and why.</span>
             </div>
             {r && (
               <div style={{ marginTop: "8px", padding: "8px 10px", border: `1px solid ${C.border}`, borderRadius: "4px", background: "#1D2029" }}>
@@ -365,11 +365,11 @@ function LessonTutor({ lesson, env }) {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") send(input); }}
           placeholder={`Ask about "${lesson.title}" (${env === "compare" ? "macOS and Linux" : ENV_LABEL[env]})`}
-          style={{ flex: 1, background: C.code, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "6px 9px", fontFamily: SANS, fontSize: "12px", outline: "none" }}
+          style={{ flex: 1, background: C.code, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "6px 9px", fontFamily: SANS, fontSize: "11px", outline: "none" }}
         />
         <button type="button" style={actionBtn} disabled={busy || !input.trim()} onClick={() => send(input)}>Ask</button>
       </div>
-      <div style={{ color: C.faint, fontSize: "10.5px", marginTop: "4px" }}>Ask AI is read-only: it explains and checks, it never changes your systems. Answers cite official documentation.</div>
+      <div style={{ color: C.faint, fontSize: "10px", marginTop: "4px" }}>Ask AI is read-only: it explains and checks, it never changes your systems. Answers cite official documentation.</div>
     </div>
   );
 }
@@ -395,7 +395,7 @@ function EnvBanner({ body, env, container }) {
     text = `Showing ${ENV_LABEL[env]}: ${n} section${n === 1 ? "" : "s"} below ${n === 1 ? "is" : "are"} for ${ENV_LABEL[env]} (marked ${ENV_LABEL[env].toUpperCase()}). The rest of the lesson is the same for both unless it says otherwise.`;
   }
   return (
-    <div role="status" aria-live="polite" style={{ display: "flex", gap: "10px", alignItems: "center", margin: "10px 0 0", padding: "6px 10px", border: `1px solid ${C.border}`, borderLeft: `2px solid ${env === "linux" ? "#F59E0B" : env === "compare" ? C.link : "#A78BFA"}`, borderRadius: "4px", background: "#1D2029", color: C.muted, fontSize: "11.5px" }}>
+    <div role="status" aria-live="polite" style={{ display: "flex", gap: "10px", alignItems: "center", margin: "10px 0 0", padding: "6px 10px", border: `1px solid ${C.border}`, borderLeft: `2px solid ${env === "linux" ? "#F59E0B" : env === "compare" ? C.link : "#A78BFA"}`, borderRadius: "4px", background: "#1D2029", color: C.muted, fontSize: "10.5px" }}>
       <style>{ENV_FLASH_CSS}</style>
       <span style={{ flex: 1 }}>{text}</span>
       {mac + linux > 0 && <button type="button" style={smallBtn(false)} onClick={goFirst}>Go to first &rsaquo;</button>}
@@ -426,9 +426,9 @@ function LessonView({ id, env, progress, onProgress, onOpen }) {
   if (!lesson) return <div style={{ color: C.faint }}>Loading...</div>;
   return (
     <div ref={top}>
-      <div style={{ color: C.faint, fontSize: "11px", marginBottom: "4px" }}>{lesson.area_title} &rsaquo; {lesson.subject_title}</div>
-      <div style={{ fontSize: "16px", fontWeight: 600, color: C.text }}>{lesson.title}</div>
-      <div style={{ color: C.faint, fontSize: "11px", margin: "3px 0 10px" }}>
+      <div style={{ color: C.faint, fontSize: "10px", marginBottom: "4px" }}>{lesson.area_title} &rsaquo; {lesson.subject_title}</div>
+      <div style={{ fontSize: "15px", fontWeight: 600, color: C.text }}>{lesson.title}</div>
+      <div style={{ color: C.faint, fontSize: "10px", margin: "3px 0 10px" }}>
         {lesson.level} &middot; about {lesson.minutes} min
         {lesson.environments.length > 0 && <> &middot; showing {env === "compare" ? "macOS and Linux" : ENV_LABEL[env]}</>}
         {state && <> &middot; <span style={{ color: state.status === "completed" ? C.ok : state.status === "review" ? C.warn : C.muted }}>{state.status}</span></>}
@@ -457,7 +457,7 @@ function LessonView({ id, env, progress, onProgress, onOpen }) {
           {lesson.references.map((r) => (
             <li key={r.url} style={{ margin: "3px 0" }}>
               {link(r.url, r.title, r.url)} <span style={{ color: C.faint }}>&mdash; {r.owner}</span>
-              {r.note && <div style={{ color: C.faint, fontSize: "11px" }}>{inline(r.note, `rn${r.url}`)}</div>}
+              {r.note && <div style={{ color: C.faint, fontSize: "10px" }}>{inline(r.note, `rn${r.url}`)}</div>}
             </li>
           ))}
         </ul>
@@ -481,8 +481,8 @@ function LessonView({ id, env, progress, onProgress, onOpen }) {
         {lesson.previous && <button type="button" style={smallBtn(false)} onClick={() => onOpen(lesson.previous)}>&lsaquo; Previous</button>}
         {lesson.next && <button type="button" style={actionBtn} onClick={() => onOpen(lesson.next)}>Next lesson &rsaquo;</button>}
       </div>
-      {state && state.quiz_score !== undefined && <div style={{ color: C.faint, fontSize: "11px", marginTop: "4px" }}>Last quiz: {state.quiz_score} of {state.quiz_total}</div>}
-      {saveError && <div style={{ color: C.warn, fontSize: "11px", marginTop: "4px" }}>{saveError}</div>}
+      {state && state.quiz_score !== undefined && <div style={{ color: C.faint, fontSize: "10px", marginTop: "4px" }}>Last quiz: {state.quiz_score} of {state.quiz_total}</div>}
+      {saveError && <div style={{ color: C.warn, fontSize: "10px", marginTop: "4px" }}>{saveError}</div>}
     </div>
   );
 }
@@ -530,7 +530,7 @@ function LessonsView() {
     const st = progress.lessons[id] && progress.lessons[id].status;
     return st === "completed" ? { t: "✓", c: C.ok } : st === "review" ? { t: "↻", c: C.warn } : st === "started" ? { t: "•", c: C.accent } : { t: "", c: C.faint };
   };
-  const rowStyle = (on) => ({ display: "flex", gap: "6px", width: "100%", textAlign: "left", background: on ? C.sel : "transparent", border: "none", borderLeft: `2px solid ${on ? C.accent : "transparent"}`, color: on ? C.text : C.muted, padding: "4px 8px 4px 18px", cursor: "pointer", fontFamily: SANS, fontSize: "12px", lineHeight: 1.35 });
+  const rowStyle = (on) => ({ display: "flex", gap: "6px", width: "100%", textAlign: "left", background: on ? C.sel : "transparent", border: "none", borderLeft: `2px solid ${on ? C.accent : "transparent"}`, color: on ? C.text : C.muted, padding: "4px 8px 4px 18px", cursor: "pointer", fontFamily: SANS, fontSize: "11px", lineHeight: 1.35 });
 
   if (loadError) return <div style={{ color: C.warn, padding: "12px 0" }}>{loadError}</div>;
   if (!areas) return <div style={{ color: C.faint }}>Loading lessons...</div>;
@@ -539,13 +539,13 @@ function LessonsView() {
       <div style={{ width: "34%", minWidth: "230px", position: "relative", borderRight: `1px solid ${C.border}` }}>
         <div style={{ position: "absolute", inset: 0, overflowY: "auto", paddingRight: "6px" }}>
           <div style={{ display: "flex", gap: "4px", alignItems: "center", padding: "2px 8px 8px" }} role="group" aria-label="Command-line environment">
-            <span style={{ color: C.faint, fontSize: "11px", marginRight: "4px", whiteSpace: "nowrap" }}>Examples for</span>
+            <span style={{ color: C.faint, fontSize: "10px", marginRight: "4px", whiteSpace: "nowrap" }}>Examples for</span>
             {ENVS.map((e) => <button key={e.id} type="button" aria-pressed={env === e.id} style={smallBtn(env === e.id)} onClick={() => setEnv(e.id)}>{e.label}</button>)}
           </div>
-          <div style={{ color: C.faint, fontSize: "11px", padding: "0 8px 8px" }}>{totals.done} of {totals.all} lessons completed</div>
+          <div style={{ color: C.faint, fontSize: "10px", padding: "0 8px 8px" }}>{totals.done} of {totals.all} lessons completed</div>
           {areas.map((a) => (
             <div key={a.id} style={{ marginBottom: "10px" }}>
-              <div style={{ color: C.text, fontSize: "11px", letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 8px" }} title={a.summary}>{a.title}</div>
+              <div style={{ color: C.text, fontSize: "10px", letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 8px" }} title={a.summary}>{a.title}</div>
               {a.subjects.map((s) => {
                 const key = `${a.id}/${s.id}`;
                 const isOpen = !!openSubjects[key];
@@ -556,20 +556,20 @@ function LessonsView() {
                       type="button"
                       onClick={() => !planned && setOpenSubjects((p) => ({ ...p, [key]: !isOpen }))}
                       title={s.summary}
-                      style={{ display: "flex", width: "100%", gap: "6px", alignItems: "baseline", textAlign: "left", background: "transparent", border: "none", color: planned ? C.faint : C.muted, padding: "3px 8px", cursor: planned ? "default" : "pointer", fontFamily: SANS, fontSize: "12px" }}
+                      style={{ display: "flex", width: "100%", gap: "6px", alignItems: "baseline", textAlign: "left", background: "transparent", border: "none", color: planned ? C.faint : C.muted, padding: "3px 8px", cursor: planned ? "default" : "pointer", fontFamily: SANS, fontSize: "11px" }}
                     >
                       <span style={{ width: "10px", color: C.faint }}>{planned ? "" : isOpen ? "▾" : "▸"}</span>
                       <span style={{ flex: 1 }}>{s.title}</span>
-                      <span style={{ fontSize: "10.5px", color: C.faint }}>{planned ? "planned" : `${s.lessons.length} lesson${s.lessons.length === 1 ? "" : "s"}`}</span>
+                      <span style={{ fontSize: "10px", color: C.faint }}>{planned ? "planned" : `${s.lessons.length} lesson${s.lessons.length === 1 ? "" : "s"}`}</span>
                     </button>
-                    {planned && <div style={{ padding: "0 8px 4px 24px", fontSize: "10.5px" }}>{link(s.official.url, `${s.official.owner}: ${s.official.title}`, s.official.url)}</div>}
+                    {planned && <div style={{ padding: "0 8px 4px 24px", fontSize: "10px" }}>{link(s.official.url, `${s.official.owner}: ${s.official.title}`, s.official.url)}</div>}
                     {!planned && isOpen && s.lessons.map((l) => {
                       const m = mark(l.id);
                       return (
                         <button key={l.id} type="button" style={rowStyle(selected === l.id)} onClick={() => open(l.id)} title={l.summary}>
                           <span style={{ width: "10px", color: m.c }}>{m.t}</span>
                           <span style={{ flex: 1 }}>{l.title}</span>
-                          <span style={{ fontSize: "10.5px", color: C.faint }}>{l.minutes} min</span>
+                          <span style={{ fontSize: "10px", color: C.faint }}>{l.minutes} min</span>
                         </button>
                       );
                     })}
@@ -586,7 +586,7 @@ function LessonsView() {
             <LessonView key={selected} id={selected} env={env} progress={progress} onProgress={updateProgress} onOpen={open} />
           ) : (
             <div style={{ color: C.muted, paddingTop: "4px" }}>
-              <div style={{ fontSize: "14px", fontWeight: 600, color: C.text, marginBottom: "6px" }}>Learn the technology behind RunShore</div>
+              <div style={{ fontSize: "13px", fontWeight: 600, color: C.text, marginBottom: "6px" }}>Learn the technology behind RunShore</div>
               <p style={{ margin: "0 0 8px" }}>Lessons in seven areas, from the macOS and Linux command line to databases, observability and RunShore itself. Each lesson explains the ideas in plain words, shows original examples, links to the official documentation, and ends with a quiz and exercises that Ask AI checks for you.</p>
               <p style={{ margin: "0 0 8px" }}>Choose macOS, Linux or Compare above: command examples follow your choice. Subjects marked "planned" link to their official documentation until their lessons are written.</p>
               <button type="button" style={actionBtn} onClick={() => open("operating-systems/macos/01-terminal-and-shells")}>Start with the first lesson &rsaquo;</button>
@@ -671,7 +671,7 @@ function LibraryView() {
     return g;
   }, [index]);
 
-  const rowStyle = (on) => ({ display: "block", width: "100%", textAlign: "left", background: on ? C.sel : "transparent", border: "none", borderLeft: `2px solid ${on ? C.accent : "transparent"}`, color: on ? C.text : C.muted, padding: "5px 8px", cursor: "pointer", fontFamily: SANS, fontSize: "12px", lineHeight: 1.35 });
+  const rowStyle = (on) => ({ display: "block", width: "100%", textAlign: "left", background: on ? C.sel : "transparent", border: "none", borderLeft: `2px solid ${on ? C.accent : "transparent"}`, color: on ? C.text : C.muted, padding: "5px 8px", cursor: "pointer", fontFamily: SANS, fontSize: "11px", lineHeight: 1.35 });
 
   return (
     <>
@@ -681,7 +681,7 @@ function LibraryView() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search fixes, incidents and guides (e.g. PXC crash, minikube, Splunk HEC)"
-          style={{ flex: 1, background: C.code, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "7px 10px", fontFamily: SANS, fontSize: "12px", outline: "none" }}
+          style={{ flex: 1, background: C.code, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "7px 10px", fontFamily: SANS, fontSize: "11px", outline: "none" }}
         />
         <span style={{ color: C.faint, whiteSpace: "nowrap" }}>
           {hits ? `${hits.length} result${hits.length === 1 ? "" : "s"}` : `${index.documents.length} documents`}
@@ -699,13 +699,13 @@ function LibraryView() {
                 hits.map((h, n) => (
                   <button key={`${h.file}-${h.line_start}-${n}`} type="button" style={rowStyle(selected === h.file)} onClick={() => (h.openable ? open(h.file) : open(h.file, h.text))}>
                     <div style={{ color: C.text }}>{h.heading || h.file.split("/").pop()}</div>
-                    <div style={{ color: C.faint, fontSize: "11px" }}>{h.file}:{h.line_start}{h.openable ? "" : " (excerpt)"}</div>
+                    <div style={{ color: C.faint, fontSize: "10px" }}>{h.file}:{h.line_start}{h.openable ? "" : " (excerpt)"}</div>
                   </button>
                 ))
             ) : (
               groups.map((g) => (
                 <div key={g.name} style={{ marginBottom: "10px" }}>
-                  <div style={{ color: C.faint, fontSize: "11px", letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 8px" }}>{g.name} ({g.docs.length})</div>
+                  <div style={{ color: C.faint, fontSize: "10px", letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 8px" }}>{g.name} ({g.docs.length})</div>
                   {g.docs.map((d) => (
                     <button key={d.file} type="button" style={rowStyle(selected === d.file)} onClick={() => open(d.file)} title={d.file}>{d.title}</button>
                   ))}
@@ -713,7 +713,7 @@ function LibraryView() {
               ))
             )}
             {!hits && index.hidden > 0 && (
-              <div style={{ color: C.faint, fontSize: "11px", padding: "6px 8px" }}>{index.hidden} empty or unfilled template files are not shown.</div>
+              <div style={{ color: C.faint, fontSize: "10px", padding: "6px 8px" }}>{index.hidden} empty or unfilled template files are not shown.</div>
             )}
           </div>
           </div>
@@ -723,12 +723,12 @@ function LibraryView() {
             {docError ? <div style={{ color: "#F59E0B" }}>{docError}</div> :
               !selected ? (
                 <div style={{ color: C.muted, paddingTop: "4px" }}>
-                  <div style={{ fontSize: "14px", fontWeight: 600, color: C.text, marginBottom: "6px" }}>What RunShore has learned</div>
+                  <div style={{ fontSize: "13px", fontWeight: 600, color: C.text, marginBottom: "6px" }}>What RunShore has learned</div>
                   Every fix, incident and guide recorded while building and testing the platform: the same material Ask AI uses to explain what happened. Pick a document on the left, or search.
                 </div>
               ) : !doc ? <div style={{ color: C.faint }}>Loading...</div> : (
                 <div>
-                  <div style={{ color: C.faint, fontSize: "11px", marginBottom: "8px" }}>
+                  <div style={{ color: C.faint, fontSize: "10px", marginBottom: "8px" }}>
                     {doc.group} · {doc.file}{doc.modified ? ` · updated ${new Date(doc.modified).toLocaleDateString()}` : ""}{doc.truncated ? " · shortened (very long file)" : ""}
                   </div>
                   <Markdown text={doc.text} />
@@ -752,11 +752,11 @@ export default function LearnTab() {
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* per-browser convenience only */ }
   };
   return (
-    <div style={{ fontFamily: SANS, fontSize: "12px", color: C.text, display: "flex", flexDirection: "column", gap: "8px", flex: 1, minHeight: 0 }}>
+    <div style={{ fontFamily: SANS, fontSize: "11px", color: C.text, display: "flex", flexDirection: "column", gap: "8px", flex: 1, minHeight: 0 }}>
       <div style={{ display: "flex", gap: "6px", alignItems: "center" }} role="tablist" aria-label="Learn view">
         <button type="button" role="tab" aria-selected={view === "lessons"} style={smallBtn(view === "lessons")} onClick={() => choose("lessons")}>Lessons</button>
         <button type="button" role="tab" aria-selected={view === "library"} style={smallBtn(view === "library")} onClick={() => choose("library")}>Library</button>
-        <span style={{ color: C.faint, fontSize: "11px", marginLeft: "6px" }}>
+        <span style={{ color: C.faint, fontSize: "10px", marginLeft: "6px" }}>
           {view === "lessons" ? "Structured lessons with Ask AI as your tutor" : "Fixes, incidents and guides recorded while building RunShore"}
         </span>
       </div>

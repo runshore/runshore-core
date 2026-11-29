@@ -72,7 +72,7 @@ function HealthSummary({ containerList }) {
     <div
       style={{
         color,
-        fontSize: "12px",
+        fontSize: "11px",
         fontWeight: 700,
         padding: "6px 0 10px",
         fontFamily:
@@ -227,7 +227,7 @@ function FeedToolbar({ domainScope }) {
         alignItems: "center",
         gap: "10px",
         marginBottom: "8px",
-        fontSize: "11px",
+        fontSize: "10px",
         fontFamily: "var(--font-sans)",
       }}
     >
@@ -318,7 +318,7 @@ export default function ContainersTab({
           borderBottom: "1px solid #313742",
           paddingBottom: "4px",
           marginBottom: "8px",
-          fontSize: "11px",
+          fontSize: "10px",
           fontFamily: "var(--font-sans)",
           display: "grid",
           gridTemplateColumns: config.showNamespace ? GRID_COLUMNS.withNamespace : GRID_COLUMNS.withoutNamespace,
