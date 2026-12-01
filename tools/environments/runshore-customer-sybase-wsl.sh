@@ -15,9 +15,9 @@
 #      address, port 5000; Backup Server 5001) and systemd service runshore-ase; started.
 #   4. As sa (password from db-platform/sybase/image/response-file.txt on this Mac, sent on stdin,
 #      never shown): monitoring switched on (the settings version 1's New Relic registration sets);
-#      devices and database runshore_app (version 1's sizes); logins runshore_app (SELECT only),
-#      runshore_workload (orders writes only), runshore_monitor (mon_role only -- no sa_role or
-#      sso_role); version 1's apps/sybase-java/sql: schema, grants, seed, and their checks.
+#      devices and database runshore_app (version 1's sizes); logins runshore_app (SELECT grants
+#      on application tables, plus oper_role for ASE dump operations), runshore_workload (orders
+#      writes only), runshore_monitor (mon_role only -- no sa_role or sso_role).
 #      New passwords are made on the laptop and kept only in ~/.runshore-customer/sybase-*.env (0600).
 #   Windows: port forward 5000 and firewall rule (tools/environments/runshore-customer-site-expose.sh).
 # Not yet: TLS for ASE (its own step: certificate + restart), the Spring Boot app, RunShore's Sybase
@@ -215,7 +215,7 @@ login() {   # name file default_db role
   [ -n "$role" ] && printf 'if not exists (select 1 from master..sysloginroles lr, master..syssrvroles r, master..syslogins l where lr.srid = r.srid and lr.suid = l.suid and l.name = "%s" and r.name = "%s") exec sp_role "grant", %s, %s\ngo\n' "$n" "$role" "$role" "$n" | asa | grep -i 'msg' | sed 's/^/    /'
   ( umask 077; printf 'LOGIN=%s\nPASSWORD=%s\nSERVER=SYBASE\nPORT=5000\nDATABASE=%s\n' "$n" "$pw" "$db" > "$f" ); chown "$U" "$f"
 }
-login runshore_app      sybase-app.env      runshore_app
+login runshore_app      sybase-app.env      runshore_app oper_role
 login runshore_workload sybase-workload.env runshore_app
 login runshore_monitor  sybase-monitor.env  master  mon_role
 
@@ -238,6 +238,12 @@ ROLES="$(printf '%s' "$R" | sed -n 's/.*ROLES=//p' | head -1 | tr -s ' ')"
 echo "    runshore_monitor roles: ${ROLES:-none}"
 printf '%s' "$ROLES" | grep -q mon_role || fail "runshore_monitor has no mon_role"
 printf '%s' "$ROLES" | grep -qE 'sa_role|sso_role' && fail "runshore_monitor has sa_role or sso_role"
+# Verify the app login can activate the operational role used for ASE dump operations.
+# The backup connection must issue SET ROLE oper_role ON in its own session as well.
+AR="$(printf 'set role oper_role on\ngo\nselect "ROLES=" + show_role()\ngo\n' | sq runshore_app "$APW" runshore_app)"
+APP_ROLES="$(printf '%s' "$AR" | sed -n 's/.*ROLES=//p' | head -1 | tr -s ' ')"
+echo "    runshore_app active roles: ${APP_ROLES:-none}"
+printf '%s' "$APP_ROLES" | grep -q oper_role || fail "runshore_app cannot activate oper_role"
 N="$(printf 'select "ORDERS=" + convert(varchar(12), count(*)) from customer_orders\ngo\n' | sq runshore_app "$APW" runshore_app | sed -n 's/.*ORDERS=//p' | head -1 | tr -d ' ')"
 echo "    runshore_app reads customer_orders: ${N:-?} rows"
 [ -n "$N" ] || fail "runshore_app could not read customer_orders"
@@ -266,7 +272,7 @@ step "1. Plan"
 echo "  Mac -> laptop: ASE layer (2.1 GB) to ~/.runshore-customer/ase-layer.tar, unless already there"
 echo "  Laptop (root): /opt/sap, user sybase, libaio link, service runshore-ase on port $PORT,"
 echo "                 monitoring on, database runshore_app, logins runshore_app / runshore_workload /"
-echo "                 runshore_monitor (mon_role only), version 1's schema + seed data"
+echo "                 runshore_monitor (mon_role); runshore_app has oper_role for ASE dump operations"
 echo "  Windows:       port forward $PORT + firewall rule (asks separately)"
 echo "  Licence: the image runs ASE in SAP's grace period (no licence key) -- fine for testing."
 ask "Go ahead?" || { echo "Nothing changed."; exit 0; }
@@ -330,6 +336,6 @@ if nc -z -w 5 "$LAN_IP" "$PORT" 2>/dev/null; then echo "  yes"; else echo "  not
 
 echo
 echo "RESULT: SAP ASE runs on the laptop as service runshore-ase, port $PORT, with database runshore_app"
-echo "  (version 1's Customer Orders schema and seed data) and logins runshore_app, runshore_workload,"
-echo "  runshore_monitor (mon_role only). Passwords: ~/.runshore-customer/sybase-*.env on the laptop."
+echo "  (version 1's Customer Orders schema and seed data) and logins runshore_app (oper_role), runshore_workload,"
+echo "  runshore_monitor (mon_role). Passwords: ~/.runshore-customer/sybase-*.env on the laptop."
 echo "Next: TLS for ASE, the Spring Boot app, then RunShore's Sybase adapter (New Relic + Splunk). Send me this output."
