@@ -7,6 +7,7 @@ package routes
 //	owner     context  allowed
 //	customer  LIVE     read-only: test, register, unregister, discover, activity, assess, monitor
 //	runshore  DEMO     the above plus workload, failover, pitr, deploy, destroy
+//	inhouse   INHOUSE  the read-only set plus import and drop of its own restored copies (runshore-workspace-scope)
 //
 // The environment (production, staging, test, development) is a label for reports
 // only: it never unlocks an action. A customer's test database stays read-only.
@@ -15,23 +16,29 @@ package routes
 const (
 	OwnerCustomer = "customer"
 	OwnerRunShore = "runshore"
+	OwnerInhouse  = "inhouse"
 )
 
 // dbOwners maps each owner to the context shown on screen and in reports.
-var dbOwners = map[string]string{OwnerCustomer: "LIVE", OwnerRunShore: "DEMO"}
+var dbOwners = map[string]string{OwnerCustomer: "LIVE", OwnerRunShore: "DEMO", OwnerInhouse: "INHOUSE"}
 
 // dbEnvironments are the allowed environment labels ("" = not stated).
 var dbEnvironments = map[string]bool{"": true, "production": true, "staging": true, "test": true, "development": true}
 
 var dbReadOnlyActions = []string{"test", "register", "unregister", "discover", "activity", "assess", "monitor"}
 var dbDemoOnlyActions = []string{"workload", "failover", "pitr", "deploy", "destroy"}
+var dbInhouseOnlyActions = []string{"import", "drop"}
 
 // dbActionsByOwner is the complete permission table.
 var dbActionsByOwner = func() map[string]map[string]bool {
-	t := map[string]map[string]bool{OwnerCustomer: {}, OwnerRunShore: {}}
+	t := map[string]map[string]bool{OwnerCustomer: {}, OwnerRunShore: {}, OwnerInhouse: {}}
 	for _, a := range dbReadOnlyActions {
 		t[OwnerCustomer][a] = true
 		t[OwnerRunShore][a] = true
+		t[OwnerInhouse][a] = true
+	}
+	for _, a := range dbInhouseOnlyActions {
+		t[OwnerInhouse][a] = true
 	}
 	for _, a := range dbDemoOnlyActions {
 		t[OwnerRunShore][a] = true
@@ -66,6 +73,8 @@ func dbActionRefusal(owner, action string) string {
 		return "'" + action + "' is not allowed on a customer database (LIVE): RunShore only observes customer databases and never changes them."
 	case OwnerRunShore:
 		return "'" + action + "' is not a RunShore action."
+	case OwnerInhouse:
+		return "'" + action + "' is not allowed on an Inhouse database (INHOUSE): only the read-only actions, import and drop are."
 	}
 	return "This database has an unknown owner ('" + owner + "'), so every action is refused."
 }

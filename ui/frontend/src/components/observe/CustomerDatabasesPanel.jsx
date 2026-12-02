@@ -1,3 +1,4 @@
+import React from "react";
 // dbplat-observe-connect: OBSERVE > Connect, and OBSERVE ADMIN.
 // runshore-registration-v1: observability registration is the common Registration panel
 // (../shared/ObsRegistration.jsx): one database, many tools, chosen by the user.
@@ -18,6 +19,10 @@ import {
   testCustomerDatabase,
   unregisterCustomerDatabase,
   getRegistrationStatus,
+  stopInhouseCopy,
+  startInhouseCopy,
+  dropInhouseImport,
+  dropInhouseOrphan,
 } from "./observeApi";
 import { isLive, readAppMode } from "./observeMode";
 import ContextBadge from "./ContextBadge";
@@ -26,7 +31,10 @@ import { CollapseButton, headerToggle } from "../shared/CollapsibleSection"; // 
 import { OBS_TOOLS } from "../shared/obsTools";
 import useCollapsed from "../shared/useCollapsed";
 import CollapsibleSection from "../shared/CollapsibleSection";
-import { TWO_COLUMNS } from "../shared/layout";
+import InhouseServersPanel from "../inhouse/InhouseServersPanel"; // runshore-inhouse-v3a
+import { PLATFORM_WIDTH } from "../shared/layout";
+// runshore-align-right: the right column is exactly as wide as the Platform buttons above it
+const TWO_COLUMNS = `minmax(0, 1fr) ${PLATFORM_WIDTH}px`;
 
 const ENGINES = [
   { id: "mysql", label: "MySQL", port: 3306, short: "mysql" },
@@ -91,7 +99,7 @@ const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: 
 const btnStop = { ...btn, background: "#383C40", borderColor: "#C66A6A", color: "#F0B1B1" }; // runshore-consistent-demo-v1: stop-type
 // While an action runs, only the pressed button pulses and names the action ("Registering...").
 // The Status column stays as it is until the action has finished (then the list is reloaded).
-const WORKING = { Test: "Testing...", Register: "Registering...", Unregister: "Unregistering...", Remove: "Removing...", Save: "Saving..." };
+const WORKING = { Test: "Testing...", Register: "Registering...", Unregister: "Unregistering...", Remove: "Removing...", Save: "Saving...", Stop: "Stopping...", Start: "Starting...", Drop: "Dropping..." };
 const PULSE_CSS = "@keyframes rsObservePulse{0%,100%{opacity:1}50%{opacity:.4}}";
 const pulse = { animation: "rsObservePulse 1.2s ease-in-out infinite" };
 const btnWorking = { ...btn, background: "#1F2A3A", borderColor: "#2E4A66", color: "#79B8FF", cursor: "wait", opacity: 1, ...pulse };
@@ -108,7 +116,10 @@ const pill = (tone) => {
 };
 
 // statusPill: the database's own state. Observability registration has its own column.
+// runshore-inhouse-import-v2: an Inhouse copy's own state (found live), with its note as the tooltip
+const COPY_PILL = { running: ["ok", "Running"], starting: ["info", "Starting"], stopped: ["warn", "Stopped"], importing: ["info", "Importing"], failed: ["bad", "Import failed"], missing: ["bad", "Instance missing"], orphan: ["warn", "Orphan"] };
 function statusPill(db) {
+  if (db.copy && COPY_PILL[db.copy]) { const [tone, text] = COPY_PILL[db.copy]; return <span style={pill(tone)} title={db.note || ""}>{text}</span>; }
   if (db.deployed) return db.status === "running" ? <span style={pill("ok")}>Running</span> : <span style={pill("warn")}>Stopped</span>;
   if (db.direction === "push" && db.agentPending) return <span style={pill("info")}>Waiting for agent</span>;
   if (db.lastResult === "OK") return <span style={pill("ok")}>Connected</span>;
@@ -116,7 +127,7 @@ function statusPill(db) {
   return <span style={pill("info")}>Not tested</span>;
 }
 
-export default function CustomerDatabasesPanel({ styles, onDemoRegistrationAction, onToolAction, isToolRunning, headerActions = null }) {
+export default function CustomerDatabasesPanel({ workspace = "customer", styles, onDemoRegistrationAction, onToolAction, isToolRunning, headerActions = null, below = null, onResult = null }) {
   const [rows, setRows] = useState([]);
   const [available, setAvailable] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -126,15 +137,18 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState(null);
+  const [confirmDrop, setConfirmDrop] = useState(""); // runshore-inhouse-import-v2: Drop asks once
   const [nameTouched, setNameTouched] = useState(false);
   const [editing, setEditing] = useState("");
+  const [infoOpen, setInfoOpen] = useState(""); // runshore-cdb-info: the row whose details are shown
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState("");
   const [demoRegistrations, setDemoRegistrations] = useState({});
+  const [drawerCollapsed, setDrawerCollapsed] = useState(false); // runshore-right-depth
   const [drawer, setDrawer] = useState(null); // database names open in the Registration panel
   const [regBusy, setRegBusy] = useState(false);
   const loadInFlight = useRef(false);
-  const live = isLive(readAppMode());
+  const live = workspace !== "demo"; // runshore-inhouse-ui: CUSTOMER and INHOUSE share the layout; DEMO has its own
   const [collapsed, setCollapsed] = useCollapsed(live ? "runshore.collapse.customerDatabases" : "runshore.collapse.runshoreDatabases");
 
   const load = useCallback(async (showRefreshing = false) => {
@@ -240,12 +254,15 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   const run = async (label, action) => {
     setBusy(label);
     setResult(null);
+    // runshore-customer-feed: with onResult (CUSTOMER) the result goes to the Activity feed, as in DEMO
+    const report = (r) => { setResult(r); if (onResult) onResult(r); };
+    if (onResult) onResult({ running: true, title: label, lines: [], message: "" });
     try {
       const data = await action();
-      setResult({ ok: true, title: label, lines: data.checks || data.lines || [], message: data.message || "" });
+      report({ ok: true, title: label, lines: data.checks || data.lines || [], message: data.message || "" });
       await load();
     } catch (error) {
-      setResult({ ok: false, title: label, lines: error.checks || [], message: error.message });
+      report({ ok: false, title: label, lines: error.checks || [], message: error.message });
     } finally {
       setBusy("");
     }
@@ -255,7 +272,13 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   // Customer databases keep the OBSERVE record (PMM); DEMO databases ask the shared pipeline.
   const statesFor = (db) => {
     if (isDemoRow(db)) return demoRegistrations[db.name] || {};
-    return { pmm: { status: db.registered ? "registered" : "not_registered", reason: db.lastChecked ? `Last checked ${db.lastChecked}` : "" } };
+    // runshore-cdb-tools: PMM keeps its own flag; other tools are listed in db.tools
+    const reason = db.lastChecked ? `Last checked ${db.lastChecked}` : "";
+    return {
+      pmm: { status: db.registered ? "registered" : "not_registered", reason },
+      newrelic: { status: db.tools?.newrelic ? "registered" : "not_registered", reason },
+      splunk: { status: db.tools?.splunk ? "registered" : "not_registered", reason }, // runshore-cdb-splunk
+    };
   };
 
   // runshore-tool-guard-v1: is the tool running (true / false / null = unknown on this screen),
@@ -267,6 +290,7 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
   const executeToolAction = async (tool, action) => {
     if (typeof onToolAction !== "function") return { ok: false, message: "Starting and stopping tools is not available on this screen." };
     const status = await onToolAction({ tool: tool.id, action });
+    if (status === "in_use") return { ok: false, message: `${tool.label} is still in use by a registered database (any workspace). Unregister it first, then stop ${tool.label}.` }; // runshore-shared-tools (G6)
     if (status === "success") return { ok: true, message: `${tool.label} ${action === "Start" ? "started" : "stopped"}. Full output is in the Activity log.` };
     return { ok: false, message: status === "busy" ? "Another RunShore operation is already running. Wait for it to finish." : `Finished with status ${status || "unknown"}. See the Activity log.` };
   };
@@ -279,15 +303,15 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
         return { ok: false, message: `${tool.label} is not running. Start it first.` };
       }
       const customerRow = !isDemoRow(db);
-      if (customerRow && tool.id !== "pmm") {
+      if (customerRow && !["pmm", "newrelic", "splunk"].includes(tool.id)) { // runshore-cdb-tools: PMM, New Relic and Splunk have adapters
         return { ok: false, message: `${tool.label} registration for customer databases is not available yet.` };
       }
       if (customerRow || (tool.id === "pmm" && usesSavedObservePMM(db))) {
         const data = action === "Test"
-          ? await testCustomerDatabase(db.name)
+          ? await testCustomerDatabase(db.name, tool.id)
           : action === "Register"
-            ? await registerCustomerDatabase(db.name)
-            : await unregisterCustomerDatabase(db.name);
+            ? await registerCustomerDatabase(db.name, tool.id)
+            : await unregisterCustomerDatabase(db.name, tool.id);
         return { ok: true, lines: data.checks || [], message: data.message || "" };
       }
       if (typeof onDemoRegistrationAction !== "function") {
@@ -337,6 +361,43 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
     setForm(EMPTY_FORM);
   };
 
+  // runshore-cdb-table-pro: one list drives the header, the widths and each column's alignment.
+  const columns = [
+    ...(live ? [] : [{ h: "Owner", w: "9%", a: "center" }]),
+    { h: "Customer", w: live ? "14%" : "11%", a: "center" },
+    { h: "Name", w: live ? "21%" : "19%", a: "center" },
+    { h: "Engine", w: "14%", a: "center" },
+    { h: "Status", w: "13%", a: "center" },
+    { h: "Observability", w: "13%", a: "center" },
+    ...(showActions ? [{ h: "Actions", w: live ? "16%" : "13%", a: "center" }] : []),
+    { h: "Info", w: "9%", a: "center" }, // runshore-cdb-info: details behind one button, last column
+  ];
+  // runshore-cdb-info: Direction, Address and Last checked moved off the table, behind Info.
+  const infoFields = (db) => [
+    ...(db.note ? [["Copy", db.note]] : []),
+    ...(db.serverId ? [["Server", db.serverId]] : []),
+    ["Direction", db.deployed ? "RunShore deployed" : db.direction === "push" ? "Customer sends" : "RunShore connects"],
+    ["Address", db.pending ? "-" : db.deployed
+      ? `${db.where === "docker" ? "Docker" : "Kubernetes"} · ${db.host}`
+      : `${db.location === "this" ? `This machine${db.address ? ` (${db.address.split(":")[0]})` : ""}` : db.host}:${db.port}`],
+    ...(db.database ? [["Database", db.database]] : []),
+    ...(db.user ? [["Account", db.user]] : []),
+    ["Observability", (() => {
+      const st = statesFor(db) || {};
+      const on = [["pmm", "PMM"], ["newrelic", "New Relic"], ["splunk", "Splunk"]].filter(([id]) => st[id]?.status === "registered").map(([, label]) => label);
+      return on.length ? on.join(", ") : "Not registered";
+    })()],
+    ["Last checked", db.lastChecked || "-"],
+  ];
+  const infoButton = (db) => {
+    const open = infoOpen === db.name;
+    return (
+      <button type="button" title="Direction, address, account, observability, last checked" aria-label={`Info for ${db.name}`}
+        aria-expanded={open} onClick={() => setInfoOpen(open ? "" : db.name)}
+        style={open ? { ...btn, borderColor: "#79B8FF", color: "#79B8FF" } : btn}>Info</button>
+    );
+  };
+
   const panel = styles?.panel || {};
   const header = styles?.panelHeader || {};
   const title = styles?.panelTitle || {};
@@ -356,13 +417,16 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
           onBusy={setRegBusy}
           onDone={() => load(true)}
           onClose={() => setDrawer(null)}
+          fill={live}
+          collapsed={live ? drawerCollapsed : undefined}
+          onToggle={live ? () => { if (drawerCollapsed) setAdminCollapsed(true); setDrawerCollapsed(!drawerCollapsed); } : undefined}
         />
   ) : null;
   return (
     <div className={live ? "runshore-observe-connect rs-cols" : "runshore-observe-connect"} style={live
       ? { display: "grid", gridTemplateColumns: TWO_COLUMNS, gap: "16px", alignItems: "start" }
       : { display: "flex", flexDirection: "column", gap: "16px" }}>
-      <style>{`.runshore-observe-connect input::placeholder { color: #6B7280; font-style: italic; } ${PULSE_CSS}`}</style>
+      <style>{`.runshore-observe-connect input::placeholder { color: #6B7280; font-style: italic; } .rs-cdb-table th, .rs-cdb-table td { padding-left: 16px !important; padding-right: 16px !important; vertical-align: middle; } .rs-cdb-table tbody td { padding-top: 9px !important; padding-bottom: 9px !important; } ${PULSE_CSS}`}</style>
       <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, gridColumn: 1, gridRow: 1 }}>
       {!available && (
         <div style={{ ...pill("info"), borderRadius: "6px", padding: "10px 12px", lineHeight: 1.6 }}>
@@ -372,13 +436,15 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
       )}
       {loadError && <div style={{ ...pill("bad"), borderRadius: "6px", padding: "10px 12px" }}>{loadError}</div>}
 
-      <section style={panel}>
+      {/* runshore-cdb-one-panel: the databases table and the Activity tabs + feed are one panel; it fills the
+          column, the table and the feed share it and each scrolls inside itself; the chevron collapses both */}
+      <section style={{ ...panel, ...(below ? { flex: collapsed ? "0 0 auto" : "1 1 0", minHeight: 0 } : {}) }}>
         {/* runshore-collapse-end: title | Last updated + Refresh | chevron at the right edge (same as every panel) */}
         <div onClick={headerToggle(() => setCollapsed(!collapsed))} style={{ ...header, display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", alignItems: "center", gap: "10px", height: "42px", boxSizing: "border-box", cursor: "pointer" }}>
           {/* runshore-panel-heights: one line, 42px like every other panel header -- title, then the note cut short with "…" */}
           <div style={{ display: "flex", alignItems: "baseline", gap: "10px", minWidth: 0, whiteSpace: "nowrap" }}>
-            <h3 style={{ ...title, flex: "0 0 auto" }}>{live ? "Customer databases" : "RunShore databases"}</h3>
-            <span title={live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."} style={{ color: "#A4AAB3", fontSize: "11px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."}{collapsed ? ` · ${rows.length} ${rows.length === 1 ? "database" : "databases"}` : ""}</span>
+            <h3 style={{ ...title, flex: "0 0 auto" }}>{live ? (workspace === "inhouse" ? "Inhouse databases" : "Customer databases") : "RunShore databases"}</h3>
+            <span title={workspace === "inhouse" ? "RunShore-owned copies of customer databases." : live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."} style={{ color: "#A4AAB3", fontSize: "11px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{workspace === "inhouse" ? "RunShore-owned copies of customer databases." : live ? "RunShore never changes customer data." : "Deployed by RunShore for the demo. Safe to change."}{collapsed ? ` · ${rows.length} ${rows.length === 1 ? "database" : "databases"}` : ""}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px", whiteSpace: "nowrap" }}>
             {/* runshore-ops-actions: DEMO puts Operations Console / Workloads / Run Diagnostics here; "Last updated" then moves to Refresh's hover text */}
@@ -391,65 +457,113 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
           <CollapseButton collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} label="the databases table" />
         </div>
         {/* runshore-obs-left: DEMO rows have no row actions (Deploy / Destroy are in the DATABASE panel), so the column only shows when a customer row is listed */}
-        {!collapsed && (<div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", minWidth: 0, borderCollapse: "collapse", fontSize: "11px", textAlign: "center" }}>
+        {!collapsed && (<div style={{ overflowX: "auto", ...(below ? { overflowY: "auto", flex: "1 1 0", minHeight: "150px" } : {}) }}>
+          <table className="rs-cdb-table" style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: "11px", textAlign: "center" }}>
+            {/* runshore-cdb-table-pro: fixed column widths; each title aligned like its values */}
+            <colgroup>
+              {columns.map((c) => <col key={c.h} style={{ width: c.w }} />)}
+            </colgroup>
             <thead>
               <tr style={{ color: "#A4AAB3", textAlign: "center" }}>
-                {[...(live ? [] : ["Owner"]), "Customer", "Name", "Engine", "Direction", "Address", "Status", "Observability", "Last checked", ...(showActions ? ["Actions"] : [])].map((h) => (
-                  <th key={h} style={{ padding: "7px 6px", fontWeight: 500, whiteSpace: "nowrap", textAlign: h === "Observability" ? "left" : "center" }}>{h}</th>
+                {columns.map((c) => (
+                  <th key={c.h} style={{ padding: "9px 16px", fontWeight: 500, whiteSpace: "nowrap", textAlign: c.a, borderBottom: "1px solid #313742" }}>{c.h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={(live ? 8 : 9) + (showActions ? 1 : 0)} style={{ padding: "14px 8px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
-                    {live ? "No customer databases yet. Add one with Add database on the right." : "No demo databases yet. Deploy one with the Platform buttons above."}
+                  <td colSpan={columns.length} style={{ padding: "14px 8px", color: "#A4AAB3", borderTop: "1px solid #313742" }}>
+                    {live ? (workspace === "inhouse" ? "No Inhouse databases yet. Add one with Add database on the right, or restore a dump in Import." : "No customer databases yet. Add one with Add database on the right.") : "No demo databases yet. Deploy one with the Platform buttons above."}
                   </td>
                 </tr>
               )}
               {rows.map((db) => (
-                <tr key={db.name} style={{ borderTop: "1px solid #313742", background: drawer && drawer.includes(db.name) ? "#1B2433" : "transparent" }}>
+                <React.Fragment key={db.name}>
+                <tr style={{ borderTop: "1px solid #313742", background: (drawer && drawer.includes(db.name)) || infoOpen === db.name ? "#1B2433" : "transparent" }}>
                   {!live && <td style={{ padding: "7px 6px" }}><ContextBadge db={db} /></td>}
                   <td style={{ padding: "7px 6px" }}>{db.customer}</td>
                   <td style={{ padding: "7px 6px" }}>{db.name}</td>
                   <td style={{ padding: "7px 6px" }}>{((ENGINES.find((e) => e.id === db.engine) || {}).label || db.engine).replace(" (coming)", "")}</td>
-                  <td style={{ padding: "7px 6px" }}>{db.deployed ? "RunShore deployed" : db.direction === "push" ? "Customer sends" : "RunShore connects"}</td>
-                  <td style={{ padding: "7px 6px", fontFamily: "var(--font-mono, monospace)" }}>
-                    {db.deployed
-                      ? `${db.where === "docker" ? "Docker" : "Kubernetes"} · ${db.host}`
-                      : `${db.location === "this" ? `This machine${db.address ? ` (${db.address.split(":")[0]})` : ""}` : db.host}:${db.port}`}
+                  <td style={{ padding: "7px 6px", textAlign: "center" }}>{statusPill(db)}</td>
+                  <td style={{ padding: "5px 6px", textAlign: "center" }}>
+                    {db.pending ? <span style={{ color: "#A4AAB3" }} title="Not a database yet">-</span> : <RegistrationCell db={db} states={statesFor(db)} toolRunning={toolRunning} isCustomer={!isDemoRow(db)} disabled={regBusy || Boolean(busy)} onOpen={() => { setDrawer([db.name]); setDrawerCollapsed(false); setAdminCollapsed(true); }} />}
                   </td>
-                  <td style={{ padding: "7px 6px" }}>{statusPill(db)}</td>
-                  <td style={{ padding: "5px 6px", textAlign: "left" }}>
-                    <RegistrationCell db={db} states={statesFor(db)} toolRunning={toolRunning} isCustomer={!isDemoRow(db)} disabled={regBusy || Boolean(busy)} onOpen={() => setDrawer([db.name])} />
-                  </td>
-                  <td style={{ padding: "7px 6px", color: "#A4AAB3", whiteSpace: "nowrap" }}>{db.lastChecked || "-"}</td>
-                  {showActions && <td style={{ padding: "7px 6px" }}>
+                  {showActions && <td style={{ padding: "7px 6px", textAlign: "center" }}>
                     {isDemoRow(db) ? (
                       <span style={{ color: "#A4AAB3" }}>{db.deployed ? "Deploy and destroy below" : "-"}</span>
+                    ) : confirmDrop === db.name ? (
+                    <div style={{ display: "flex", justifyContent: "center", gap: "6px" }}>
+                      {/* INHOUSE Drop removes only the selected database when db.serverId is set. */}
+                      <button type="button" style={{ ...btn, height: "28px", borderColor: "#6B2C2F", color: "#F28B82" }} disabled={Boolean(busy)}
+                        onClick={() => { setConfirmDrop(""); run(`Drop ${db.name}`, () => (db.importId ? dropInhouseImport(db.importId) : dropInhouseOrphan(db.name))); }}>Yes, drop</button>
+                      <button type="button" style={{ ...btn, height: "28px" }} onClick={() => setConfirmDrop("")}>Cancel</button>
+                    </div>
+                    ) : db.copy ? (
+                    <div style={{ display: "flex", justifyContent: "center" }}>
+                      <select aria-label={`Actions for ${db.name}`} title={db.serverId ? `Test connection or drop this database; server lifecycle is managed under Database servers (${db.serverId})` : "Test connection, Stop, Start, Drop"} value=""
+                        style={{ ...(busyOn(db.name) ? btnWorking : btn), height: "28px", padding: "0 8px" }} disabled={Boolean(busy) || regBusy}
+                        onChange={(e) => {
+                          const a = e.target.value;
+                          if (a === "test") run(`Test ${db.name}`, () => testCustomerDatabase(db.name));
+                          else if (a === "stop") run(`Stop ${db.name}`, () => stopInhouseCopy(db.importId));
+                          else if (a === "start") run(`Start ${db.name}`, () => startInhouseCopy(db.importId));
+                          else if (a === "drop") setConfirmDrop(db.name);
+                        }}>
+                        <option value="" disabled>{busyOn(db.name) ? WORKING[busyOn(db.name)] : "Actions"}</option>
+                        {!db.pending && db.copy === "running" && <option value="test">Test connection</option>}
+                        {!db.serverId && !db.pending && db.importId && (db.copy === "running" || db.copy === "starting") && <option value="stop">Stop (data kept)</option>}
+                        {!db.serverId && !db.pending && db.importId && db.copy === "stopped" && <option value="start">Start</option>}
+                        {(db.pending || db.importId) && !(db.registered || Object.values(db.tools || {}).some(Boolean)) && db.copy !== "importing" && <option value="drop">Drop…</option>}
+                      </select>
+                    </div>
                     ) : (
-                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" }}>
-                      <button type="button" title="Test the connection and the monitoring account (read only)" style={busyOn(db.name) === "Test" ? btnWorking : btn} disabled={Boolean(busy) || regBusy} onClick={() => run(`Test ${db.name}`, () => testCustomerDatabase(db.name))}>{busyOn(db.name) === "Test" ? WORKING.Test : "Test connection"}</button>
-                      {!db.registered && (
-                        <button type="button" style={btn} disabled={Boolean(busy) || regBusy} onClick={() => startEdit(db)}>Edit</button>
-                      )}
-                      {!db.registered && (
-                        <button type="button" style={busyOn(db.name) === "Remove" ? btnWorking : btnStop} disabled={Boolean(busy) || regBusy} onClick={() => run(`Remove ${db.name}`, () => removeCustomerDatabase(db.name))}>{busyOn(db.name) === "Remove" ? WORKING.Remove : "Remove"}</button>
-                      )}
+                    <div style={{ display: "flex", justifyContent: "center" }}>
+                      {/* runshore-cdb-actions-menu: one dropdown instead of three buttons, so each row is one line */}
+                      <select aria-label={`Actions for ${db.name}`} title="Test connection, Edit, Remove" value=""
+                        style={{ ...(busyOn(db.name) ? btnWorking : btn), height: "28px", padding: "0 8px" }} disabled={Boolean(busy) || regBusy}
+                        onChange={(e) => {
+                          const a = e.target.value;
+                          if (a === "test") run(`Test ${db.name}`, () => testCustomerDatabase(db.name));
+                          else if (a === "edit") startEdit(db);
+                          else if (a === "remove") run(`Remove ${db.name}`, async () => { const r = await removeCustomerDatabase(db.name); if (editing === db.name) cancelEdit(); return r; });
+                        }}>
+                        <option value="" disabled>{busyOn(db.name) ? WORKING[busyOn(db.name)] : "Actions"}</option>
+                        <option value="test">Test connection</option>
+                        {!db.registered && !Object.values(db.tools || {}).some(Boolean) && <option value="edit">Edit</option>}
+                        {!db.registered && !Object.values(db.tools || {}).some(Boolean) && <option value="remove">Remove</option>}
+                      </select>
                     </div>
                     )}
                   </td>}
+                  <td style={{ padding: "7px 6px", textAlign: "center" }}>{infoButton(db)}</td>
                 </tr>
+                {infoOpen === db.name && (
+                  <tr style={{ background: "#1B2433" }}>
+                    <td colSpan={columns.length} style={{ padding: "6px 12px 10px" }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 24px", justifyContent: "flex-start", textAlign: "left" }}>
+                        {infoFields(db).map(([k, v]) => (
+                          <span key={k} style={{ color: "#A4AAB3" }}>{k}: <span style={{ color: "#E3E7EC", fontFamily: k === "Address" ? "var(--font-mono, monospace)" : undefined }}>{v}</span></span>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
         </div>)}
+        {!collapsed && below && (
+          <div style={{ flex: "1.3 1 0", minHeight: "240px", display: "flex", flexDirection: "column", overflow: "auto", padding: "8px", borderTop: "1px solid #313742" }}>
+            {below}
+          </div>
+        )}
       </section>
 
       {!live && registrationDrawer}
 
-      {result && (
+      {result && !onResult && (
         <section style={{ ...panel, padding: "10px 12px", fontFamily: "var(--font-mono, monospace)", fontSize: "11px", lineHeight: 1.9 }}>
           {/* runshore-result-clear: the result box can be dismissed */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", fontFamily: "var(--font-sans)" }}>
@@ -467,9 +581,12 @@ export default function CustomerDatabasesPanel({ styles, onDemoRegistrationActio
 
       </div>
       {live && (
-        <div style={{ gridColumn: 2, gridRow: 1, display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
-          {live && (<CollapsibleSection id="customer.administration" collapsed={adminCollapsed} onToggle={() => setAdminCollapsed(!adminCollapsed)} style={{ ...panel, maxHeight: "calc(100svh - 260px)", overflowY: "auto" }}>
-              <div style={header}>
+        <div style={{ gridColumn: 2, gridRow: 1, display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, overflowY: "hidden" }}>
+          {/* runshore-inhouse-v3a: INHOUSE -- the customer's database servers, above Add database */}
+          {workspace === "inhouse" && <InhouseServersPanel styles={styles} />}
+          {/* runshore-right-depth: Add database and Registration are one accordion; the open one fills the column and scrolls inside */}
+          {live && (<CollapsibleSection id="customer.administration" collapsed={adminCollapsed} onToggle={() => { if (adminCollapsed) setDrawerCollapsed(true); setAdminCollapsed(!adminCollapsed); }} style={{ ...panel, flex: adminCollapsed ? "0 0 auto" : "1 1 0", minHeight: 0, overflowY: "auto" }}>
+              <div style={{ ...header, position: "sticky", top: 0, zIndex: 1, flexShrink: 0 }}>
                 <h3 style={title}>{editing ? `Edit ${editing}` : "Add database"}</h3>
                 {editing && <span style={{ color: "#A4AAB3", fontSize: "11px" }}>Name, engine and direction stay the same</span>}
               </div>

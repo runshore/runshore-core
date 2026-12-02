@@ -61,9 +61,18 @@ echo "ADDRESS $HOST:$CDB_PORT"
 cdb_read_password "$CDB_SECRET_FILE" || finish
 
 # ---- 1. network from inside RunShore's cluster (where New Relic and Splunk collectors run) ----
-show "kubectl get pods -A (a running pod to test TCP from inside the cluster)"
-read -r CNS CPOD < <(kubectl get pods -A --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' 2>/dev/null \
-  | grep -E '^(pmm|newrelic|splunk|observability) ' | head -1)
+# Pick a running pod that has bash: PMM's server first (as the other engines do), then New Relic's own
+# agents, then any other observability pod. A pod without bash (e.g. the nri-db collector) is skipped,
+# so it is never reported as a network failure.
+show "kubectl get pods -A (a running observability pod that has bash; PMM first, then New Relic's agents)"
+CNS=""; CPOD=""
+while read -r _ns _pod; do
+  [ -n "${_pod:-}" ] || continue
+  if kubectl exec -n "$_ns" "$_pod" -- bash -c 'command -v timeout' >/dev/null 2>&1; then CNS="$_ns"; CPOD="$_pod"; break; fi
+done < <(kubectl get pods -A --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' 2>/dev/null \
+  | grep -E '^(pmm|newrelic|splunk|observability) ' \
+  | awk '{r=4} $1=="pmm"{r=1} $1=="newrelic" && $2 ~ /^newrelic-bundle-/{r=2} $1=="newrelic" && $2 !~ /^newrelic-bundle-/{r=3} {print r" "$0}' \
+  | sort -s -n -k1,1 | cut -d" " -f2- | head -8)
 if [ -n "${CPOD:-}" ]; then
   show "kubectl exec -n $CNS $CPOD -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
   if kubectl exec -n "$CNS" "$CPOD" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
@@ -72,7 +81,7 @@ if [ -n "${CPOD:-}" ]; then
     fail "Network: RunShore's cluster cannot reach $HOST:$CDB_PORT (ASE not listening on that address, or a firewall/port forward is missing)"; finish
   fi
 else
-  warn "Network from inside RunShore's cluster not checked: no observability pod is running"
+  warn "Network from inside RunShore's cluster not checked: no running observability pod has bash"
 fi
 
 # ---- 2. login, rights, monitoring, TLS: one read-only tsql session --------------------------

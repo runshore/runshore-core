@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { checkCustomerDatabaseMonitoring, listCustomerDatabases, openPMM } from "./observeApi";
 import ContextBadge from "./ContextBadge";
 import { dbOptionLabel } from "./dbContext";
+import { getConnectionInfo } from "../../services/connectionService"; // runshore-monitor-links: one source for the tools' addresses
 
 const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
@@ -47,6 +48,8 @@ export default function MonitorPanel({ styles }) {
   const [notice, setNotice] = useState(false); // a 409 answer is a notice ("not available yet"), not an error
   const [busy, setBusy] = useState(false);
   const [allResults, setAllResults] = useState([]);
+  const [splunkUI, setSplunkUI] = useState(""); // runshore-monitor-links: Splunk Web, as the Connect button shows it
+  useEffect(() => { getConnectionInfo().then((d) => setSplunkUI(d?.splunk?.webUI || "")).catch(() => {}); }, []);
 
   const check = useCallback(async (name) => {
     if (!name) return;
@@ -151,8 +154,22 @@ export default function MonitorPanel({ styles }) {
   };
   const svc = encodeURIComponent(selected);
   // PMM's instance summary dashboard for this database's engine.
-  const dash = db?.engine === "postgresql" ? { uid: "postgresql-instance-summary", label: "PostgreSQL" } : { uid: "mysql-instance-summary", label: "MySQL" };
+  // runshore-dash-map: one entry per engine PMM supports; an engine without one (SAP ASE) shows no PMM buttons.
+  const dash = { mysql: { uid: "mysql-instance-summary", label: "MySQL" }, postgresql: { uid: "postgresql-instance-summary", label: "PostgreSQL" },
+    mongodb: { uid: "mongodb-instance-summary", label: "MongoDB" } }[db?.engine] || null;
   const cust = encodeURIComponent(db?.customer || "");
+  // runshore-monitor-neutral: the details describe every tool the database is registered with, not PMM alone.
+  const reg = new Set(collectors.filter((c) => c.status === "registered").map((c) => c.tool));
+  const regNames = collectors.filter((c) => c.status === "registered").map((c) => c.label);
+  const pmmAgents = Array.isArray(state?.agents) ? state.agents : [];
+  const colTotal = pmmAgents.length + [...reg].filter((t) => t !== "pmm").length;
+  const colRunning = pmmAgents.filter((a) => a.status === "Running").length + [...reg].filter((t) => t !== "pmm").length;
+  const splunkIndex = `${db?.owner === "runshore" ? "demo" : db?.owner === "inhouse" ? "inhouse" : "customer"}_db_metrics`;
+  const splunkBase = (splunkUI || "http://localhost:18000/").replace(/\/+$/, "");
+  const dbAddress = db?.address || (db?.host && db?.port ? `${db.host}:${db.port}` : selected);
+  const openSplunk = () => window.open(`${splunkBase}/en-GB/app/search/search?earliest=-60m&latest=now&q=${encodeURIComponent(`| mstats avg(_value) as value where index=${splunkIndex} AND metric_name="*" AND runshore_database="${selected}" by metric_name span=1m`)}`, "_blank", "noopener");
+  // New Relic names a database's entities by its address; the entity search opens filtered to it.
+  const openNewRelic = () => window.open(`https://one.eu.newrelic.com/nr1-core?filters=${encodeURIComponent(`(name LIKE '${dbAddress}')`)}`, "_blank", "noopener");
   const agents = state?.agents || [];
   const running = agents.filter((a) => a.status === "Running").length;
   const panel = styles?.panel || {};
@@ -187,10 +204,12 @@ export default function MonitorPanel({ styles }) {
         >
           {busy ? "Checking..." : selected === "__all__" ? "Check all databases" : "Check monitoring"}
         </button>
-        {selected !== "__all__" && <>
+        {selected !== "__all__" && dash && (collectors.length === 0 || reg.has("pmm")) && <>
           <button type="button" style={btn} disabled={!selected} onClick={() => open(`/graph/d/${dash.uid}/${dash.uid}?var-service_name=${svc}`)}>Open {dash.label} dashboard</button>
           <button type="button" style={btn} disabled={!selected} onClick={() => open(`/pmm-ui/graph/d/pmm-qan/pmm-query-analytics?var-environment=${db?.owner === "runshore" ? "demo" : "customer"}&var-service_name=${svc}&var-customer=${cust}`)}>Open Query Analytics</button>
         </>}
+        {selected !== "__all__" && reg.has("newrelic") && <button type="button" style={btn} onClick={openNewRelic}>Open New Relic</button>}
+        {selected !== "__all__" && reg.has("splunk") && <button type="button" style={btn} onClick={openSplunk}>Open Splunk</button>}
         <span style={{ color: "#A4AAB3", fontSize: "11px" }}>Asks the monitoring tools only. The database is not touched.</span>
       </section>
 
@@ -225,8 +244,10 @@ export default function MonitorPanel({ styles }) {
                   const targetAgents = targetCollectors.reduce((count, item) => count + (Array.isArray(item.agents) ? item.agents.length : 0), 0);
                   const targetRunning = targetCollectors.reduce((count, item) => count + (Array.isArray(item.agents) ? item.agents.filter((agent) => agent.status === "Running").length : 0), 0);
                   const monitor = result?.monitor;
-                  const upLabel = monitor?.up === 1 ? "Up" : monitor?.up === 0 ? "Down" : "No data";
-                  const upColor = monitor?.up === 1 ? "#56D364" : monitor?.up === 0 ? "#F28B82" : "#E3B341";
+                  // runshore-monitor-all: PMM reports up/down; New Relic only reports that its collector is in place.
+                  const usableTools = targetCollectors.filter((item) => item.status !== "not_supported" && item.status !== "not_connected");
+                  const upLabel = monitor?.up === 1 ? "Up" : monitor?.up === 0 ? "Down" : registeredTools.length ? "Registered" : "No data";
+                  const upColor = monitor?.up === 1 || (monitor?.up == null && registeredTools.length) ? "#56D364" : monitor?.up === 0 ? "#F28B82" : "#E3B341";
                   return (
                     <tr key={target.name} style={{ borderTop: "1px solid #313742" }}>
                       <td style={{ padding: "9px 12px", fontWeight: 500 }}>{target.name}</td>
@@ -235,7 +256,7 @@ export default function MonitorPanel({ styles }) {
                         {result ? (result.message ? (result.notice ? "Not available yet" : "Check failed") : upLabel) : "Waiting"}
                       </td>
                       <td style={{ padding: "9px 12px" }}>
-                        {result ? `${registeredTools.length}/${targetCollectors.length}` : "-"}
+                        {result ? `${registeredTools.length}/${usableTools.length}${registeredTools.length ? ` · ${registeredTools.map((item) => item.label).join(", ")}` : ""}` : "-"}
                       </td>
                       <td style={{ padding: "9px 12px" }}>
                         {result ? (targetAgents ? `${targetRunning}/${targetAgents} running` : "-") : "-"}
@@ -280,13 +301,16 @@ export default function MonitorPanel({ styles }) {
         </section>
       )}
 
-      {selected !== "__all__" && state && (
+      {selected !== "__all__" && collectors.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" }}>
           {[
-            ["Registered in PMM", state.registered ? "Yes" : "No", state.registered ? "#56D364" : "#F28B82"],
-            ["Collectors running", agents.length ? `${running} of ${agents.length}` : "-", agents.length && running === agents.length ? "#56D364" : "#E3B341"],
-            ["Database up (PMM)", state.up === 1 ? "Up" : state.up === 0 ? "Down" : "No data yet", state.up === 1 ? "#56D364" : state.up === 0 ? "#F28B82" : "#E3B341"],
-            ["Last collected", clock(state.last_sample), state.sample_age_s > 120 ? "#E3B341" : "#F3F6FA", `${sampleAge(state)}; checked at ${clock(state.checked_at)}`],
+            ["Registered with", regNames.length ? regNames.join(", ") : "No tool", regNames.length ? "#56D364" : "#F28B82"],
+            ["Collectors running", colTotal ? `${colRunning} of ${colTotal}` : "-", colTotal && colRunning === colTotal ? "#56D364" : "#E3B341", "across every registered tool"],
+            ["Database up", state?.up === 1 ? "Up" : state?.up === 0 ? "Down" : regNames.length ? "Reporting" : "No data yet",
+              state?.up === 0 ? "#F28B82" : state?.up === 1 || regNames.length ? "#56D364" : "#E3B341",
+              state?.up === 1 || state?.up === 0 ? "according to PMM" : regNames.length ? "collectors in place; New Relic and Splunk hold the readings" : ""],
+            ["Last collected", state?.last_sample ? clock(state.last_sample) : "-", state?.sample_age_s > 120 ? "#E3B341" : "#F3F6FA",
+              state?.last_sample ? `by PMM, ${sampleAge(state)}; checked at ${clock(state.checked_at)}` : "New Relic and Splunk: see their own views"],
           ].map(([label, value, color, note]) => (
             <div key={label} style={card}>
               <div style={{ fontSize: "11px", color: "#A4AAB3" }}>{label}</div>
@@ -334,7 +358,7 @@ export default function MonitorPanel({ styles }) {
       <div style={{ ...card, fontSize: "11px", color: "#A4AAB3", lineHeight: 1.6 }}>
         {selected === "__all__"
           ? "The overview checks every database in the selected operating context. Select Details to inspect an individual database and open its supported dashboards."
-          : `Dashboards open in PMM at https://127.0.0.1:18443 (RunShore starts the port forward). On the Mac viewing the Linux VM, the PMM tunnel must be running for the link to open. Monitoring separation is by labels: environment=${db?.owner === "runshore" ? "inhouse" : "customer"}, customer=${db?.customer || "-"}. Sybase ASE is not supported by PMM.`
+          : `Open buttons, one per registered tool: PMM at https://127.0.0.1:18443 (RunShore starts the port forward), New Relic (its entities named ${dbAddress}), Splunk at ${splunkBase} (a search for this database in ${splunkIndex}). Every tool separates databases by labels: owner=${db?.owner === "runshore" ? "demo" : db?.owner || "customer"}, customer=${db?.customer || "-"}, database=${selected}.${db?.engine === "sybase" ? " PMM does not support SAP ASE." : ""}`
         }
       </div>
     </div>

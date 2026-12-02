@@ -57,6 +57,9 @@ func observabilityDestroyBlocked(tool, scope string) string {
 	if !guarded {
 		return ""
 	}
+	if msg := customerDBDestroyBlocked(tool, toolName); msg != "" { // runshore-g6-backend
+		return msg
+	}
 	scope = strings.ToLower(strings.TrimSpace(scope))
 	if scope == "" {
 		scope = "docker"
@@ -112,6 +115,9 @@ func observabilityDestroyCommand(tool, scope, destroyCmd string) (string, string
 	toolName, guarded := observabilityGuardTools[tool]
 	if !guarded {
 		return destroyCmd, ""
+	}
+	if msg := customerDBDestroyBlocked(tool, toolName); msg != "" { // runshore-g6-backend
+		return "", msg
 	}
 	scope = strings.ToLower(strings.TrimSpace(scope))
 	if scope == "" {

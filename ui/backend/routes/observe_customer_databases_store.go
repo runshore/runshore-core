@@ -88,12 +88,15 @@ type customerDB struct {
 	Host      string `json:"host,omitempty"`
 	Port      int    `json:"port"`
 	// Database is the database to connect to (PostgreSQL; empty for MySQL).
-	Database    string `json:"database,omitempty"`
-	User        string `json:"user"`
-	Registered  bool   `json:"registered"`
-	LastChecked string `json:"lastChecked,omitempty"`
-	LastResult  string `json:"lastResult,omitempty"`
-	Address     string `json:"address,omitempty"`
+	Database   string `json:"database,omitempty"`
+	User       string `json:"user"`
+	Registered bool   `json:"registered"`
+	// Tools: the observability tools other than PMM this database is registered with (runshore-cdb-tools).
+	// PMM keeps its own field, Registered, so earlier records and screens read the same.
+	Tools       map[string]bool `json:"tools,omitempty"`
+	LastChecked string          `json:"lastChecked,omitempty"`
+	LastResult  string          `json:"lastResult,omitempty"`
+	Address     string          `json:"address,omitempty"`
 	// Owner decides what RunShore may do (db_permissions.go); Environment is a report label only.
 	Owner       string `json:"owner"`
 	Environment string `json:"environment,omitempty"`
@@ -108,6 +111,12 @@ type customerDBView struct {
 	Deployed bool   `json:"deployed,omitempty"`
 	Status   string `json:"status,omitempty"`
 	Where    string `json:"where,omitempty"`
+	// INHOUSE (runshore-inhouse-import-v2): the copy's state, found live in namespace inhouse with its import job.
+	ImportID string `json:"importId,omitempty"` // the import this copy came from
+	ServerID string `json:"serverId,omitempty"` // shared Inhouse database server; lifecycle is server-level
+	Copy     string `json:"copy,omitempty"`     // running | stopped | starting | missing | importing | failed | orphan
+	Note     string `json:"note,omitempty"`     // one line explaining Copy
+	Pending  bool   `json:"pending,omitempty"`  // not a database yet: an import in progress or failed, or an orphan instance
 }
 
 // demoDBName is the name a deployed demo database has in RunShore: demo-<engine>.
@@ -163,6 +172,36 @@ type customerDBCheck struct {
 // customerDBActions is the complete list of things OBSERVE may do to a
 // customer database. Anything else is refused.
 var customerDBActions = map[string]bool{"test": true, "register": true, "unregister": true, "discover": true, "activity": true, "assess": true, "monitor": true}
+
+// runshore-cdb-tools: the observability tools a customer database can be registered with. PMM is the
+// default (no ?tool=); every other tool has its own adapter, observability/<tool>/registration/remote/<engine>/
+// customer_db.sh, with the same contract, and only tests, registers, unregisters and checks monitoring.
+var customerDBTools = map[string]string{"pmm": "PMM", "newrelic": "New Relic", "splunk": "Splunk"} // runshore-cdb-splunk
+var customerDBToolActions = map[string]bool{"test": true, "register": true, "unregister": true, "monitor": true}
+
+// customerDBToolTimeout: a tool registration can install a collector (image load, helm upgrade, rollout).
+const customerDBToolTimeout = 10 * time.Minute
+
+// registeredAnywhere: registered with PMM or with any other tool (Edit and Remove wait until it is not).
+func registeredAnywhere(rec customerDB) bool {
+	if rec.Registered {
+		return true
+	}
+	for _, on := range rec.Tools {
+		if on {
+			return true
+		}
+	}
+	return false
+}
+
+// customerDBScriptFor: the adapter for one tool and engine (PMM keeps its original path).
+func customerDBScriptFor(tool, engine string) string {
+	if tool == "" || tool == "pmm" {
+		return fmt.Sprintf(customerDBScriptTmpl, engine)
+	}
+	return fmt.Sprintf("observability/%s/registration/remote/%s/customer_db.sh", tool, engine)
+}
 
 func loadCustomerDBs(root string) ([]customerDB, error) {
 	data, err := os.ReadFile(filepath.Join(root, customerDBRegistry))
@@ -309,11 +348,21 @@ func validateCustomerDB(in customerDBInput, existing []customerDB) string {
 // runCustomerDBScript runs the engine's customer_db.sh. Details go in as
 // environment variables; the password stays in its file, which the script reads.
 func runCustomerDBScript(root string, rec customerDB, action string) ([]customerDBCheck, string, string, string) {
-	script := filepath.Join(root, fmt.Sprintf(customerDBScriptTmpl, rec.Engine))
+	return runCustomerDBToolScript(root, rec, action, "pmm")
+}
+
+// runCustomerDBToolScript runs one tool's adapter (runshore-cdb-tools). PMM: runCustomerDBScript.
+func runCustomerDBToolScript(root string, rec customerDB, action, tool string) ([]customerDBCheck, string, string, string) {
+	rel := customerDBScriptFor(tool, rec.Engine)
+	script := filepath.Join(root, rel)
 	if _, err := os.Stat(script); err != nil {
-		return nil, "FAIL", "", "script not found: " + fmt.Sprintf(customerDBScriptTmpl, rec.Engine)
+		return nil, "FAIL", "", "script not found: " + rel
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), customerDBTimeout)
+	timeout := customerDBTimeout
+	if tool != "" && tool != "pmm" && (action == "register" || action == "unregister") {
+		timeout = customerDBToolTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", script, action)
 	cmd.Dir = root
@@ -331,7 +380,7 @@ func runCustomerDBScript(root string, rec customerDB, action string) ([]customer
 	cmd.WaitDelay = time.Second
 	out, _ := cmd.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
-		return []customerDBCheck{{Status: "FAIL", Text: fmt.Sprintf("no answer within %s", customerDBTimeout)}}, "FAIL", "", string(out)
+		return []customerDBCheck{{Status: "FAIL", Text: fmt.Sprintf("no answer within %s", timeout)}}, "FAIL", "", string(out)
 	}
 	checks, result, address := parseCustomerDBOutput(string(out))
 	return checks, result, address, string(out)

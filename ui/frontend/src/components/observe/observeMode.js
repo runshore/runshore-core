@@ -14,6 +14,7 @@ export const APP_MODES = ["build", "observe", "inhouse", "learn"];
 export const SHARED_VIEWS = ["connect", "discover", "activity", "assess", "monitor"];
 export const DEMO_ONLY_VIEWS = ["workload", "failover"];
 export const OBSERVE_VIEWS = [...SHARED_VIEWS, ...DEMO_ONLY_VIEWS];
+export const INHOUSE_ONLY_VIEWS = ["import"]; // runshore-inhouse-ui: Import is INHOUSE only
 
 export const isLive = (mode) => mode === "observe";
 export const defaultView = () => "connect";
@@ -37,7 +38,7 @@ export function readAppMode() {
 export function readObserveView(mode = readAppMode()) {
   let view = (params().get("view") || "").toLowerCase();
   if (view === "collector") view = "monitor"; // Collector is part of Monitor now (old links)
-  return OBSERVE_VIEWS.includes(view) ? view : defaultView(mode);
+  return [...OBSERVE_VIEWS, ...INHOUSE_ONLY_VIEWS].includes(view) ? view : defaultView(mode);
 }
 
 // writeUrl updates the address bar without a reload.

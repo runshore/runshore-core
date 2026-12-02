@@ -7,6 +7,10 @@ import { dbContext } from "./dbContext";
 import { isLive, readAppMode } from "./observeMode";
 
 const BASE = `${BACKEND_ORIGIN}/api/v1/observe/customer-databases`;
+// runshore-workspace-scope: every call names the workspace the screen belongs to (backend guardrail G2).
+let WORKSPACE = "";
+export const setObserveWorkspace = (ws) => { WORKSPACE = ws || ""; };
+const scoped = (path) => (WORKSPACE ? `${path}${path.includes("?") ? "&" : "?"}workspace=${encodeURIComponent(WORKSPACE)}` : path);
 
 export class ObserveNotAvailable extends Error {
   constructor() {
@@ -16,9 +20,13 @@ export class ObserveNotAvailable extends Error {
 }
 
 async function call(path, options = {}) {
+  return callUrl(`${BASE}${scoped(path)}`, options);
+}
+
+async function callUrl(url, options = {}) {
   let response;
   try {
-    response = await fetch(`${BASE}${path}`, {
+    response = await fetch(url, {
       headers: { "Content-Type": "application/json" },
       ...options,
     });
@@ -72,18 +80,28 @@ export async function getRegistrationStatus(database, tool, scope = "kubernetes"
 }
 
 // listCustomerDatabases returns the databases of the world on screen: LIVE shows the
-// customer's, DEMO shows RunShore's. The backend still enforces what each may do.
+// customer's, INHOUSE RunShore's copies, DEMO RunShore's demo databases. The backend still enforces what each may do.
+// runshore-inhouse-list-filter: INHOUSE keeps its own rows (they used to fall through to DEMO and were all hidden).
 export const listCustomerDatabases = async () => {
   const data = await call("");
-  const want = isLive(readAppMode()) ? "LIVE" : "DEMO";
+  const mode = readAppMode();
+  const want = mode === "inhouse" ? "INHOUSE" : isLive(mode) ? "LIVE" : "DEMO";
   return { ...data, databases: (Array.isArray(data.databases) ? data.databases : []).filter((db) => dbContext(db) === want) };
 };
 export const addCustomerDatabase = (record) => call("", { method: "POST", body: JSON.stringify(record) });
 export const editCustomerDatabase = (name, changes) => call(`/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify(changes) });
 export const removeCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}`, { method: "DELETE" });
-export const testCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}/test`, { method: "POST" });
-export const registerCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}/register`, { method: "POST" });
-export const unregisterCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}/unregister`, { method: "POST" });
+// runshore-cdb-tools: tool = "pmm" (default, no parameter) | "newrelic" ... -- the backend runs that tool's adapter.
+const toolQuery = (tool) => (tool && tool !== "pmm" ? `?tool=${encodeURIComponent(tool)}` : "");
+// runshore-inhouse-import-v2: an Inhouse copy's own actions (they belong to the Inhouse workspace).
+const INHOUSE = `${BACKEND_ORIGIN}/api/v1/inhouse`;
+export const stopInhouseCopy = (importId) => callUrl(`${INHOUSE}/imports/${encodeURIComponent(importId)}/stop?workspace=inhouse`, { method: "POST" });
+export const startInhouseCopy = (importId) => callUrl(`${INHOUSE}/imports/${encodeURIComponent(importId)}/start?workspace=inhouse`, { method: "POST" });
+export const dropInhouseImport = (importId) => callUrl(`${INHOUSE}/imports/${encodeURIComponent(importId)}?workspace=inhouse`, { method: "DELETE" });
+export const dropInhouseOrphan = (name) => callUrl(`${INHOUSE}/orphans/${encodeURIComponent(name)}?workspace=inhouse`, { method: "DELETE" });
+export const testCustomerDatabase = (name, tool) => call(`/${encodeURIComponent(name)}/test${toolQuery(tool)}`, { method: "POST" });
+export const registerCustomerDatabase = (name, tool) => call(`/${encodeURIComponent(name)}/register${toolQuery(tool)}`, { method: "POST" });
+export const unregisterCustomerDatabase = (name, tool) => call(`/${encodeURIComponent(name)}/unregister${toolQuery(tool)}`, { method: "POST" });
 export const discoverCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}/discover`, { method: "POST" });
 export const getCustomerDatabaseDiscovery = (name) => call(`/${encodeURIComponent(name)}/discover`);
 export const readCustomerDatabaseActivity = (name) => call(`/${encodeURIComponent(name)}/activity`, { method: "POST" });

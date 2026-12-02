@@ -10,6 +10,7 @@ import { recordEntry, updateEntry, loadHistory, saveHistory, runId } from "./act
 
 const EMPTY_ACTIVITY = { current: null, history: [], selected: null };
 import { PROXY_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
+import { toolUsers, toolInUseMessage } from "../components/shared/toolUsers"; // runshore-shared-tools (G6)
 
 // dbplat-single-run: one action at a time, decided synchronously. React state
 // (pipelineStatus) only updates on the next render, so a fast double click on
@@ -453,6 +454,10 @@ export default function usePipeline({
     const collector = String(tool || "").trim().toLowerCase();
     if (!collector || !operation) return "error";
     if (pipelineInFlight || pipelineStatus === "RUNNING") return "busy";
+    if (operation === "DESTROY") { // runshore-shared-tools (G6)
+      const users = await toolUsers(collector);
+      if (users === null || users.length) return "in_use";
+    }
     return executeDirectTask("OBSERVABILITY", collector.toUpperCase(), operation, "", collector);
   };
 
@@ -469,6 +474,15 @@ export default function usePipeline({
     }
 
     if (pipelineInFlight || planLoading) return; // dbplat-single-run, dbplat-single-run-modal
+
+    // runshore-shared-tools (G6): a tool another workspace's databases report to is not destroyed.
+    if (type === "OBSERVABILITY" && targetAction === "DESTROY") {
+      const users = await toolUsers(targetName);
+      if (users === null || users.length) {
+        alert(`[BLOCKED] ${toolInUseMessage(targetName, users)}`);
+        return;
+      }
+    }
 
     let plan = null;
 

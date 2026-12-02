@@ -663,7 +663,7 @@ function ResourcesView({ domainScope }) {
 
 // runshore-ops-actions: Operations Console / Workloads / Run Diagnostics. One copy, used in two places:
 // the RunShore databases header (DEMO Databases page) and, on the other pages, the row above the tabs.
-export function OpsActions({ domainScope, onOpenOperationsConsole, onRunDiagnostics, diagnosticsRunning = false, selectedDB, pipelineStatus, height = "30px" }) {
+export function OpsActions({ consoleOnly = false, domainScope, onOpenOperationsConsole, onRunDiagnostics, diagnosticsRunning = false, selectedDB, pipelineStatus, height = "30px" }) {
   const pipelineRunning = String(pipelineStatus || "").toUpperCase() === "RUNNING";
   return (
     <>
@@ -699,7 +699,7 @@ export function OpsActions({ domainScope, onOpenOperationsConsole, onRunDiagnost
           </button>
         )}
 
-        { ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
+        { !consoleOnly && ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && ( // runshore-customer-ops-console: Workloads / Diagnostics are DEMO-only
           <button
             type="button"
             title="Workloads: processes, pods, throughput, replication and failover - live, read only"
@@ -736,7 +736,7 @@ export function OpsActions({ domainScope, onOpenOperationsConsole, onRunDiagnost
         )}
 
 
-        { ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && (
+        { !consoleOnly && ["kubernetes", "aws", "azure", "gcp"].includes(String(domainScope || "").toLowerCase()) && ( // runshore-customer-ops-console: Workloads / Diagnostics are DEMO-only
           <button
             type="button"
             onClick={onRunDiagnostics}
@@ -777,7 +777,7 @@ export function OpsActions({ domainScope, onOpenOperationsConsole, onRunDiagnost
 
 export default function DiscoveryPanel({
   styles,
-  activeTab,
+  activeTab: activeTabProp,
   setActiveTab,
   refreshTrigger,
   copyFeedback,
@@ -802,7 +802,9 @@ export default function DiscoveryPanel({
   onRunDiagnostics,
   diagnosticsRunning = false,
   hideActions = false, // runshore-ops-actions
+  tabs = TABS, // runshore-customer-tabs: CUSTOMER shows a subset
 }) {
+  const activeTab = tabs.includes(activeTabProp) ? activeTabProp : tabs[0]; // runshore-customer-tabs
   const [feedCollapsed, setFeedCollapsed] = useCollapsed("runshore.collapse.activity"); // runshore-collapse-panels
   // Match the existing database panel pipeline guard.
   const pipelineRunning = String(pipelineStatus || "").toUpperCase() === "RUNNING";
@@ -858,7 +860,7 @@ export default function DiscoveryPanel({
   };
 
   return (
-    <section style={{ ...styles.centerTrack, position: "relative", display: "flex", flexDirection: "column", gap: "16px", minHeight: 0 }}>
+    <section style={{ ...styles.centerTrack, position: "relative", display: "flex", flexDirection: "column", gap: "16px", minHeight: styles.centerTrack?.minHeight ?? 0 /* runshore-customer-scroll-all-v2 */ }}>
       {/* runshore-feed-panel: the tabs are one panel, the feed another -- so each lines up with the panel beside it
           (Choose observability | tabs, Platform status | feed) */}
       <div style={{ ...styles.panel, flex: "0 0 auto", height: "44px", boxSizing: "border-box", overflow: "hidden" }}>
@@ -874,7 +876,7 @@ export default function DiscoveryPanel({
         <nav style={{ ...styles.tabNav, justifyContent: "flex-start", flexWrap: "wrap", alignItems: "stretch", overflowX: "hidden", minWidth: 0, width: "100%", boxSizing: "border-box", gap: "4px", height: "auto", minHeight: "42px" }} /* runshore-tabwrap-v1: wraps when the centre column is narrow, so no button is cut off */>
           <div className="runshore-discovery-tabs" style={{ display: "flex", flex: "0 0 auto", alignItems: "center", gap: "4px", whiteSpace: "nowrap" }}>
 
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
           <button
             key={tab}
             type="button"

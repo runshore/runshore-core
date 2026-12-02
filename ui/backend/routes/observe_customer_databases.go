@@ -128,9 +128,17 @@ func listCustomerDatabasesHandler(c *gin.Context) {
 		return
 	}
 	// DEMO lists what is deployed: a saved demo record whose engine is gone is hidden (kept on disk).
+	ws, ok := requestWorkspace(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown workspace '" + c.Query("workspace") + "'."})
+		return
+	}
 	demos := demoDatabaseSource()
 	views := append(customerDBViews(visibleCustomerDBs(list, demos)), demoDBViews(list, demos)...)
-	c.JSON(http.StatusOK, gin.H{"databases": views})
+	if ws == OwnerInhouse { // runshore-inhouse-import-v2: every RunShore-owned instance is listed
+		views = inhouseDBViews(root, views)
+	}
+	c.JSON(http.StatusOK, gin.H{"databases": viewsOwnedBy(views, ws)})
 }
 
 func addCustomerDatabaseHandler(c *gin.Context) {
@@ -148,6 +156,17 @@ func addCustomerDatabaseHandler(c *gin.Context) {
 	in.Host = strings.TrimSpace(in.Host)
 	in.User = strings.TrimSpace(in.User)
 	in.Environment = strings.TrimSpace(in.Environment)
+	// runshore-workspace-scope: a database added from a workspace is owned by that workspace.
+	if ws, ok := requestWorkspace(c); !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown workspace '" + c.Query("workspace") + "'."})
+		return
+	} else if ws != "" {
+		if o := strings.TrimSpace(in.Owner); o != "" && o != ws {
+			c.JSON(http.StatusForbidden, gin.H{"error": "A database added from the " + ownerWorkspaces[ws] + " workspace is owned by it."})
+			return
+		}
+		in.Owner = ws
+	}
 	in.Owner = normaliseDBOwner(strings.TrimSpace(in.Owner))
 	in.Database = normaliseCustomerDBDatabase(in.Engine, in.Database)
 	if in.Location == "this" {
@@ -175,6 +194,7 @@ func addCustomerDatabaseHandler(c *gin.Context) {
 	}
 	rec := in.customerDB
 	rec.Registered, rec.LastChecked, rec.LastResult, rec.Address = false, "", "", ""
+	rec.Tools = nil
 	list = append(list, rec)
 	if err := saveCustomerDBs(root, list); err != nil {
 		_ = os.Remove(customerDBSecretPath(root, in.Name))
@@ -208,8 +228,11 @@ func removeCustomerDatabaseHandler(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "No customer database called " + name + "."})
 		return
 	}
-	if list[idx].Registered {
-		c.JSON(http.StatusConflict, gin.H{"error": "Unregister " + name + " first."})
+	if workspaceRefused(c, name, list[idx].Owner) { // runshore-workspace-scope
+		return
+	}
+	if registeredAnywhere(list[idx]) { // runshore-cdb-tools: PMM or any other tool
+		c.JSON(http.StatusConflict, gin.H{"error": "Unregister " + name + " from every observability tool first."})
 		return
 	}
 	list = append(list[:idx], list[idx+1:]...)
@@ -228,6 +251,17 @@ func customerDatabaseActionHandler(c *gin.Context) {
 		return
 	}
 	name, action := c.Param("name"), c.Param("action")
+	// runshore-cdb-tools: ?tool=newrelic etc. (none = PMM, as before)
+	tool := c.DefaultQuery("tool", "pmm")
+	toolLabel, toolKnown := customerDBTools[tool]
+	if !toolKnown {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Registering customer databases with " + tool + " is not built yet."})
+		return
+	}
+	if tool != "pmm" && !customerDBToolActions[action] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": toolLabel + " only tests, registers, unregisters and checks monitoring for customer databases."})
+		return
+	}
 	if !customerDBActions[action] {
 		c.JSON(http.StatusForbidden, gin.H{"error": "OBSERVE only tests, registers and unregisters customer databases. '" + action + "' is not allowed."})
 		return
@@ -254,9 +288,20 @@ func customerDatabaseActionHandler(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "No customer database called " + name + "."})
 		return
 	}
+	if workspaceRefused(c, name, rec.Owner) { // runshore-workspace-scope
+		return
+	}
 	if !dbActionAllowed(rec.Owner, action) {
 		c.JSON(http.StatusForbidden, gin.H{"error": dbActionRefusal(rec.Owner, action)})
 		return
+	}
+	if action == "discover" {
+		switch strings.ToLower(rec.Engine) {
+		case "mysql", "postgresql", "mongodb":
+		default:
+			c.JSON(http.StatusForbidden, gin.H{"error": "Read-only discovery is currently supported for PostgreSQL, MySQL and MongoDB only."})
+			return
+		}
 	}
 
 	migrateCustomerDBSecret(root, name)
@@ -280,16 +325,30 @@ func customerDatabaseActionHandler(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "Assessment completed for " + name + ".", "checks": checks, "assessment": assessment})
 		return
 	}
-	checks, result, address, output := runCustomerDBScript(root, *rec, action)
+	// runshore-monitor-all: Monitor (no ?tool) asks every tool the database is registered with.
+	monitorAll := action == "monitor" && tool == "pmm"
+	var checks []customerDBCheck
+	var result, address, output string
+	var allReading json.RawMessage
+	var allCollectors []collectorStatus
+	if monitorAll {
+		checks, result, allReading, allCollectors = customerDBMonitorAll(root, *rec)
+	} else {
+		checks, result, address, output = runCustomerDBToolScript(root, *rec, action, tool)
+	}
 
 	var discovery *customerDBDiscovery
 	var activity *customerDBActivity
 	var monitor json.RawMessage
 	var collectors []collectorStatus
-	if action == "monitor" {
+	if monitorAll {
+		monitor, collectors = allReading, allCollectors
+	} else if action == "monitor" {
 		monitor = parseCustomerDBJSONLine(output, "MONITOR_JSON ")
 		// One line per observability tool (PMM, New Relic, Splunk, ...) for the Collector box.
-		collectors = customerDBCollectors(rec.Engine, monitor)
+		if tool == "pmm" { // runshore-cdb-tools: the collector summary reads PMM's monitor JSON
+			collectors = customerDBCollectors(rec.Engine, monitor)
+		}
 	}
 	if action == "activity" && result == "OK" {
 		act := parseCustomerDBActivity(output)
@@ -334,25 +393,39 @@ func customerDatabaseActionHandler(c *gin.Context) {
 			if address != "" {
 				list[i].Address = address
 			}
-			if result == "OK" && action == "register" {
-				list[i].Registered = true
-			}
-			if result == "OK" && action == "unregister" {
-				list[i].Registered = false
+			if result == "OK" && (action == "register" || action == "unregister") {
+				on := action == "register"
+				if tool == "pmm" {
+					list[i].Registered = on
+				} else if on {
+					if list[i].Tools == nil {
+						list[i].Tools = map[string]bool{}
+					}
+					list[i].Tools[tool] = true
+				} else {
+					delete(list[i].Tools, tool)
+					if len(list[i].Tools) == 0 {
+						list[i].Tools = nil
+					}
+				}
 			}
 		}
 		_ = saveCustomerDBs(root, list)
 	}
 
+	label := actionLabel(action)
+	if tool != "pmm" {
+		label += " (" + toolLabel + ")"
+	}
 	if result != "OK" {
-		msg := actionLabel(action) + " did not complete."
+		msg := label + " did not complete."
 		if len(checks) == 0 {
-			msg = actionLabel(action) + " failed: " + customerDBLastLines(output, 3)
+			msg = label + " failed: " + customerDBLastLines(output, 3)
 		}
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": msg, "checks": checks, "monitor": monitor, "collectors": collectors})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": actionLabel(action) + " completed for " + name + ".", "checks": checks, "discovery": discovery, "activity": activity, "monitor": monitor, "collectors": collectors})
+	c.JSON(http.StatusOK, gin.H{"message": label + " completed for " + name + ".", "checks": checks, "discovery": discovery, "activity": activity, "monitor": monitor, "collectors": collectors})
 }
 
 // editCustomerDatabaseHandler changes host, port, account, password or customer
@@ -387,8 +460,11 @@ func editCustomerDatabaseHandler(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "No customer database called " + name + "."})
 		return
 	}
-	if list[idx].Registered {
-		c.JSON(http.StatusConflict, gin.H{"error": "Unregister " + name + " first, then edit it."})
+	if workspaceRefused(c, name, list[idx].Owner) { // runshore-workspace-scope
+		return
+	}
+	if registeredAnywhere(list[idx]) { // runshore-cdb-tools: PMM or any other tool
+		c.JSON(http.StatusConflict, gin.H{"error": "Unregister " + name + " from every observability tool first, then edit it."})
 		return
 	}
 	updated, problem := applyCustomerDBEdit(list[idx], e)

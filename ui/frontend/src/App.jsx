@@ -1368,14 +1368,19 @@ useEffect(() => {
               <button type="button" style={styles.btnRefresh} onClick={() => setAdminCredentialsOpen(false)}>✕ Close</button>
             </div>
             <div style={{ overflowY: 'auto', padding: '12px 16px' }}>
-              {appMode === 'observe' ? (
-                <CustomerDatabasesPanel styles={styles} onDemoRegistrationAction={runDemoRegistrationAction} />
-              ) : (
+              {/* runshore-admin-credentials: Customer's Admin also holds the credentials (New Relic, Splunk ...),
+                  so a key is never only reachable from the Demo workspace */}
+              {appMode === 'observe' && (
+                <div style={{ marginBottom: '16px' }}>
+                  <CustomerDatabasesPanel styles={styles} onDemoRegistrationAction={runDemoRegistrationAction} />
+                </div>
+              )}
+              {(
                 <AdminCredentialsPanel
         styles={styles}
         adminCredentialsOpen={adminCredentialsOpen}
         domainScope={domainScope}
-        selectedDB={selectedDB}
+        selectedDB={appMode === 'observe' ? 'NONE' : selectedDB /* runshore-admin-credentials: Customer has every engine, so every credential (Sybase's New Relic account ID too) */}
       />
               )}
             </div>
@@ -1390,19 +1395,50 @@ useEffect(() => {
       ) : !platformState.ready ? (
         <PlatformGate styles={styles} scope={domainScope} platform={platformState}
           busy={Boolean(environmentAction) || scopeSwitching} onDeploy={() => handleEnvironmentAction('deploy')} />
-      ) : appMode === 'inhouse' ? (
-        <InhouseImportPanel styles={styles} />
       ) : (
       <ObserveWorkspace
         key={appMode}
         styles={styles}
-        world={appMode === 'observe' ? 'live' : 'demo'}
+        world={appMode === 'observe' ? 'live' : appMode === 'inhouse' ? 'inhouse' : 'demo'} // runshore-inhouse-ui
         view={observeView}
         onViewChange={(v) => { setActiveTab("ACTIVITY"); setObserveView(v); }} // runshore-consistent-demo-v1: each page opens on Activity
         onWorldChange={setAppMode}
         onRegistrationAction={runDemoRegistrationAction} // runshore-registration-v1
         onToolAction={runObservabilityToolAction} // runshore-tool-guard-v1
         isToolRunning={targetIsDeployed}
+        liveHeaderActions={ /* runshore-customer-ops-console: CUSTOMER gets the Operations Console, as DEMO */
+          <OpsActions consoleOnly domainScope={domainScope} onOpenOperationsConsole={() => setOperationsConsoleOpen(true)} height="26px" />
+        }
+        liveOnResult={(r) => { /* runshore-customer-feed: CUSTOMER results in the Activity feed (Copy Log), as DEMO */
+          const lines = (r.lines || []).map((l) => `${l.status}  ${l.text}`);
+          if (r.message) lines.push(r.message);
+          setActiveLogContext({
+            type: "DATABASE", name: r.title, action: "CUSTOMER",
+            logStream: `${r.title}${r.running ? "\nRunning..." : ""}\n\n${lines.join("\n")}`,
+            status: r.running ? "RUNNING" : r.ok ? "SUCCESS" : "ERROR",
+          });
+          setActiveTab("ACTIVITY");
+        }}
+        liveBelow={ /* runshore-customer-tabs: DEMO's tab panel with Containers and Ask AI */
+          <DiscoveryPanel tabs={["ACTIVITY", "CONTAINERS", "ASK AI"]} hideActions styles={{ /* runshore-customer-feed-scroll */
+              ...DEMO_PANEL_STYLES,
+              centerTrack: { ...DEMO_PANEL_STYLES.centerTrack, minHeight: "320px", flex: "1 1 0" }, /* runshore-customer-scroll-all: never collapses; the column scrolls */ // runshore-customer-feed-scroll-v2
+              panel: { ...DEMO_PANEL_STYLES.panel, display: "flex", flexDirection: "column" },
+              panelBody: { ...(DEMO_PANEL_STYLES.panelBody || {}), flex: "1 1 0", minHeight: 0, display: "flex", flexDirection: "column" }, // runshore-customer-feed-scroll-v3
+              terminalBody: { ...(DEMO_PANEL_STYLES.terminalBody || {}), flex: "1 1 0", minHeight: 0, display: "flex", flexDirection: "column" },
+              terminalStream: { ...DEMO_PANEL_STYLES.terminalStream, maxHeight: "none", flex: "1 1 0", minHeight: 0, overflowY: "auto" },
+            }}
+            activeTab={activeTab} setActiveTab={setActiveTab} refreshTrigger={refreshTrigger}
+            copyFeedback={copyFeedback} copyLogToClipboard={copyLogToClipboard}
+            activeLogContext={activeLogContext} setActiveLogContext={setActiveLogContext}
+            logHistory={logHistory} selectedRunKey={selectedRunKey} selectActivityRun={selectActivityRun}
+            domainScope={domainScope} cloudInventoryProgress={cloudInventoryProgress} containerList={containerList}
+            scoreboard={scoreboard} scoreboardScopes={scoreboardScopes} scoreboardLoading={scoreboardLoading}
+            scoreboardError={scoreboardError} resetScoreboard={resetScoreboard} refreshScoreboard={refreshScoreboard}
+            selectedDB={selectedDB} pipelineStatus={pipelineStatus}
+            onOpenOperationsConsole={() => setOperationsConsoleOpen(true)} onRunDiagnostics={handleRunDiagnostics}
+            diagnosticsRunning={diagnosticsRunning} />
+        }
         demoView={(view, sharedPanel) => {
           // runshore-consistent-demo-v1: every DEMO page has the same three columns, so nothing
           // moves between pages. Left: Deployments (the database AND the observability tool,

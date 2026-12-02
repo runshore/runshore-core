@@ -162,6 +162,42 @@ var credentialRegistry = []credentialDef{
 		Scopes:      nil,
 		Secret:      false,
 	},
+	// runshore-inhouse-import-v2: where Inhouse copies run and how many (empty = default)
+	{
+		Key:         "INHOUSE_KUBE_CONTEXT",
+		Label:       "Inhouse cluster (kube context)",
+		Description: "The Kubernetes context every Inhouse copy is created in. Empty = the local Kubernetes context (minikube on macOS, k3s on Linux).",
+		Scopes:      nil,
+		Secret:      false,
+	},
+	{
+		Key:         "INHOUSE_MAX_RUNNING",
+		Label:       "Inhouse copies running at most",
+		Description: "How many Inhouse copies may run at the same time on the Inhouse cluster (stopped copies do not count). Empty = 2.",
+		Scopes:      nil,
+		Secret:      false,
+	},
+	{
+		Key:         "INHOUSE_SPARE_GIB",
+		Label:       "Memory kept spare on the node (GiB)",
+		Description: "An Inhouse copy starts only if this much memory stays free on the node after the copy's own limit. Empty = 2.",
+		Scopes:      nil,
+		Secret:      false,
+	},
+	{ // runshore-inhouse-v3a
+		Key:         "INHOUSE_HEADROOM_PERCENT",
+		Label:       "Inhouse storage headroom (%)",
+		Description: "A server's plan adds this much room above the expected data, and the node must keep this much free beyond the volume; with less, Inhouse stops and advises. Empty = 30.",
+		Scopes:      nil,
+		Secret:      false,
+	},
+	{
+		Key:         "INHOUSE_AUTOSTOP_MINUTES",
+		Label:       "Inhouse auto-stop (minutes)",
+		Description: "A copy not registered with any observability tool stops by itself after this many minutes (its data is kept). Empty = 120; 0 = never.",
+		Scopes:      nil,
+		Secret:      false,
+	},
 }
 
 // credentialGroups pairs fields that must be validated together. Only
@@ -399,6 +435,35 @@ func validateSingle(key, value string) (bool, string) {
 			return false, "a whole number of minutes from 0 (no limit) to 1440 (24 h)"
 		}
 		return true, "workload time limit set"
+	case "INHOUSE_KUBE_CONTEXT": // runshore-inhouse-import-v2
+		if !inhouseContextRe.MatchString(strings.TrimSpace(value)) {
+			return false, "a kube context name as kubectl config get-contexts shows it (letters, digits and . _ - : / @)"
+		}
+		return true, "Inhouse cluster set (used by the next import)"
+	case "INHOUSE_MAX_RUNNING":
+		if !isWholeIn(value, 1, 10) {
+			return false, "a whole number from 1 to 10"
+		}
+		return true, "Inhouse copy limit set"
+	case "INHOUSE_SPARE_GIB":
+		if !isWholeIn(value, 0, 32) {
+			return false, "a whole number of GiB from 0 to 32"
+		}
+		return true, "spare memory set"
+	case "INHOUSE_HEADROOM_PERCENT": // runshore-inhouse-v3a
+		if !isWholeIn(value, 0, 90) {
+			return false, "a whole number of percent from 0 to 90"
+		}
+		return true, "Inhouse storage headroom set"
+	case "INHOUSE_AUTOSTOP_MINUTES":
+		if !isMinutes(value) {
+			return false, "a whole number of minutes from 0 (never) to 1440 (24 h)"
+		}
+		return true, "Inhouse auto-stop set"
+	case "NEW_RELIC_INSERT_KEY": // runshore-nr-insert-key-type
+		if strings.HasPrefix(strings.TrimSpace(value), "NRAK-") {
+			return false, "this is a New Relic User API key (NRAK-); this field needs an insert key (NRII-): one.newrelic.com -> API keys -> Insights insert keys"
+		}
 	case "NEW_RELIC_LICENSE_KEY":
 		if len(value) < 20 {
 			return false, "doesn't look like a real New Relic license key (too short)"
@@ -877,4 +942,23 @@ func isMinutes(v string) bool {
 		n = n*10 + int(r-'0')
 	}
 	return n <= 1440
+}
+
+// runshore-inhouse-import-v2: the Inhouse settings' checks
+var inhouseContextRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,250}$`)
+
+// isWholeIn: a whole number from lo to hi.
+func isWholeIn(v string, lo, hi int) bool {
+	v = strings.TrimSpace(v)
+	if v == "" || len(v) > 4 {
+		return false
+	}
+	n := 0
+	for _, r := range v {
+		if r < '0' || r > '9' {
+			return false
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n >= lo && n <= hi
 }

@@ -38,8 +38,11 @@ func TestCustomerDBCollectorsPMMRegistered(t *testing.T) {
 	if c["pmm"].Status != "registered" || !strings.Contains(string(c["pmm"].Agents), "postgres_exporter") {
 		t.Errorf("pmm: %+v", c["pmm"])
 	}
-	for _, tool := range []string{"newrelic", "splunk"} {
-		if c[tool].Status != "not_connected" || !strings.Contains(c[tool].Detail, "does not send") {
+	if c["newrelic"].Status != "unknown" { // runshore-monitor-all: connected, but PMM's reading is not New Relic's
+		t.Errorf("newrelic from PMM's reading: %+v", c["newrelic"])
+	}
+	for _, tool := range []string{"splunk"} { // runshore-cdb-splunk: connected; PMM's reading is not Splunk's
+		if c[tool].Status != "unknown" {
 			t.Errorf("%s: %+v", tool, c[tool])
 		}
 	}
@@ -58,7 +61,7 @@ func TestCustomerDBCollectorsPMMStates(t *testing.T) {
 	if s := collectorByTool(customerDBCollectors("sybase", nil))["pmm"]; s.Status != "not_supported" || !strings.Contains(s.Detail, "SAP ASE") {
 		t.Errorf("sybase: %+v", s)
 	}
-	if s := collectorByTool(customerDBCollectors("sybase", nil))["splunk"]; s.Status != "not_connected" {
+	if s := collectorByTool(customerDBCollectors("sybase", nil))["splunk"]; s.Status != "unknown" {
 		t.Errorf("sybase splunk: %+v", s)
 	}
 }
@@ -83,7 +86,7 @@ echo "RESULT=OK"
 		t.Fatalf("collectors: %d %s", w.Code, w.Body.String())
 	}
 	c := collectorByTool(out.Collectors)
-	if c["pmm"].Status != "registered" || !strings.Contains(string(c["pmm"].Agents), "mysqld_exporter") || c["splunk"].Status != "not_connected" {
+	if c["pmm"].Status != "registered" || !strings.Contains(string(c["pmm"].Agents), "mysqld_exporter") || c["splunk"].Status != "not_registered" {
 		t.Errorf("collectors: %+v", out.Collectors)
 	}
 }

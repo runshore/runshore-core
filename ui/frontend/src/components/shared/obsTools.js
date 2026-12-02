@@ -2,11 +2,11 @@
 // Shared by the Registration panel and every database table.
 
 // Which engines each tool supports, and whether RunShore can register it against a
-// customer database yet (customer registration is PMM only until the remote scripts exist).
+// customer database yet (PMM, New Relic and Splunk have remote adapters).
 export const OBS_TOOLS = [
   { id: "pmm", label: "PMM", engines: ["mysql", "postgresql", "mongodb"], customer: ["mysql", "postgresql", "mongodb"] },
-  { id: "newrelic", label: "New Relic", engines: ["mysql", "postgresql", "mongodb", "sybase"], customer: [] },
-  { id: "splunk", label: "Splunk", engines: ["mysql", "postgresql", "mongodb", "sybase"], customer: [] },
+  { id: "newrelic", label: "New Relic", engines: ["mysql", "postgresql", "mongodb", "sybase"], customer: ["mysql", "postgresql", "mongodb", "sybase"] }, // runshore-cdb-tools
+  { id: "splunk", label: "Splunk", engines: ["mysql", "postgresql", "mongodb", "sybase"], customer: ["mysql", "postgresql", "mongodb", "sybase"] }, // runshore-cdb-splunk
 ];
 
 // toolAvailability says whether a tool can be used for this database, and why not.
@@ -23,7 +23,7 @@ export function toolAvailability(tool, db, isCustomer) {
   if (isCustomer && !tool.customer.includes(engine)) {
     return { ok: false, reason: tool.customer.length
       ? `${tool.label} registration for customer ${name} databases is not built yet.`
-      : `${tool.label} registration for customer databases is not built yet (PMM only for now).` };
+      : `${tool.label} registration for customer databases is not built yet.` };
   }
   if (db?.deployed && String(db?.status || "").toLowerCase() !== "running") return { ok: false, reason: "The database is not running. Start it first." };
   if (isCustomer && db?.lastResult && db.lastResult !== "OK") return { ok: false, reason: "The last connection test failed. Run Test connection first." };

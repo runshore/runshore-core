@@ -26,7 +26,9 @@ export const RIGHT_COLUMN = 320;
 // runshore-two-columns: CUSTOMER and INHOUSE -- the databases in the centre (under SCOPE, the rest
 // of the width), and the right-hand column: the form (Add database / Dump import), registration,
 // then status.
-export const TWO_COLUMNS = `minmax(0, 1fr) ${RIGHT_COLUMN}px`;
+// runshore-align-right-all (v3a): the right-hand column is PLATFORM_WIDTH wide on every CUSTOMER and INHOUSE
+// page (Databases already was; Import used RIGHT_COLUMN and started 58px right of Deploy).
+export const TWO_COLUMNS = `minmax(0, 1fr) ${PLATFORM_WIDTH}px`;
 
 // runshore-three-columns: DEMO -- left = Database / Observability, centre = the databases,
 // right = Platform status.

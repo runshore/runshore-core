@@ -50,11 +50,13 @@ PMM_ADMIN_USER="$(envval PMM_ADMIN_USER)"; PMM_ADMIN_USER="${PMM_ADMIN_USER:-adm
 show "kubectl get pods -n $NS -l app.kubernetes.io/component=pmm-server"
 POD="$(kubectl get pods -n "$NS" -l app.kubernetes.io/component=pmm-server --field-selector=status.phase=Running \
         -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)"
-if [ -z "$POD" ]; then
-  fail "PMM is not running here. Deploy PMM in BUILD mode (Observability > PMM) first."
-  finish
+if [ -z "$POD" ]; then  # runshore-cdb-no-pmm: test/discover/activity do not need PMM
+  case "$ACTION" in
+    test|discover|activity) NO_PMM=1; warn "PMM is not running: PMM-only checks skipped ($ACTION does not need PMM)";;
+    *) fail "PMM is not running here. Deploy PMM in BUILD mode (Observability > PMM) first."; finish;;
+  esac
 fi
-pass "PMM server pod $POD is running (namespace $NS)"
+[ -n "${NO_PMM:-}" ] || pass "PMM server pod $POD is running (namespace $NS)"
 # The PMM pod has more than one container. Name it on every kubectl exec: without -c, kubectl adds a
 # "Defaulted container" notice to the output, and this script would read that notice as the answer.
 PMM_CTR="$(kubectl get pod "$POD" -n "$NS" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)"; PMM_CTR="${PMM_CTR:-pmm}"
@@ -146,7 +148,8 @@ cdb_read_password "$CDB_SECRET_FILE" || finish
 
 # ---- 1. network, from inside the cluster -----------------------------------------------
 show "kubectl exec $POD -c $PMM_CTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
-if kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
+if [ -n "${NO_PMM:-}" ]; then warn "Network: in-cluster check skipped (PMM is not running)"
+elif kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
   pass "Network: RunShore's cluster reaches $HOST:$CDB_PORT"
 else
   fail "Network: RunShore's cluster cannot reach $HOST:$CDB_PORT (database not listening on that address, or a firewall/port forward is missing)"
