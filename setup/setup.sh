@@ -196,6 +196,22 @@ if [[ $rc -eq 0 ]]; then
             ;;
     esac
 fi
+# >>> runshore-sap-media-v1 >>>
+# Linux / WSL 2: offer the customer's own SAP ASE installer (optional, only for Sybase): the same
+# question and rules as macOS (scripts/install/sap_media_offer.sh); a local copy into
+# software/sybase/media, checked and checksummed. RUNSHORE_SAP_ASE_INSTALLER=/path answers it
+# unattended (empty = skip). On macOS, macos_lima.sh has already offered it (RUNSHORE_SAP_OFFERED=1).
+# Never stops setup.
+SAP_OFFER="$SCRIPT_DIR/../scripts/install/sap_media_offer.sh"
+if [[ $rc -eq 0 && "${RUNSHORE_SAP_OFFERED:-0}" != 1 && -f "$SAP_OFFER" ]]; then
+    cleanup
+    if [[ -n "${RUNSHORE_SAP_ASE_INSTALLER+set}" ]] || ! { : </dev/tty; } 2>/dev/null; then
+        bash "$SAP_OFFER" local "$SCRIPT_DIR/.." </dev/null || true
+    else
+        bash "$SAP_OFFER" local "$SCRIPT_DIR/.." </dev/tty || true
+    fi
+fi
+# <<< runshore-sap-media-v1 <<<
 # runshore-sap-guidance-v1: what the customer supplies for Sybase (SAP ASE) -- checks only
 if [[ $rc -eq 0 && -f "$SCRIPT_DIR/../scripts/install/sap_status.sh" ]]; then
     bash "$SCRIPT_DIR/../scripts/install/sap_status.sh" || true

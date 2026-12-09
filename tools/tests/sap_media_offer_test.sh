@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# tools/tests/macos_sap_media_test.sh (runshore-sap-media-v1) -- scripts/install/macos_sap_media.sh with a
-# stand-in limactl: the "VM" is a temporary folder, so nothing real is touched. Mac or Linux.
-#   bash tools/tests/macos_sap_media_test.sh
+# tools/tests/sap_media_offer_test.sh (runshore-sap-media-v1) -- scripts/install/sap_media_offer.sh, both ways:
+#   lima:VM  (macOS) with a stand-in limactl: the "VM" is a temporary folder, so nothing real is touched
+#   local    (Linux / WSL 2) into a temporary repo
+# Mac or Linux.   bash tools/tests/sap_media_offer_test.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 FX="$HERE/fixtures/sap_media"
-MSM="$REPO/scripts/install/macos_sap_media.sh"
+MSM="$REPO/scripts/install/sap_media_offer.sh"
 P=0; F=0
 ok()  { echo "  PASS  $*"; P=$((P+1)); }
 bad() { echo "  FAIL  $*"; F=$((F+1)); }
@@ -29,12 +30,15 @@ SHA() { (shasum -a 256 "$1" 2>/dev/null || sha256sum "$1") | cut -c1-64; }
 STAGED="$GR/software/sybase/media/ASE_Suite.linuxamd64.tgz"
 run() { # env assignments..., then the script; stdin closed (unattended)
     env PATH="$T/bin:$PATH" STUB_VMHOME="$T/vmhome" RUNSHORE_SAP_SUGGEST="$T/mac/none.tgz" "$@" \
-        bash "$MSM" runshore-linux "$GR" </dev/null > "$T/out" 2>&1
+        bash "$MSM" "$TGT" "$GR" </dev/null > "$T/out" 2>&1
 }
 has() { grep -q -- "$1" "$T/out"; }
 cp "$FX/good.tgz" "$T/mac/My ASE Suite.tgz"; cp "$FX/other-version.tgz" "$T/mac/ase-other.tgz"
 cp "$FX/link-escape.tgz" "$T/mac/unsafe.tgz"
 
+suite() { # TGT
+TGT="$1"; echo; echo "######## $TGT"
+rm -rf "$GR/software" "$GR/shared/secrets/runtime/"*
 echo "== unattended (RUNSHORE_SAP_ASE_INSTALLER)"
 run RUNSHORE_SAP_ASE_INSTALLER=""; rc=$?
 [ $rc = 0 ] && has 'Sybase skipped' && [ ! -e "$STAGED" ] && ok "empty -> Sybase skipped, nothing staged, setup continues (rc 0)" || bad "empty: rc $rc"
@@ -44,7 +48,7 @@ run RUNSHORE_SAP_ASE_INSTALLER="$T/mac/missing.tgz"; rc=$?
 run RUNSHORE_SAP_ASE_INSTALLER="$T/mac/unsafe.tgz"; rc=$?
 [ $rc = 0 ] && has 'RS-SAP-004' && [ ! -e "$GR/software/sybase/media/.incoming" ] && [ ! -e "$STAGED" ] && ok "unsafe archive -> RS-SAP-004 on the Mac, nothing copied into the VM" || bad "unsafe: rc $rc"
 run RUNSHORE_SAP_ASE_INSTALLER="$T/mac/My ASE Suite.tgz"; rc=$?
-[ $rc = 0 ] && [ "$(SHA "$STAGED" 2>/dev/null)" = "$(SHA "$T/mac/My ASE Suite.tgz")" ] && has 'sha256 matches the Mac' && ok "valid file (spaces in its name) -> staged in the VM as ASE_Suite.linuxamd64.tgz, checksums match" || bad "valid: rc $rc $(tail -n 3 "$T/out")"
+[ $rc = 0 ] && [ "$(SHA "$STAGED" 2>/dev/null)" = "$(SHA "$T/mac/My ASE Suite.tgz")" ] && has 'sha256 matches' && ok "valid file (spaces in its name) -> staged in the VM as ASE_Suite.linuxamd64.tgz, checksums match" || bad "valid: rc $rc $(tail -n 3 "$T/out")"
 [ ! -e "$GR/software/sybase/media/.incoming" ] && [ ! -e /tmp/runshore-sap_media.sh.unused ] && ok "temporary copy in the VM removed" || bad ".incoming left behind"
 run RUNSHORE_SAP_ASE_INSTALLER="$T/mac/My ASE Suite.tgz"
 has 'already has this exact installer' && ok "same file again -> nothing copied" || bad "same again: $(tail -n 2 "$T/out")"
@@ -53,14 +57,17 @@ run RUNSHORE_SAP_ASE_INSTALLER="$T/mac/ase-other.tgz"
 run RUNSHORE_SAP_ASE_INSTALLER=""
 has 'Keeping the installer already staged' && [ -f "$STAGED" ] && ok "empty answer with one already staged -> kept" || bad "keep staged"
 
+if [ "$TGT" != local ]; then
 echo "== transfer problems"
 rm -f "$STAGED"
 run RUNSHORE_SAP_ASE_INSTALLER="$T/mac/My ASE Suite.tgz" STUB_SWAP="$FX/other-version.tgz"; rc=$?
 [ $rc = 0 ] && has 'RS-SAP-007' && [ ! -e "$STAGED" ] && ok "VM copy differs from the Mac file -> RS-SAP-007, removed" || bad "mismatch: rc $rc $(grep RS- "$T/out")"
 run RUNSHORE_SAP_ASE_INSTALLER="$T/mac/My ASE Suite.tgz" STUB_COPY_FAIL=1; rc=$?
 [ $rc = 0 ] && has 'RS-SAP-006' && [ ! -e "$STAGED" ] && ok "copy into the VM fails -> RS-SAP-006, setup continues" || bad "copy fail: rc $rc"
+fi
 
 echo "== an existing SAP ASE Installer Folder setting"
+rm -f "$STAGED"
 SE="$GR/shared/secrets/runtime/secrets.env"
 mkdir -p "$T/vmhome/sap"; cp "$FX/good.tgz" "$T/vmhome/sap/ASE_Suite.linuxamd64.tgz"
 printf 'OTHER_SECRET=keep-me-123\nSYBASE_ASE_MEDIA=%s\n' "$T/vmhome/sap" > "$SE"
@@ -77,7 +84,7 @@ has 'keep-me-123' && bad "a setting value was printed" || ok "no setting values 
 echo "== interactive (a terminal answers)"
 term() { # answers... : typed answers (RUNSHORE_SAP_TEST_TTY=1: asked as on a terminal)
     printf '%s\n' "$@" | env PATH="$T/bin:$PATH" STUB_VMHOME="$T/vmhome" RUNSHORE_SAP_SUGGEST="$T/mac/My ASE Suite.tgz" \
-        RUNSHORE_SAP_TEST_TTY=1 bash "$MSM" runshore-linux "$GR" > "$T/out" 2>&1
+        RUNSHORE_SAP_TEST_TTY=1 bash "$MSM" "$TGT" "$GR" > "$T/out" 2>&1
 }
 term ""
 has 'or Enter to skip' && has 'Sybase skipped' && [ ! -e "$STAGED" ] && ok "Enter -> skipped" || bad "interactive skip: $(tail -n 2 "$T/out")"
@@ -92,6 +99,16 @@ has 'type d and Enter to use it' && [ -f "$STAGED" ] && ok "suggested file shown
 rm -f "$STAGED"
 term /nope1 /nope2 /nope3
 has 'Three tries' && [ ! -e "$STAGED" ] && ok "three unusable answers -> stops asking, continues without Sybase" || bad "three tries"
+
+}
+suite lima:runshore-linux
+suite local
+
+echo; echo "######## paths as typed (WSL and Mac)"
+n() { bash "$MSM" --norm "$1"; }
+[ "$(n 'C:\Users\Linus B\Downloads\ASE_Suite.linuxamd64.tgz')" = "/mnt/c/Users/Linus B/Downloads/ASE_Suite.linuxamd64.tgz" ] && ok "WSL: C:\\Users\\...\\ASE_Suite.linuxamd64.tgz -> /mnt/c/Users/.../ASE_Suite.linuxamd64.tgz" || bad "windows path: $(n 'C:\Users\Linus B\Downloads\ASE_Suite.linuxamd64.tgz')"
+[ "$(n '/mnt/c/Users/me/Downloads/ASE_Suite.linuxamd64.tgz')" = "/mnt/c/Users/me/Downloads/ASE_Suite.linuxamd64.tgz" ] && ok "WSL: /mnt/c/... path kept as given" || bad "/mnt/c path"
+[ "$(n "'/a b/c.tgz'")" = "/a b/c.tgz" ] && [ "$(n '/a\ b/c.tgz')" = "/a b/c.tgz" ] && [ "$(n '  ~/x.tgz ')" = "$HOME/x.tgz" ] && ok "quotes, dragged-in '\\ ' and ~/ handled" || bad "norm"
 
 echo "== $P passed, $F failed"
 [ "$F" = 0 ]
