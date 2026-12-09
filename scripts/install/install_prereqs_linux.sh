@@ -293,7 +293,21 @@ i_crictl() {
 }
 
 export PATH=/usr/local/go/bin:/usr/local/bin:${PATH}
-if want scripts;  then echo " Platform scripts";  step python3 "have python3" i_scripts; step jq "have jq" i_scripts; fi
+# runshore-scripts-steps-v1: one check per tool. The old single "have python3" check skipped every
+# package below on a stock Ubuntu (python3 is always there), so a fresh VM lacked venv, pip, Java 25,
+# maven, php, php-mysql and socat. i_scripts installs them all in one apt call; each check decides.
+java25_ok() { local v; v="$(java -version 2>&1 | sed -nE 's/.*version "([0-9]+)[^"]*".*/\1/p' | head -n 1)"; [[ "${v}" =~ ^[0-9]+$ && "${v}" -ge 25 ]]; }
+if want scripts;  then echo " Platform scripts"
+    step python3      "have python3" i_scripts
+    step python3-venv "python3 -c 'import ensurepip, venv'" i_scripts
+    step pip3         "have pip3" i_scripts
+    step Java-25      "java25_ok" i_scripts
+    step maven        "have mvn" i_scripts
+    step php          "have php" i_scripts
+    step php-mysql    "php -m 2>/dev/null | grep -qi mysqli" i_scripts
+    step socat        "have socat" i_scripts
+    step jq           "have jq" i_scripts
+fi
 if want required; then echo " Required"
     step Go       "go version | grep -q 'go${GO_VERSION%.*}'" i_go
     # dbplat-go-path: /etc/profile.d/go.sh reaches login shells only; link Go into /usr/local/bin so
