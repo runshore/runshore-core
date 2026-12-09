@@ -65,7 +65,9 @@ GUEST_REPO="${RUNSHORE_GUEST_REPO:-${GUEST_HOME}/runshore}"
 
 step "3. Prepare the source package"
 # Carry the supplied working tree, but never copy Git metadata, credentials,
-# runtime state, build output, dependency directories, logs or backup bundles.
+# runtime state, build output, dependency directories, logs or backup bundles,
+# nor software/ (SAP media and built images: the SAP installer goes in by step 4b,
+# checked and checksummed, and only when the customer supplies it).
 tar -czf "${ARCHIVE}" \
     --exclude='./.git' --exclude='*/.git' \
     --exclude='*/node_modules' --exclude='./node_modules' \
@@ -78,6 +80,7 @@ tar -czf "${ARCHIVE}" \
     --exclude='./*/logs' --exclude='./*/logs/**' \
     --exclude='./runshore-transfer' --exclude='./runshore-transfer/**' \
     --exclude='./setup/bin' --exclude='./setup/bin/**' \
+    --exclude='./software' --exclude='./software/**' \
     --exclude='./ui/backend/database-assessment-platform' \
     --exclude='*/.terraform' --exclude='./.terraform' \
     --exclude='.env' --exclude='*/.env' --exclude='secrets.env' --exclude='*/secrets.env' \
@@ -107,6 +110,7 @@ if [[ -e \"\$GUEST_REPO\" ]]; then
             --exclude='./*/logs' --exclude='./*/logs/**' \
             --exclude='./node_modules' --exclude='./*/node_modules' \
             --exclude='./setup/bin' --exclude='./setup/bin/**' \
+            --exclude='./software' --exclude='./software/**' \
             --exclude='./.runshore-backups' --exclude='./.runshore-backups/**' \
             --exclude='.env' --exclude='*/.env' --exclude='secrets.env' --exclude='*/secrets.env' \
             --exclude='*.pem' --exclude='*.key' --exclude='*.p12' --exclude='*.pfx' \
@@ -129,6 +133,13 @@ test -d /run/systemd/system || { echo '[FAIL] Ubuntu guest systemd is not runnin
 . /etc/os-release
 [[ \"\$VERSION_ID\" == '${UBUNTU_VERSION}' ]] || { echo '[FAIL] Expected Ubuntu ${UBUNTU_VERSION}; found' \"\$VERSION_ID\" >&2; exit 1; }
 "
+
+step "4b. SAP ASE installer (optional, only for Sybase)"
+# runshore-sap-media-v1: ask for the customer's own SAP installer, check it, copy it into the VM and
+# stage it there (checksums compared). Before setup, so setup knows whether Podman is needed.
+# Never stops setup: without it, everything except Sybase installs normally.
+bash "${SCRIPT_DIR}/macos_sap_media.sh" "${VM}" "${GUEST_REPO}" \
+    || echo "[WARN] The SAP ASE installer step did not finish; continuing without Sybase."
 
 step "5. Run the shared Linux setup inside Ubuntu"
 echo "+ limactl shell ${VM} -> bash setup/setup.sh"

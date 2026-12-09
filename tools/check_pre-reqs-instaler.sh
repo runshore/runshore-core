@@ -9,6 +9,7 @@ cd "${ROOT}"
 bash -n scripts/install/install_prereqs_macos.sh
 bash -n scripts/install/macos_lima.sh
 bash -n setup/setup.sh
+bash -n scripts/install/macos_sap_media.sh
 
 if grep -Eiq '^[[:space:]]*[^#].*(Docker Desktop|minikube)' scripts/install/install_prereqs_macos.sh; then
     echo '[FAIL] macOS host installer still references Docker Desktop or Minikube.' >&2
@@ -33,6 +34,19 @@ grep -Fq '.containerd.user=false' scripts/install/macos_lima.sh || {
 }
 grep -Fq 'template:ubuntu-' scripts/install/macos_lima.sh || {
     echo '[FAIL] Lima bootstrap does not use the current template syntax.' >&2
+    exit 1
+}
+
+grep -Fq -- "--exclude='./software'" scripts/install/macos_lima.sh || {   # runshore-sap-media-v1
+    echo '[FAIL] Lima bootstrap would copy software/ (SAP media) in the source package.' >&2
+    exit 1
+}
+grep -Fq 'macos_sap_media.sh' scripts/install/macos_lima.sh || {
+    echo '[FAIL] Lima bootstrap does not offer the SAP ASE installer step.' >&2
+    exit 1
+}
+[[ -s setup/messages/sap_ase.txt ]] || {
+    echo '[FAIL] setup/messages/sap_ase.txt (the SAP ASE wizard text) is missing.' >&2
     exit 1
 }
 

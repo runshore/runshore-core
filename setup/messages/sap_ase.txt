@@ -1,0 +1,15 @@
+SAP ASE (Sybase) -- optional
+  RunShore can deploy SAP ASE (Sybase) for you, using the installer your
+  organisation is licensed for. Your organisation supplies the installation media:
+  RunShore does not download, bundle or redistribute SAP installation media.
+
+  To include Sybase:
+    1. Download ASE_Suite.linuxamd64.tgz from SAP with your organisation's SAP
+       account (SAP Software Download Center: https://support.sap.com/software.html).
+    2. Save it on this computer, for example in Downloads. Do not unpack it.
+    3. Give its full path below (you can drag the file into this window).
+
+  RunShore will validate the archive and securely stage it.
+  To skip Sybase, leave the answer empty and press Enter. Everything else installs
+  normally, and you can add Sybase later by running setup again.
+  Help: docs/customer/SAP_ASE_SETUP.md
