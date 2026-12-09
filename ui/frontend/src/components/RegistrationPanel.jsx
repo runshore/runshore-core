@@ -16,7 +16,7 @@ export default function RegistrationPanel({
         target: observability,
         database,
         action: action.toUpperCase(),
-        scope: domainScope || "docker",
+        scope: domainScope || "kubernetes",
       });
 
       /*

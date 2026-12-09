@@ -115,7 +115,7 @@ func initialModel() model {
 
 	return model{
 		// The Docker scope is kept in the platform code but hidden everywhere
-		// (UI scope bar and here); local = Kubernetes (minikube on macOS, k3s on Linux).
+		// (UI scope bar and here); local = Kubernetes (K3s/containerd on Linux, WSL 2 and the macOS Lima guest).
 		providers: []string{
 			providerKubernetes,
 			providerAWS,

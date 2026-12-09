@@ -16,9 +16,14 @@ STORAGE_MANIFEST="${SCRIPT_DIR}/sybase-app-storage.yaml"
 
 # Keep the Kubernetes context and Minikube profile independently configurable.
 KUBECTL_BIN="${KUBECTL_BIN:-kubectl}"
-KUBE_CONTEXT="${KUBE_CONTEXT:-minikube}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
 MINIKUBE_BIN="${MINIKUBE_BIN:-minikube}"
 MINIKUBE_PROFILE="${MINIKUBE_PROFILE:-minikube}"
+# runshore-node-exec: run a command on the cluster node: minikube -> minikube ssh; k3s -> this machine is the node
+node_sh() {
+  if [[ "$KUBE_CONTEXT" == minikube* ]]; then "$MINIKUBE_BIN" -p "$MINIKUBE_PROFILE" ssh -- "$1"
+  else bash -c "$1"; fi
+}
 NAMESPACE="sybase"
 WAIT_ATTEMPTS="60"
 WAIT_INTERVAL_SECONDS="2"
@@ -43,7 +48,7 @@ fail() {
 
 # Confirm all required command-line tools and the separate storage manifest exist.
 command -v "$KUBECTL_BIN" >/dev/null 2>&1 || fail "kubectl was not found in PATH."
-command -v "$MINIKUBE_BIN" >/dev/null 2>&1 || fail "minikube was not found in PATH."
+[[ "$KUBE_CONTEXT" != minikube* ]] || command -v "$MINIKUBE_BIN" >/dev/null 2>&1 || fail "minikube was not found in PATH."
 [[ -f "$STORAGE_MANIFEST" ]] || fail "Storage manifest not found: ${STORAGE_MANIFEST}"
 
 # Confirm the selected Kubernetes context and the existing Sybase namespace.
@@ -65,11 +70,11 @@ printf 'Storage manifest: %s\n' "$STORAGE_MANIFEST"
 # Existing ownership and permissions are deliberately left unchanged here;
 # the ASE pod's storage initialisation step must grant access to user sybase.
 printf '\nPreparing Minikube hostPath directories...\n'
-"$MINIKUBE_BIN" -p "$MINIKUBE_PROFILE" ssh -- \
+node_sh \
   "sudo mkdir -p -- '${DATA_PATH}' '${LOG_PATH}'"
 
 # Show the resulting directories so a missing or inaccessible path is visible.
-"$MINIKUBE_BIN" -p "$MINIKUBE_PROFILE" ssh -- \
+node_sh \
   "sudo ls -ld -- '${DATA_PATH}' '${LOG_PATH}'"
 
 ###############################################################################

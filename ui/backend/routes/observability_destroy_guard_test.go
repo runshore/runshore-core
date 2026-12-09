@@ -34,8 +34,8 @@ func TestObservabilityDestroyGuard(t *testing.T) {
 	if m := observabilityDestroyBlocked("newrelic", "docker"); m != "" {
 		t.Fatalf("docker newrelic has nothing registered, want allowed: %q", m)
 	}
-	if m := observabilityDestroyBlocked("pmm", ""); !strings.Contains(m, "PMM is still registered with: PostgreSQL (scope: docker)") {
-		t.Fatalf("empty scope means docker: %q", m)
+	if m := observabilityDestroyBlocked("pmm", "docker"); !strings.Contains(m, "PMM is still registered with: PostgreSQL (scope: docker)") {
+		t.Fatalf("explicit docker scope: %q", m)
 	}
 	if m := observabilityDestroyBlocked("splunk", "gcp"); m != "" {
 		t.Fatalf("splunk nothing registered: %q", m)

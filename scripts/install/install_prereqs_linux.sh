@@ -3,34 +3,42 @@
 # scripts/install/install_prereqs_linux.sh -- install everything the platform
 # needs on a brand-new Ubuntu 24.04 / 22.04 or Debian 12 machine.
 #
-#   bash scripts/install/install_prereqs_linux.sh            # everything
-#   bash scripts/install/install_prereqs_linux.sh --only required,kubernetes
+#   bash scripts/install/install_prereqs_linux.sh
+#   bash scripts/install/install_prereqs_linux.sh --only cloud
 #
-# Groups:  required    Go 1.27, Node.js 24 + npm, Chrome
-#          kubernetes  k3s (local Kubernetes, runs directly on Linux -- no Docker, no minikube),
-#                      kubectl (context 'k3s'), Helm, storage class 'standard'
-#          docker      OPT-IN ONLY (--only docker): Docker Engine + minikube, the previous local setup
-#          cloud       Terraform, AWS CLI v2, Azure CLI, Google Cloud CLI (+GKE auth)
-#          scripts     python3, jq, git, curl, lsof
-#          clients     database clients: psql, mysql, mongosh; Java (for the YCSB workload)
+# Default customer profile: runtime + local Kubernetes + platform utilities.
+#   required    Go and Node.js + npm (RunShore source runtime)
+#   kubernetes  k3s/containerd, kubectl, Helm, storage class 'standard'
+#   scripts     python3, jq, git, curl, lsof
+# Optional profiles, installed only when selected:
+#   terraform   Terraform (shared infrastructure-as-code tool for cloud environments)
+#   aws         AWS CLI v2
+#   azure       Azure CLI
+#   gcp         Google Cloud CLI and GKE auth plugin
+#   cloud       legacy aggregate profile: all cloud tools
+#   clients     PostgreSQL, MySQL, MongoDB clients/backup tools, Java and crictl
+# Docker and Minikube are not installed by the customer installer.
 # Anything already installed is skipped. Run as a normal user with sudo.
 # Official vendor package sources only. Re-runnable. Log: ~/dbplat-install.log
 ###############################################################################
 set -uo pipefail
-GO_VERSION="${GO_VERSION:-1.27.1}"
-NODE_VERSION="${NODE_VERSION:-24.11.0}"
-MONGOSH_VERSION="${MONGOSH_VERSION:-2.14.1}"   # dbplat-mongosh-pin: npm mongosh 2.14.2 (11 Nov 2026) is missing mongodb-redact and does not start
-K3S_CHANNEL="${K3S_CHANNEL:-stable}"   # dbplat-k3s: or pin a release with K3S_VERSION=v1.xx.y+k3s1
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=versions.env
+source "${SCRIPT_DIR}/versions.env"
+GO_VERSION="${GO_VERSION:-${RUNSHORE_GO_VERSION}}"
+NODE_VERSION="${NODE_VERSION:-${RUNSHORE_NODE_VERSION}}"
+MONGOSH_VERSION="${MONGOSH_VERSION:-${RUNSHORE_MONGOSH_VERSION}}"
+# MongoDB Database Tools are released independently from mongosh / MongoDB Server.
+MONGODB_TOOLS_VERSION="${MONGODB_TOOLS_VERSION:-100.20.1}"
+K3S_CHANNEL="${K3S_CHANNEL:-${RUNSHORE_K3S_CHANNEL}}"
 K3S_VERSION="${K3S_VERSION:-}"
-ONLY="all"
-[[ "${1:-}" == "--only" ]] && ONLY="${2:-all}"
+ONLY="${RUNSHORE_INSTALL_GROUPS:-required,kubernetes,scripts}"
+[[ "${1:-}" == "--only" ]] && ONLY="${2:-${ONLY}}"
 LOG="${HOME}/dbplat-install.log"; : > "${LOG}"
 # dbplat-manifest: every tool this installer installs is recorded here; uninstall_prereqs_linux.sh
 # removes exactly these (never what was already on the machine).
 MANIFEST="${XDG_STATE_HOME:-${HOME}/.local/state}/dbplat/installed.list"; mkdir -p "$(dirname "${MANIFEST}")"
-# dbplat-k3s: the 'docker' group (Docker Engine + minikube) is opt-in -- never part of "all"
 want() {
-    if [[ "$1" == docker ]]; then [[ ",${ONLY}," == *",docker,"* ]]; return; fi
     [[ "${ONLY}" == all || ",${ONLY}," == *",$1,"* ]]
 }
 SUDO=""; [[ "$(id -u)" -ne 0 ]] && SUDO="sudo"
@@ -55,11 +63,8 @@ case "${ID}" in ubuntu|debian) ;; *) echo "[FAIL] ${PRETTY_NAME}: supported are 
 ARCH="$(dpkg --print-architecture)"   # amd64 | arm64
 case "${ARCH}" in amd64) GOA=amd64; NA=x64; KA=amd64; AWSA=x86_64;; arm64) GOA=arm64; NA=arm64; KA=arm64; AWSA=aarch64;; *) echo "[FAIL] CPU ${ARCH} not supported"; exit 1;; esac
 [[ -n "${SUDO}" ]] && { sudo -n true 2>/dev/null || sudo -v || { echo "[FAIL] this needs sudo"; exit 1; }; }
-# dbplat-wsl: Ubuntu under WSL 2 on Windows. The UI is used in the Windows browser (it reaches
-# localhost in WSL), so no Linux Chrome; Docker Desktop's WSL integration, when present, is used as is.
+# WSL 2 is still Linux for the shared K3s/containerd installer. Its browser runs on Windows.
 IS_WSL=0; { [[ -n "${WSL_DISTRO_NAME:-}" ]] || grep -qi microsoft /proc/version 2>/dev/null; } && IS_WSL=1
-DD_WSL=0
-if [[ ${IS_WSL} -eq 1 ]] && { [[ -e /mnt/wsl/docker-desktop ]] || readlink -f "$(command -v docker 2>/dev/null)" 2>/dev/null | grep -qE 'docker-desktop|^/mnt/'; }; then DD_WSL=1; fi
 echo
 echo " INSTALL PREREQUISITES -- ${PRETTY_NAME} (${ARCH})$( [[ ${IS_WSL} -eq 1 ]] && echo "   WSL 2 on Windows")"
 echo
@@ -82,24 +87,7 @@ add_repo() { # name keyurl "deb line"
 }
 
 # ---- installers -------------------------------------------------------------
-i_scripts() { apt_i python3 python3-venv jq git curl lsof; }   # dbplat-no-ansible: nothing live uses Ansible (24 Nov 2026)
-i_docker() {
-    add_repo docker "https://download.docker.com/linux/${ID}/gpg" \
-        "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/${ID} ${VERSION_CODENAME} stable"
-    apt_i docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-    ${SUDO} usermod -aG docker "$(id -un)" || true
-}
-docker_engine_up() { ${SUDO} docker info >/dev/null 2>&1; }
-start_docker_engine() {
-    docker_engine_up && return 0
-    if [[ -d /run/systemd/system ]]; then
-        ${SUDO} systemctl enable --now docker
-    else   # no service manager (e.g. a container): start the engine directly
-        ${SUDO} sh -c 'nohup dockerd >/var/log/dockerd.log 2>&1 &'
-    fi
-    for _ in $(seq 1 30); do docker_engine_up && return 0; sleep 2; done
-    return 1
-}
+i_scripts() { apt_i python3 python3-venv python3-pip openjdk-25-jdk-headless maven php-cli php-mysql jq git curl lsof socat; }   # dbplat-no-ansible: nothing live uses Ansible (24 Nov 2026); socat: runshore-db-relay-v1 (app database relay on k3s)
 i_go() {
     apt_base
     curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${GOA}.tar.gz" -o /tmp/go.tgz
@@ -112,17 +100,6 @@ i_node() {
     curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NA}.tar.xz" -o /tmp/node.txz
     ${SUDO} tar -C /usr/local --strip-components=1 -xJf /tmp/node.txz && rm -f /tmp/node.txz
 }
-i_chrome() {
-    if [[ "${ARCH}" == amd64 ]]; then
-        add_repo google-chrome https://dl.google.com/linux/linux_signing_key.pub \
-            "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main"
-        apt_i google-chrome-stable
-    elif [[ "${ID}" == debian ]]; then
-        apt_i chromium
-    else
-        echo "Chrome for ARM Ubuntu is only a snap; install Chromium from the Snap Store." >&2; return 1
-    fi
-}
 i_kubectl() {
     apt_base
     local v; v="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
@@ -131,12 +108,7 @@ i_kubectl() {
     if [[ -L /usr/local/bin/kubectl ]]; then ${SUDO} rm -f /usr/local/bin/kubectl; fi
     ${SUDO} install -m 0755 /tmp/kubectl /usr/local/bin/kubectl && rm -f /tmp/kubectl
 }
-i_minikube() {
-    apt_base
-    curl -fsSL "https://storage.googleapis.com/minikube/releases/latest/minikube-linux-${KA}" -o /tmp/minikube
-    ${SUDO} install -m 0755 /tmp/minikube /usr/local/bin/minikube && rm -f /tmp/minikube
-}
-# dbplat-k3s: local Kubernetes for Linux and WSL 2 -- k3s runs directly on the host (systemd service).
+# Local Kubernetes on native Linux, WSL 2 and the macOS Lima guest: K3s runs under systemd.
 # INSTALL_K3S_SYMLINK=skip: no kubectl/crictl/ctr links to k3s -- the standard upstream kubectl is used
 # (k3s's built-in kubectl reads ~/.kube/k3s.yaml instead of ~/.kube/config). containerd tools: sudo k3s crictl / ctr.
 i_k3s() {
@@ -212,7 +184,113 @@ i_gcloud() {
 i_psql() { apt_i postgresql-client; }
 i_mysql() { if [[ "${ID}" == debian ]]; then apt_i default-mysql-client; else apt_i mysql-client; fi; }
 i_mongosh() { ${SUDO} env PATH="/usr/local/bin:${PATH}" npm install -g --no-audit --no-fund "mongosh@${MONGOSH_VERSION}"; }
+i_mongodb_tools() {
+    apt_base
+    local platform tool_arch package deb_url deb_file
+    case "${ID}:${VERSION_ID}:${ARCH}" in
+        ubuntu:24.04:amd64) platform=ubuntu2404; tool_arch=x86_64 ;;
+        ubuntu:24.04:arm64) platform=ubuntu2404; tool_arch=arm64 ;;
+        ubuntu:22.04:amd64) platform=ubuntu2204; tool_arch=x86_64 ;;
+        ubuntu:22.04:arm64) platform=ubuntu2204; tool_arch=arm64 ;;
+        debian:12:amd64) platform=debian12; tool_arch=x86_64 ;;
+        *)
+            echo "MongoDB Database Tools ${MONGODB_TOOLS_VERSION} has no configured official package for ${PRETTY_NAME} (${ARCH})" >&2
+            return 1
+            ;;
+    esac
+    package="mongodb-database-tools-${platform}-${tool_arch}-${MONGODB_TOOLS_VERSION}.deb"
+    deb_file="/tmp/${package}"
+    deb_url="https://fastdl.mongodb.org/tools/db/${package}"
+    curl -fsSL "${deb_url}" -o "${deb_file}"
+    ${SUDO} env DEBIAN_FRONTEND=noninteractive apt install -y "${deb_file}"
+    rm -f "${deb_file}"
+}
 i_java() { apt_i default-jre-headless; }   # Java runtime for YCSB (MongoDB workload)
+
+# SAP ASE command-line client. Prefer the distribution package. Ubuntu 24.04 and
+# some Debian repositories do not publish it, so build the pinned upstream source
+# against FreeTDS. The source and FreeTDS compatibility patch are checksum-pinned.
+i_sqsh() {
+    local candidate build_dir source_file patch_file source_url patch_url src_dir prefix wrapper
+    candidate="$(apt-cache policy sqsh 2>/dev/null | awk '/Candidate:/ {print $2; exit}' || true)"
+    if [[ -n "${candidate}" && "${candidate}" != "(none)" ]]; then
+        apt_i sqsh
+        return 0
+    fi
+
+    echo "sqsh is not available as an APT candidate; building the pinned upstream release against FreeTDS."
+    apt_i build-essential patch freetds-dev libreadline-dev
+
+    build_dir="$(mktemp -d /tmp/runshore-sqsh.XXXXXX)"
+    trap 'rm -rf -- "${build_dir}"' EXIT
+    source_file="${build_dir}/sqsh-2.5.16.1.tgz"
+    patch_file="${build_dir}/patch-src_cmd_connect_c"
+    source_url="https://downloads.sourceforge.net/project/sqsh/sqsh/sqsh-2.5/sqsh-2.5.16.1.tgz"
+    patch_url="https://raw.githubusercontent.com/netzbasis/openbsd-ports/11f6e510cbdf022a7b6c71ee125a41ba443fe927/databases/sqsh/patches/patch-src_cmd_connect_c"
+    prefix="/opt/runshore/sqsh/2.5.16.1"
+    wrapper="/usr/local/bin/sqsh"
+
+    if [[ -e "${wrapper}" || -L "${wrapper}" ]]; then
+        echo "Refusing to replace existing ${wrapper}" >&2
+        return 1
+    fi
+    if [[ -e "${prefix}" ]]; then
+        echo "Refusing to overwrite existing sqsh prefix: ${prefix}" >&2
+        return 1
+    fi
+
+    curl -fsSL --retry 3 "${source_url}" -o "${source_file}"
+    printf '%s  %s\n' \
+        'd6641f365ace60225fc0fa48f82b9dbed77a4e506a0e497eb6889e096b8320f2' \
+        "${source_file}" | sha256sum -c -
+
+    curl -fsSL --retry 3 "${patch_url}" -o "${patch_file}"
+    printf '%s  %s\n' \
+        '1270ac466cacbac98952190315964cda0e8da0e955e01d14030a4091ed3ce9b7' \
+        "${patch_file}" | sha256sum -c -
+
+    tar -xzf "${source_file}" -C "${build_dir}"
+    src_dir="${build_dir}/sqsh-2.5"
+    [[ -f "${src_dir}/configure" ]] || {
+        echo "Expected sqsh source directory was not found in the verified archive." >&2
+        return 1
+    }
+    patch --batch --forward --fuzz=0 --directory "${src_dir}" -p0 < "${patch_file}"
+
+    (
+        cd "${src_dir}"
+        SYBASE=/usr ./configure --prefix="${prefix}" --with-readline=yes
+        make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf '2')"
+        if [[ -n "${SUDO}" ]]; then
+            sudo make install
+        else
+            make install
+        fi
+    )
+
+    [[ -x "${prefix}/bin/sqsh" ]] || {
+        echo "sqsh build completed without the expected executable: ${prefix}/bin/sqsh" >&2
+        return 1
+    }
+    printf '#!/bin/sh\n# runshore-managed-sqsh-wrapper\nexec "%s" "$@"\n' \
+        "${prefix}/bin/sqsh" | ${SUDO} tee "${wrapper}" >/dev/null
+    ${SUDO} chmod 0755 "${wrapper}"
+}
+
+
+# K3s is installed with upstream symlinks disabled. Provide the familiar crictl
+# command as a small, explicitly marked wrapper, without replacing an existing tool.
+i_crictl() {
+    local k3s_bin
+    k3s_bin="$(command -v k3s)" || return 1
+    if [[ -e /usr/local/bin/crictl || -L /usr/local/bin/crictl ]]; then
+        echo "Refusing to replace existing /usr/local/bin/crictl" >&2
+        return 1
+    fi
+    ${SUDO} install -d -m 0755 /usr/local/bin
+    printf '#!/bin/sh\n# runshore-managed-crictl-wrapper\nexec "%s" crictl "$@"\n' "${k3s_bin}" | ${SUDO} tee /usr/local/bin/crictl >/dev/null
+    ${SUDO} chmod 0755 /usr/local/bin/crictl
+}
 
 export PATH=/usr/local/go/bin:/usr/local/bin:${PATH}
 if want scripts;  then echo " Platform scripts";  step python3 "have python3" i_scripts; step jq "have jq" i_scripts; fi
@@ -222,10 +300,9 @@ if want required; then echo " Required"
     # scripts and non-login shells (wsl -e, cron, services) find it too.
     if [[ -x /usr/local/go/bin/go ]]; then for b in go gofmt; do [[ "$(readlink -f /usr/local/bin/${b} 2>/dev/null)" == /usr/local/go/bin/${b} ]] || ${SUDO} ln -sf /usr/local/go/bin/${b} /usr/local/bin/${b}; done; fi
     step Node.js  "node --version | grep -qE '^v(2[0-9]|[3-9][0-9])\.'" i_node
-    if [[ ${IS_WSL} -eq 1 ]]; then row "✓" "Chrome" "not installed in WSL -- use Chrome on Windows (it opens localhost pages in WSL)"; SKIP+=("Chrome")
-    else step Chrome   "have google-chrome || have google-chrome-stable || have chromium || have chromium-browser" i_chrome; fi
+    row "✓" "Browser" "use the browser on this machine (not installed inside the Linux host)"
 fi
-if want kubernetes; then echo " Kubernetes (k3s)"
+if want kubernetes; then echo " Kubernetes (K3s + containerd)"
     step kubectl "kubectl_ok" i_kubectl
     step k3s "have k3s && ${SUDO} systemctl is-active -q k3s" i_k3s
     if have k3s; then
@@ -234,24 +311,23 @@ if want kubernetes; then echo " Kubernetes (k3s)"
     fi
     step Helm "have helm" i_helm
 fi
-# dbplat-k3s: the previous local setup -- only with: --only docker
-if want docker; then echo " Docker + minikube (opt-in)"
-    if [[ ${DD_WSL} -eq 1 ]]; then row "✓" "Docker" "Docker Desktop WSL integration -- Docker Engine not installed"; SKIP+=("Docker")
-    else step Docker   "have docker"  i_docker; fi
-    if have docker && [[ ${DD_WSL} -eq 0 ]]; then
-        if start_docker_engine; then row "✓" "Docker engine" "running"; else row "✗" "Docker engine" "not running (see ${LOG} and /var/log/dockerd.log)"; FAILED+=("Docker engine"); fi
-    fi
-    step minikube "have minikube" i_minikube
+if want cloud || want terraform; then echo " Terraform"; step Terraform "have terraform" i_terraform; fi
+if want cloud || want aws; then echo " AWS tools"; step AWS-CLI "have aws" i_aws; fi
+if want cloud || want azure; then echo " Azure tools"; step Azure-CLI "have az" i_azure; fi
+if want cloud || want gcp; then echo " GCP tools"; step gcloud "have gcloud" i_gcloud; fi
+if want clients; then
+    echo " Database clients and backup tools"
+    step psql "have psql && have pg_dump && have pg_restore" i_psql
+    step mysql "have mysql && have mysqldump" i_mysql
+    step mongosh "mongosh --version" i_mongosh
+    step MongoDBTools "have mongodump && have mongorestore" i_mongodb_tools
+    step Java "have java" i_java
+    step sqsh "sqsh -v >/dev/null 2>&1" i_sqsh
+    step crictl "have crictl" i_crictl
 fi
-if want cloud; then echo " Cloud"; step Terraform "have terraform" i_terraform; step AWS-CLI "have aws" i_aws; step Azure-CLI "have az" i_azure; step gcloud "have gcloud" i_gcloud; fi
-if want clients; then echo " Database clients"; step psql "have psql" i_psql; step mysql "have mysql" i_mysql; step mongosh "mongosh --version" i_mongosh; step Java "have java" i_java; fi
 
 echo
 echo " installed now: ${#DONE[@]}   already there (skipped): ${#SKIP[@]}   failed: ${#FAILED[@]}"
-if id -nG "$(id -un)" 2>/dev/null | grep -qw docker && ! docker info >/dev/null 2>&1; then
-    echo " NOTE: you were added to the 'docker' group -- log out and back in (or run: newgrp docker)"
-    echo "       so Docker works without sudo. Then: bash scripts/install/check_prereqs.sh"
-fi
 if [[ ${IS_WSL} -eq 1 ]]; then
     MEMG=$(awk '/MemTotal/{printf "%.1f", $2/1024/1024}' /proc/meminfo)
     echo " WSL: ${MEMG} GiB memory for Linux (set by memory= in %USERPROFILE%\\.wslconfig on Windows)."

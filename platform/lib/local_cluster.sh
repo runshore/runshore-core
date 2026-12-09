@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 ###############################################################################
-# platform/lib/local_cluster.sh -- helpers for the LOCAL Kubernetes scope, which is
-#   minikube (inside Docker Desktop) on macOS, and
-#   k3s (its own containerd, no Docker) on Linux / WSL 2.
+# platform/lib/local_cluster.sh -- helpers for the LOCAL Kubernetes scope.
+#   K3s (its own containerd, no Docker) runs on native Linux, WSL 2 and inside
+#   the Ubuntu Lima guest on macOS. The Minikube branch is retained for legacy
+#   test/development contexts; the customer installer no longer installs it.
 # Source it:  source "${ROOT_DIR}/platform/lib/local_cluster.sh"
 #
-#   local_cluster_kind              -> prints "minikube" or "k3s"
+#   local_cluster_kind              -> prints "k3s" for the supported customer runtime
 #   local_images_prepare IMAGE...   -> makes each image available in the local cluster:
-#        minikube: docker pull (if missing) + minikube image load   (unchanged behaviour)
 #        k3s     : sudo k3s crictl pull (into k3s's containerd); without password-less sudo
 #                  the pod pulls it on start (imagePullPolicy IfNotPresent)
+#        minikube: retained for legacy test/development contexts only.
 #      returns 1 (and says which image) when an image cannot be found.
 # DBPLAT_OS overrides the detected OS; DBPLAT_TEST_NOT_ROOT=1 acts as a normal user (tests only).
 ###############################################################################

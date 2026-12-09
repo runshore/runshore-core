@@ -57,11 +57,14 @@ SCRAM_HELPER="$DATABASE_DIR/generate_scram_verifier.py"
 # RunShore Kubernetes port-forward management utility.
 KEEP_FORWARDING="$REPO_DIR/platform/lib/keep_forwarding.sh"
 
+# runshore-db-relay-v1: kubectl port-forward arguments; socat relay on a k3s node, else kubectl.
+DB_RELAY="$REPO_DIR/platform/lib/db_relay.sh"
+
 # ---------------------------------------------------------------------------
 # RunShore service settings. Keep these values together for easy maintenance.
 # ---------------------------------------------------------------------------
 
-KUBE_CONTEXT="${KUBE_CONTEXT:-minikube}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
 POSTGRES_NAMESPACE="postgres"
 POSTGRES_CLUSTER="platform-postgres"
 POSTGRES_PRIMARY_SELECTOR="cnpg.io/cluster=$POSTGRES_CLUSTER,role=primary"
@@ -135,10 +138,16 @@ for tool in kubectl python3 git lsof ps curl openssl; do
     check_command "$tool"
 done
 
-[[ -x "$PYTHON" ]] || stop "Django Python environment not found. Run install-django.sh first."
+# runshore-apps-context: a fresh clone has no venv (gitignored): create it instead of stopping
+if [[ ! -x "$PYTHON" ]]; then
+    echo "+ bash $APP_DIR/../install-django.sh   (Python environment missing: creating it)"
+    bash "$APP_DIR/../install-django.sh" || stop "install-django.sh failed (above). On Ubuntu it needs: sudo apt-get install -y python3-venv"
+fi
+[[ -x "$PYTHON" ]] || stop "Django Python environment not found after install-django.sh."
 [[ -f "$MANAGE" ]] || stop "Django project not found. Run create-project-django.sh first."
 [[ -f "$SETTINGS" ]] || stop "Django settings file not found: $SETTINGS"
 [[ -f "$KEEP_FORWARDING" ]] || stop "Port-forward keeper not found: $KEEP_FORWARDING"
+[[ -f "$DB_RELAY" ]] || stop "Database relay not found: $DB_RELAY"
 [[ -f "$SCRAM_HELPER" ]] || stop "SCRAM helper not found: $SCRAM_HELPER"
 
 # Confirm that Django and psycopg import before interacting with the database.
@@ -279,46 +288,90 @@ PYTHON_SETTINGS
     echo "[OK] Added RunShore PostgreSQL settings."
 fi
 
-# ---------------------------------------------------------------------------
-# Stage 5: Start or reuse the primary-aware PostgreSQL port-forward.
-# ---------------------------------------------------------------------------
+# runshore-django-forward-v2: the PostgreSQL port-forward must run under its keeper, and
+# PostgreSQL must answer, before every database step and before Django starts.
+# The keeper (keep_forwarding.sh) restarts kubectl port-forward 3 s after it drops; a bare
+# kubectl port-forward left over from an older run has no keeper and is replaced.
+keeper_pids() {
+    pgrep -f "keep_forwarding\.sh .*port-forward.*${POSTGRES_PORT}:${POSTGRES_SERVICE_PORT}" 2>/dev/null || true
+}
 
-echo
-echo "[5/7] Checking the PostgreSQL port-forward on 127.0.0.1:$POSTGRES_PORT."
-FORWARD_PID="$(listener_pid "$POSTGRES_PORT")"
-
-if [[ -n "$FORWARD_PID" ]]; then
-    # Reuse the listener only when it is the expected kubectl port-forward.
-    if process_command "$FORWARD_PID" | grep -Fq "$POSTGRES_PORT:$POSTGRES_SERVICE_PORT"; then
-        echo "[OK] PostgreSQL port-forward is already running (PID $FORWARD_PID)."
+db_answers() {
+    if command -v pg_isready >/dev/null 2>&1; then
+        pg_isready -q -h 127.0.0.1 -p "$POSTGRES_PORT" -t 2 >/dev/null 2>&1
     else
-        stop "Port $POSTGRES_PORT is already used by another process (PID $FORWARD_PID). It was not stopped."
+        (exec 3<>"/dev/tcp/127.0.0.1/$POSTGRES_PORT") 2>/dev/null
     fi
-else
-    # The keeper restarts kubectl port-forward if the selected primary changes.
-    nohup bash "$KEEP_FORWARDING" kubectl \
+}
+
+start_keeper() {
+    echo "+ nohup bash $KEEP_FORWARDING bash $DB_RELAY --context $KUBE_CONTEXT port-forward -n $POSTGRES_NAMESPACE svc/$POSTGRES_SERVICE $POSTGRES_PORT:$POSTGRES_SERVICE_PORT --address 127.0.0.1 &"
+    nohup bash "$KEEP_FORWARDING" bash "$DB_RELAY" \
         --context "$KUBE_CONTEXT" \
         port-forward -n "$POSTGRES_NAMESPACE" \
         "svc/$POSTGRES_SERVICE" \
         "$POSTGRES_PORT:$POSTGRES_SERVICE_PORT" \
         --address 127.0.0.1 \
         >> "$DATABASE_FORWARD_LOG" 2>&1 < /dev/null &
-
     echo "$!" > "$RUN_STATE/django-db-forward.pid"
+    echo "[OK] Port-forward keeper started (PID $!)."
+}
 
-    # Wait up to 15 seconds for the local listener to appear.
-    for attempt in {1..30}; do
-        FORWARD_PID="$(listener_pid "$POSTGRES_PORT")"
-        [[ -n "$FORWARD_PID" ]] && break
-        sleep 0.5
+# Wait until the port is listening AND PostgreSQL answers (a PID alone proves nothing).
+wait_db() {
+    local i
+    for i in $(seq 1 30); do
+        if [[ -n "$(listener_pid "$POSTGRES_PORT")" ]] && db_answers; then
+            return 0
+        fi
+        [[ "$i" == 1 ]] && echo "[INFO] Waiting for PostgreSQL on 127.0.0.1:$POSTGRES_PORT (port-forward restarting)."
+        if [[ -z "$(keeper_pids)" ]]; then
+            echo "[INFO] The port-forward keeper is not running: starting it."
+            start_keeper
+        fi
+        sleep 1
     done
+    tail -n 10 "$DATABASE_FORWARD_LOG" 2>/dev/null || true
+    stop "PostgreSQL does not answer on 127.0.0.1:$POSTGRES_PORT after 30 s (port-forward log above)."
+}
 
-    [[ -n "$FORWARD_PID" ]] || {
-        tail -n 15 "$DATABASE_FORWARD_LOG" 2>/dev/null || true
-        stop "PostgreSQL port-forward did not open on port $POSTGRES_PORT."
-    }
-    echo "[OK] PostgreSQL port-forward is running (PID $FORWARD_PID)."
-fi
+ensure_forward() {
+    local keepers first extra f
+    keepers="$(keeper_pids)"
+    if [[ -n "$keepers" ]]; then
+        first="$(head -n 1 <<< "$keepers")"
+        # Only one keeper may own the port: stop any extra copies from older runs.
+        for extra in $(tail -n +2 <<< "$keepers"); do
+            echo "+ kill $extra   (extra port-forward keeper)"
+            kill "$extra" 2>/dev/null || true
+        done
+        echo "$first" > "$RUN_STATE/django-db-forward.pid"
+        echo "[OK] Port-forward keeper is running (PID $first)."
+    else
+        f="$(listener_pid "$POSTGRES_PORT")"
+        if [[ -n "$f" ]]; then
+            if process_command "$f" | grep -Eq "$POSTGRES_PORT:$POSTGRES_SERVICE_PORT|socat TCP-LISTEN:$POSTGRES_PORT,"; then
+                echo "[INFO] Port $POSTGRES_PORT is held by an old port-forward with no keeper (PID $f): replacing it."
+                echo "+ kill $f"
+                kill "$f" 2>/dev/null || true
+                sleep 1
+            else
+                stop "Port $POSTGRES_PORT is already used by another process (PID $f). It was not stopped."
+            fi
+        fi
+        start_keeper
+    fi
+    wait_db
+    echo "[OK] PostgreSQL answers on 127.0.0.1:$POSTGRES_PORT (port-forward PID $(listener_pid "$POSTGRES_PORT"))."
+}
+
+# ---------------------------------------------------------------------------
+# Stage 5: Start or reuse the primary-aware PostgreSQL port-forward.
+# ---------------------------------------------------------------------------
+
+echo
+echo "[5/7] Checking the PostgreSQL port-forward on 127.0.0.1:$POSTGRES_PORT."
+ensure_forward
 
 # ---------------------------------------------------------------------------
 # Stage 6: Apply migrations and create the Django administrator if needed.
@@ -326,6 +379,7 @@ fi
 
 echo
 echo "[6/7] Applying Django migrations, the administrator and the seed data."
+wait_db
 "$PYTHON" "$MANAGE" migrate --noinput
 
 # Check for the administrator after migrations have created auth_user.
@@ -338,6 +392,7 @@ if [[ "$ADMIN_EXISTS" == "1" ]]; then
 else
     # Supply the admin password through the environment; do not print it.
     echo "[INFO] Creating Django administrator '$ADMIN_USERNAME'."
+    wait_db
     DJANGO_SUPERUSER_PASSWORD="$ADMIN_PASSWORD" \
         "$PYTHON" "$MANAGE" createsuperuser \
         --noinput \
@@ -350,6 +405,7 @@ unset ADMIN_PASSWORD SECRET_KEY
 # Idempotent: seed_customer_orders uses update_or_create, so a fresh PostgreSQL gets the
 # rows and a rerun changes nothing. Workload orders (RSWL-..., RS-WORKLOAD-...) are not touched.
 echo "[INFO] Loading the Customer Orders seed data (only what is missing)."
+wait_db
 "$PYTHON" "$MANAGE" seed_customer_orders
 echo "[OK] Customer Orders seed data present."
 
@@ -369,23 +425,37 @@ if [[ -n "$APP_PID" ]]; then
     fi
 else
     # Bind to loopback only; this is a local demonstration server.
-    nohup "$PYTHON" "$MANAGE" runserver \
-        "127.0.0.1:$DJANGO_PORT" --noreload \
-        >> "$DJANGO_APP_LOG" 2>&1 < /dev/null &
+    # Django checks the database before it listens; if the port-forward is restarting
+    # at that moment it stops. Wait for PostgreSQL and try up to 3 times.
+    for start_try in 1 2 3; do
+        wait_db
+        echo "+ nohup $PYTHON $MANAGE runserver 127.0.0.1:$DJANGO_PORT --noreload &"
+        nohup "$PYTHON" "$MANAGE" runserver \
+            "127.0.0.1:$DJANGO_PORT" --noreload \
+            >> "$DJANGO_APP_LOG" 2>&1 < /dev/null &
+        DJANGO_RUN_PID=$!
+        echo "$DJANGO_RUN_PID" > "$RUN_STATE/django-app.pid"
 
-    echo "$!" > "$RUN_STATE/django-app.pid"
-
-    # Wait up to 15 seconds for Django to start listening.
-    for attempt in {1..30}; do
-        APP_PID="$(listener_pid "$DJANGO_PORT")"
+        # Wait up to 15 seconds for Django to start listening (stop early if it exits).
+        APP_PID=""
+        for attempt in {1..30}; do
+            APP_PID="$(listener_pid "$DJANGO_PORT")"
+            [[ -n "$APP_PID" ]] && break
+            kill -0 "$DJANGO_RUN_PID" 2>/dev/null || break
+            sleep 0.5
+        done
         [[ -n "$APP_PID" ]] && break
-        sleep 0.5
+        echo "[INFO] Django stopped while starting (try $start_try of 3). Waiting for PostgreSQL and retrying."
     done
 fi
 
 # Confirm the admin login page is healthy before reporting success.
-HTTP_STATUS="$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' \
-    "http://127.0.0.1:$DJANGO_PORT/admin/login/" || true)"
+for attempt in {1..10}; do
+    HTTP_STATUS="$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' \
+        "http://127.0.0.1:$DJANGO_PORT/admin/login/" || true)"
+    [[ "$HTTP_STATUS" == "200" ]] && break
+    sleep 1
+done
 
 if [[ "$HTTP_STATUS" != "200" ]]; then
     tail -n 20 "$DJANGO_APP_LOG" 2>/dev/null || true

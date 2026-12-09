@@ -31,7 +31,7 @@ ACTION="${1:-status}"; APP="${2:-all}"
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 DEMOS="${DEMOS:-$HOME/runshore-demos}"   # old location, still searched
 APPS="$(cd "$(dirname "$0")" && pwd)"     # apps: where the apps live (moved here 5 Nov)
-CTX="${KUBE_CONTEXT:-minikube}"
+CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
 ST="$HOME/.runshore-apps"; mkdir -p "$ST"
 RPT="$APPS/runtime/reports"; mkdir -p "$RPT"   # reports stay in the repo (git-ignored), not ~/Downloads
 OUT="$RPT/runshore_apps_${ACTION}_$(date +%Y%m%d_%H%M%S).txt"
@@ -61,6 +61,9 @@ repair() {   # $1 app, $2 what is missing, then the setup command
 # talk to a customer database. The old 3307 port-forward is still stopped by stop (migration).
 WP_PORT=8088; WP_DB_PORT=13307; WP_DB_PORT_OLD=3307
 KEEPER="$REPO/platform/lib/keep_forwarding.sh"
+# runshore-db-relay-v1: db_relay.sh takes kubectl port-forward arguments; on a k3s node it relays with
+# socat to the cluster IP (kubectl 1.37 port-forward drops after a bad connection), else runs kubectl.
+RELAY="$REPO/platform/lib/db_relay.sh"
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 x() { echo "+ $*"; "$@"; }
@@ -155,15 +158,15 @@ wp_start() {
   [ -n "$s" ] || { echo "  [STOP] MySQL is not deployed (no pxc-db-haproxy service). DEPLOY MySQL in the UI, then run this again."; return 1; }
   local f; f="$(listener $WP_DB_PORT)"
   # A DEMO app must only ever use RunShore's own port-forward: anything else on the port is left alone.
-  if [ -n "$f" ] && ! cmdof "$f" | grep -qE "kubectl.*port-forward.*$WP_DB_PORT:3306|keep_forwarding"; then
+  if [ -n "$f" ] && ! cmdof "$f" | grep -qE "(kubectl.*port-forward.*$WP_DB_PORT:3306|socat TCP-LISTEN:$WP_DB_PORT,)|keep_forwarding"; then
     echo "  [STOP] 127.0.0.1:$WP_DB_PORT is held by PID $f ($(cmdof "$f" | cut -c1-60)), not RunShore's port-forward. Free the port, then Start again."; return 1
   elif [ -z "$f" ] && port_open $WP_DB_PORT; then
     echo "  [STOP] 127.0.0.1:$WP_DB_PORT is in use by another program (not RunShore's port-forward). Free the port, then Start again."; return 1
   fi
   if [ -n "$f" ]; then echo "  [OK] port-forward 127.0.0.1:$WP_DB_PORT already open (PID $f)"
   else
-    echo "+ keep_forwarding.sh kubectl --context $CTX port-forward -n ${s% *} svc/${s#* } $WP_DB_PORT:3306 --address 127.0.0.1   (detached)"
-    detach "$ST/wordpress-db-forward.log" bash "$KEEPER" kubectl --context "$CTX" port-forward -n "${s% *}" "svc/${s#* }" "$WP_DB_PORT:3306" --address 127.0.0.1 > "$ST/wordpress-db-forward.pid"
+    echo "+ keep_forwarding.sh db_relay.sh --context $CTX port-forward -n ${s% *} svc/${s#* } $WP_DB_PORT:3306 --address 127.0.0.1   (detached)"
+    detach "$ST/wordpress-db-forward.log" bash "$KEEPER" bash "$RELAY" --context "$CTX" port-forward -n "${s% *}" "svc/${s#* }" "$WP_DB_PORT:3306" --address 127.0.0.1 > "$ST/wordpress-db-forward.pid"
     for _ in $(seq 1 30); do [ -n "$(listener $WP_DB_PORT)" ] && break; sleep 0.5; done
     f="$(listener $WP_DB_PORT)"
     [ -n "$f" ] && echo "  [OK] port-forward open (keeper PID $(cat "$ST/wordpress-db-forward.pid"))" || { echo "  [FAIL] port-forward did not open; last log lines:"; fail_reason "$ST/wordpress-db-forward.log" 5; return 1; }
@@ -196,7 +199,7 @@ wp_stop() {
   if [ -n "$k" ] && cmdof "$k" | grep -q keep_forwarding; then x kill "$k"; fi   # the keeper also stops its kubectl
   sleep 1
   local f; f="$(listener $WP_DB_PORT)"
-  if [ -n "$f" ] && cmdof "$f" | grep -qE "kubectl.*port-forward.*$WP_DB_PORT:3306"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $WP_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
+  if [ -n "$f" ] && cmdof "$f" | grep -qE "(kubectl.*port-forward.*$WP_DB_PORT:3306|socat TCP-LISTEN:$WP_DB_PORT,)"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $WP_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
   # runshore-demo-ports-v1 migration: an older RunShore's WordPress port-forward on 3307 (only if it really is one)
   local o; o="$(listener $WP_DB_PORT_OLD)"
   if [ -n "$o" ] && cmdof "$o" | grep -qE "kubectl.*port-forward.*pxc-db-haproxy.*$WP_DB_PORT_OLD:3306"; then x kill "$o"; fi
@@ -239,7 +242,7 @@ idurar_forward_loop() {   # internal: runs detached (bash runshore_apps.sh _forw
     local p; p="$(mongo_primary)"
     if [ -z "$p" ]; then echo "$(date '+%H:%M:%S') no primary found -- retrying in 5 s"; sleep 5; continue; fi
     echo "$(date '+%H:%M:%S') forwarding 127.0.0.1:$ID_DB_PORT -> $MNS/$p:27017 (primary)"
-    kubectl --context "$CTX" port-forward -n "$MNS" "pod/$p" "$ID_DB_PORT:27017" --address 127.0.0.1 & child=$!   # kubectl itself, so kill stops it
+    bash "$RELAY" --context "$CTX" port-forward -n "$MNS" "pod/$p" "$ID_DB_PORT:27017" --address 127.0.0.1 & child=$!   # the relay (or kubectl); kill stops it
     while sleep 20; do
       kill -0 "$child" 2>/dev/null || break
       [ "$(k exec -n "$MNS" "$p" -c mongod -- mongosh --quiet --eval 'db.hello().isWritablePrimary' 2>/dev/null | tail -1)" = "true" ] && continue
@@ -330,7 +333,7 @@ JS
 
   echo "  [OK] MongoDB user created/verified."
   echo; echo "[4/7] backend/.env"
-  local bk="$HOME/Downloads/runshore_backups/idurar_env_$(date +%Y%m%d_%H%M%S)"; x mkdir -p "$bk"; x cp -p "$d/backend/.env" "$bk/backend.env"
+  local bk="$HOME/Downloads/runshore_backups/idurar_env_$(date +%Y%m%d_%H%M%S)"; x mkdir -p "$bk"; if [ -f "$d/backend/.env" ]; then x cp -p "$d/backend/.env" "$bk/backend.env"; else echo "  backend/.env missing (fresh clone): creating it, mode 600   # runshore-idurar-env"; ( umask 077; : > "$d/backend/.env" ); fi
   # Keep the RunShore JWT signing key on reruns; generate one on first setup.
   # JWT_SECRET signs IDURAR login tokens. The key value is never printed.
   local jwt=""
@@ -509,7 +512,7 @@ idurar_stop() {
   if [ -n "$kp" ] && cmdof "$kp" | grep -q '_forward idurar'; then x kill "$kp"; fi
   sleep 1
   local f; f="$(listener $ID_DB_PORT)"
-  if [ -n "$f" ] && cmdof "$f" | grep -qE "kubectl.*port-forward.*$ID_DB_PORT:27017"; then x kill "$f"; fi
+  if [ -n "$f" ] && cmdof "$f" | grep -qE "(kubectl.*port-forward.*$ID_DB_PORT:27017|socat TCP-LISTEN:$ID_DB_PORT,)"; then x kill "$f"; fi
   rm -f "$ST"/idurar-*.pid; sleep 1
   echo "  [OK] stopped: :$ID_API $( [ -z "$(listener $ID_API)" ] && echo free || echo 'in use'), :$ID_WEB $( [ -z "$(listener $ID_WEB)" ] && echo free || echo 'in use'), :$ID_DB_PORT $( [ -z "$(listener $ID_DB_PORT)" ] && echo free || echo 'in use')"
 }
@@ -550,7 +553,7 @@ django_stop() {
   if [ -n "$k" ] && cmdof "$k" | grep -q keep_forwarding; then x kill "$k"; fi   # the keeper also stops its kubectl
   sleep 1
   local f; f="$(listener $DJ_DB_PORT)"
-  if [ -n "$f" ] && cmdof "$f" | grep -qE "kubectl.*port-forward.*$DJ_DB_PORT:5432"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $DJ_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
+  if [ -n "$f" ] && cmdof "$f" | grep -qE "(kubectl.*port-forward.*$DJ_DB_PORT:5432|socat TCP-LISTEN:$DJ_DB_PORT,)"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $DJ_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
   rm -f "$ST"/django-*.pid; sleep 1
   echo "  [OK] stopped: :$DJ_PORT $( [ -z "$(listener $DJ_PORT)" ] && echo free || echo 'in use'), :$DJ_DB_PORT $( [ -z "$(listener $DJ_DB_PORT)" ] && echo free || echo 'in use')"
 }
@@ -608,6 +611,14 @@ sybasejava_status() {
 
 sybasejava_start() {
   echo "== Sybase Java: start =="
+  # runshore-java25-v1: the app is built for Java 25 (pom java.version); stop early on an older Java.
+  local jv; jv="$(java -version 2>&1 | sed -nE 's/.*version "([0-9]+)[^"]*".*/\1/p' | head -n 1)"
+  if ! [[ "$jv" =~ ^[0-9]+$ ]] || [ "$jv" -lt 25 ]; then
+    echo "  [STOP] Customer Orders needs Java 25 or newer; found: $(java -version 2>&1 | grep -m1 -i version || echo none)"
+    echo "         Linux: sudo apt-get install -y openjdk-25-jdk-headless   then Start again"
+    return 1
+  fi
+  echo "  [OK] Java $jv"
   local miss=""   # dbplat-start-ensure
   [ -f "$SJ_JAR" ] || miss="$miss, JAR not built"
   sj_relay_ready || miss="$miss, relay $SJ_RELAY not ready"
@@ -615,11 +626,11 @@ sybasejava_start() {
   if [ -n "$miss" ]; then repair "Customer Orders" "${miss#, }" bash "$APPS/sybase-java/deploy.sh"; return $?; fi
   echo "  [OK] JAR, relay and login Secret present"
   local f; f="$(listener $SJ_DB_PORT)"
-  if [ -n "$f" ] && cmdof "$f" | grep -q 'kubectl.*port-forward'; then echo "  [OK] database port-forward 127.0.0.1:$SJ_DB_PORT already open (PID $f)"
+  if [ -n "$f" ] && cmdof "$f" | grep -qE 'kubectl.*port-forward|socat TCP-LISTEN:'; then echo "  [OK] database port-forward 127.0.0.1:$SJ_DB_PORT already open (PID $f)"
   elif [ -n "$f" ]; then echo "  [STOP] port $SJ_DB_PORT is held by PID $f (not a kubectl port-forward) -- left alone"; return 1
   else
-    echo "+ keep_forwarding.sh kubectl --context $CTX port-forward -n $SJ_NS deployment/$SJ_RELAY $SJ_DB_PORT:5000 --address 127.0.0.1   (detached)"
-    detach "$ST/sybasejava-db-forward.log" bash "$KEEPER" kubectl --context "$CTX" port-forward -n "$SJ_NS" "deployment/$SJ_RELAY" "$SJ_DB_PORT:5000" --address 127.0.0.1 > "$ST/sybasejava-db-forward.pid"
+    echo "+ keep_forwarding.sh db_relay.sh --context $CTX port-forward -n $SJ_NS deployment/$SJ_RELAY $SJ_DB_PORT:5000 --address 127.0.0.1   (detached)"
+    detach "$ST/sybasejava-db-forward.log" bash "$KEEPER" bash "$RELAY" --context "$CTX" port-forward -n "$SJ_NS" "deployment/$SJ_RELAY" "$SJ_DB_PORT:5000" --address 127.0.0.1 > "$ST/sybasejava-db-forward.pid"
     for _ in $(seq 1 30); do [ -n "$(listener $SJ_DB_PORT)" ] && break; sleep 0.5; done
     [ -n "$(listener $SJ_DB_PORT)" ] && echo "  [OK] port-forward open (keeper PID $(cat "$ST/sybasejava-db-forward.pid"))" || { echo "  [FAIL] port-forward did not open; last log lines:"; fail_reason "$ST/sybasejava-db-forward.log" 5; return 1; }
   fi
@@ -666,7 +677,7 @@ sybasejava_stop() {
   if [ -n "$k2" ] && cmdof "$k2" | grep -q keep_forwarding; then x kill "$k2"; fi   # the keeper also stops its kubectl
   sleep 1
   local f; f="$(listener $SJ_DB_PORT)"
-  if [ -n "$f" ] && cmdof "$f" | grep -qE "kubectl.*port-forward.*$SJ_DB_PORT:5000"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $SJ_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
+  if [ -n "$f" ] && cmdof "$f" | grep -qE "(kubectl.*port-forward.*$SJ_DB_PORT:5000|socat TCP-LISTEN:$SJ_DB_PORT,)"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $SJ_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
   rm -f "$ST"/sybasejava-*.pid; sleep 1
   echo "  [OK] stopped: :$SJ_PORT $( [ -z "$(listener $SJ_PORT)" ] && echo free || echo 'in use'), :$SJ_DB_PORT $( [ -z "$(listener $SJ_DB_PORT)" ] && echo free || echo 'in use')"
 }

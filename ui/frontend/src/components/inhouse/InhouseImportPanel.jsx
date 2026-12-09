@@ -191,6 +191,12 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
 
       {/* runshore-depth: the columns end level with the bottom of the menu (same template as Customer and DEMO) */}
       <style>{DEPTH_CSS}</style>
+      <style>{`
+        .inhouse-import-scroll { scrollbar-width: thin; scrollbar-color: #64748B #1B1F27; }
+        .inhouse-import-scroll::-webkit-scrollbar { width: 9px; }
+        .inhouse-import-scroll::-webkit-scrollbar-track { background: #1B1F27; border-radius: 8px; }
+        .inhouse-import-scroll::-webkit-scrollbar-thumb { background: #596579; border: 2px solid #1B1F27; border-radius: 8px; }
+      `}</style>
       <div className={embedded ? undefined : "rs-depth-area"} style={embedded ? { display: "contents" } : undefined}><div className={embedded ? undefined : "rs-depth-fill"} style={embedded ? { display: "contents" } : undefined}>
       {/* runshore-two-columns: Imported databases | right column: Dump import. */}
       <div className="rs-cols" style={{ flex: "1 1 0", minWidth: 0, display: "grid", gridTemplateColumns: TWO_COLUMNS, gap: "16px", alignItems: "start" }}>
@@ -249,13 +255,32 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
             </div>
           )}
         </CollapsibleSection>
-        <div style={{ gridColumn: 2, gridRow: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "16px" }}>
-          <CollapsibleSection id="inhouse.import" style={panel}>
-            <div style={header}>
+        <div style={{ gridColumn: 2, gridRow: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: "16px", overflow: "hidden" }}>
+          <CollapsibleSection
+            id="inhouse.import"
+            style={{ ...panel, display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden" }}
+          >
+            <div style={{ ...header, flex: "0 0 auto" }}>
               <h3 style={title}>Customer dump import</h3>
               <span style={{ color: "#A4AAB3", fontSize: "11px" }}>{engine === "mysql" ? "Each dump is restored as a database on an existing Inhouse MySQL server. The customer's database is never touched." : "Each dump becomes its own RunShore-owned database. The customer's database is never touched."}</span>
             </div>
-            <div style={{ padding: "10px 10px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: "8px 10px", alignItems: "end" }}>
+            <div
+              className="inhouse-import-scroll"
+              style={{
+                padding: "10px 10px",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+                gap: "8px 10px",
+                alignItems: "end",
+                flex: "1 1 auto",
+                minHeight: 0,
+                overflowY: "auto",
+                scrollbarGutter: "stable",
+              }}
+            >
+              <div style={{ gridColumn: "1 / -1", color: "#A4AAB3", fontSize: "10px" }}>
+                Scroll within this form to reach the remaining fields and Restore.
+              </div>
               <div style={{ gridColumn: "1 / -1" }}>
                 <span style={label}>1 · Dump file</span>
                 <input type="file" onChange={onFile} style={{ ...field, height: "auto", padding: "6px 8px", width: "100%", boxSizing: "border-box" }} />

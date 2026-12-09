@@ -100,3 +100,7 @@ func readEnvValue(path, name string) string {
 	}
 	return val
 }
+
+// SettingIsSet reports whether an ASK AI setting has a usable value, looked up exactly
+// as ASK AI looks it up. The value itself is never returned. (runshore-setup-checklist-v1)
+func SettingIsSet(name string) bool { return setting(name) != "" }

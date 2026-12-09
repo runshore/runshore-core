@@ -26,6 +26,45 @@ function FieldStatus({ state, reason }) {
   return null;
 }
 
+// runshore-setup-checklist-v1: what still needs supplying, at the top of ADMIN. Status only --
+// the backend never sends a value, only whether it is there and where it is kept.
+const CHECK_ICON = { ok: "✓", missing: "✗", warn: "!" };
+const CHECK_COLOUR = { ok: "#10B981", missing: "#EF4444", warn: "#E0B26A" };
+
+function SetupChecklist({ styles, refreshKey }) {
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${BACKEND_ORIGIN}/api/v1/admin/setup-checklist`)
+      .then((r) => r.json())
+      .then((d) => { if (!cancelled) setItems(d.items || []); })
+      .catch(() => { if (!cancelled) setItems([]); });
+    return () => { cancelled = true; };
+  }, [refreshKey]);
+  if (!items || items.length === 0) return null;
+  const open = items.filter((i) => i.status !== "ok").length;
+  return (
+    <div style={styles.connectionInfoBlock}>
+      <div style={styles.connectionInfoTitle}>
+        SETUP CHECKLIST {open ? `(${open} to look at)` : "(all done)"}
+      </div>
+      {items.map((it) => (
+        <div key={it.id} style={{ display: "flex", gap: "8px", fontSize: "11px", lineHeight: 1.45, padding: "2px 0" }}>
+          <span style={{ color: CHECK_COLOUR[it.status] || "#A4AAB3", flex: "0 0 12px", fontWeight: 700 }}>
+            {CHECK_ICON[it.status] || "?"}
+          </span>
+          <span style={{ color: "#E3E7EC", flex: "0 0 190px" }}>
+            {it.field ? (
+              <a href={`#admin-field-${it.field}`} style={{ color: "#E3E7EC" }}>{it.label}</a>
+            ) : it.label}
+          </span>
+          <span style={{ color: "#A4AAB3" }}>{it.detail}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function CredentialField({ styles, cred, onSave }) {
   const [value, setValue] = useState("");
   const [status, setStatus] = useState("idle");
@@ -48,6 +87,7 @@ function CredentialField({ styles, cred, onSave }) {
 
   return (
     <div
+      id={`admin-field-${cred.key}`}
       style={{
         borderBottom: "1px dashed #313742",
         paddingBottom: "10px",
@@ -423,6 +463,7 @@ export default function AdminCredentialsPanel({
 
   return (
     <div style={styles.connectionInfoPanel}>
+      <SetupChecklist styles={styles} refreshKey={credentials} />
       <div style={styles.connectionInfoBlock}>
         <div style={styles.connectionInfoTitle}>
           ADMIN — CREDENTIALS ({domainScope || "all scopes"})

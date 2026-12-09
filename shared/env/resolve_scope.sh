@@ -73,7 +73,7 @@ export KUBE_CONTEXT
 
 PLATFORM_TYPE="$(jq -r --arg scope "${SCOPE}" '.[$scope].platform_type' "${SCOPES_JSON}")"
 KUBE_CONTEXT="$(jq -r --arg scope "${SCOPE}" '.[$scope].kube_context // ""' "${SCOPES_JSON}")"
-# Local Kubernetes is minikube on macOS and k3s on Linux / WSL 2 (scopes.json kube_context_linux).
+# The macOS app runs inside its Ubuntu Lima guest, so all local hosts use the Linux k3s context.
 # DBPLAT_OS overrides the detected OS (tests only).
 if [[ "${DBPLAT_OS:-$(uname -s)}" == Linux ]]; then
     _lc="$(jq -r --arg scope "${SCOPE}" '.[$scope].kube_context_linux // ""' "${SCOPES_JSON}")"

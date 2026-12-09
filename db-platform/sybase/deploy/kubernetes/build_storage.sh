@@ -888,7 +888,7 @@ do
         "${POD}" \
         -c sybase \
         -- \
-        test -f "${device_path}"
+        test -f "${device_path}" 2> >(grep -v '^command terminated with exit code 1$' >&2)   # runshore-quiet-device-probe-v1
     then
         file_bytes="$(
             kubectl exec \

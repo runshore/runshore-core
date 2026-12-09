@@ -60,10 +60,26 @@ export default function InhouseServersPanel({ styles }) {
     loadingRef.current = true;
     try {
       const { ok, data } = await call(`${API}?${WS}`, {}, 12000);
-      if (ok) { setServers(Array.isArray(data.servers) ? data.servers : []); setCluster({ name: data.cluster || "", up: data.clusterAnswering !== false }); }
+      if (ok) {
+        const nextServers = Array.isArray(data.servers) ? data.servers : [];
+        setServers(nextServers);
+        setCluster({ name: data.cluster || "", up: data.clusterAnswering !== false });
+
+        // Clear only the stale create/start message after this exact server is confirmed running.
+        const customer = form.customer.trim().toLowerCase();
+        const matchingServerRunning = nextServers.some((server) =>
+          String(server.customer || "").trim().toLowerCase() === customer &&
+          String(server.engine || "").toLowerCase() === form.engine &&
+          String(server.version || "") === String(form.version) &&
+          server.state === "running"
+        );
+        if (customer && matchingServerRunning) {
+          setError((current) => /starting now|wait for it to finish/i.test(current) ? "" : current);
+        }
+      }
     } catch { /* keep the last known list; the next poll will retry */ }
     finally { loadingRef.current = false; }
-  }, []);
+  }, [form.customer, form.engine, form.version]);
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
 
   const versions = ENGINE_VERSIONS[form.engine]?.versions || [];

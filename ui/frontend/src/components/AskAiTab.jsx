@@ -279,10 +279,17 @@ export default function AskAiTab({ domainScope }) {
 
       if (!response.ok) {
         const reason = data.error || `HTTP ${response.status}`;
+        // runshore-setup-checklist-v1: name the setting that is really missing or wrong.
         const hint =
           response.status === 503
-            ? " -- add your Anthropic API key in ADMIN (Anthropic API Key). No restart needed."
-            : "";
+            ? (/ANTHROPIC_MODEL/.test(reason)
+                ? " -- set the model in ADMIN (Anthropic Model, for example claude-sonnet-5-5). No restart needed."
+                : " -- add your Anthropic API key in ADMIN (Anthropic API Key). No restart needed.")
+            : response.status === 502 && /not_found_error/.test(reason) && /model/i.test(reason)
+              ? " -- the model name is not available to your key: check Anthropic Model in ADMIN."
+              : response.status === 502 && /authentication_error|invalid x-api-key/i.test(reason)
+                ? " -- the API key was refused: check Anthropic API Key in ADMIN."
+                : "";
         setMessages((prev) => [
           ...prev,
           { role: "assistant", content: `${reason}${hint}`, error: true },

@@ -168,11 +168,24 @@ func TestMissingAPIKey(t *testing.T) {
 	}
 }
 
-func TestMissingModel(t *testing.T) {
+// runshore-default-model-v1: an empty model means claude-sonnet-5-5; ADMIN overrides it.
+func TestEmptyModelUsesDefault(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "k")
 	t.Setenv("ANTHROPIC_MODEL", "")
-	if _, err := NewClientFromEnv(); !errors.Is(err, ErrMissingModel) {
-		t.Fatalf("err = %v, want ErrMissingModel", err)
+	c, err := NewClientFromEnv()
+	if err != nil {
+		t.Fatalf("err = %v, want the default model", err)
+	}
+	if c.Model() != "claude-sonnet-5-5" || DefaultModel != "claude-sonnet-5-5" {
+		t.Fatalf("model = %q, want claude-sonnet-5-5", c.Model())
+	}
+	t.Setenv("ANTHROPIC_MODEL", "claude-opus-5-5")
+	c, err = NewClientFromEnv()
+	if err != nil || c.Model() != "claude-opus-5-5" {
+		t.Fatalf("a model set in ADMIN must override the default (err = %v)", err)
+	}
+	if errors.Is(err, ErrMissingModel) {
+		t.Fatalf("ErrMissingModel must no longer be returned")
 	}
 }
 

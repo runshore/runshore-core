@@ -2,7 +2,7 @@
 
 *docs/linux-local/Linux-Overview.md · branch `linux-k3s` · 2026-11-18*
 
-This folder documents how RunShore runs on **Linux with k3s** (containerd) instead of Docker and minikube, how it was built, what has been proven, and how to repeat it on **Windows under WSL2**. Ask AI reads these files: ask, for example, "how do I start RunShore in the Linux VM?" or "what is left for MySQL on k3s?".
+This folder documents the shared **Linux runtime: K3s + containerd** on native Linux, Windows WSL 2 Ubuntu and the Ubuntu Lima guest used by macOS. The application runs as Linux in all three customer installations; macOS is the host for Lima and the browser only. Ask AI reads these files: ask, for example, "how do I start RunShore in the Linux VM?" or "what is left for MySQL on k3s?".
 
 | File | What it is |
 |---|---|
@@ -20,7 +20,7 @@ This folder documents how RunShore runs on **Linux with k3s** (containerd) inste
 
 ## Why k3s
 
-Clients run Kubernetes, not minikube, and a Linux host should not need Docker to run a local cluster. k3s is a single-binary, CNCF-certified Kubernetes distribution with its own containerd, a local-path storage provisioner and metrics-server. On macOS, RunShore keeps using minikube; on Linux and WSL2 it uses k3s.
+Clients run Kubernetes, not minikube, and a local learning environment should not need Docker. K3s is a lightweight Kubernetes distribution with its own containerd, a local-path storage provisioner and metrics-server. Native Linux runs K3s directly; Windows runs it in WSL 2 Ubuntu; macOS runs it in an isolated Ubuntu Lima guest. The application therefore detects Linux and selects the K3s context on all three customer platforms.
 
 ## How the code chooses k3s
 
@@ -31,10 +31,10 @@ Clients run Kubernetes, not minikube, and a Linux host should not need Docker to
 | `platform/lib/cluster_preflight.sh` | same Linux rule; checks Docker only when the context is `minikube*`; for k3s asks "is Kubernetes answering?" (`/readyz`, 10 s) |
 | `ui/frontend/src/server/proxy.js` | uses `kube_context_linux` when `process.platform === "linux"` |
 | `ui/backend/scope/manager.go` | `k3s` is a candidate local context |
-| `ui/backend/routes/environment.go` | platform Deploy/Verify/Restart/Shutdown/Destroy run `platform/local/k3s/*` on Linux, `platform/local/minikube/*` elsewhere |
+| `ui/backend/routes/environment.go` | platform Deploy/Verify/Restart/Shutdown/Destroy run `platform/local/k3s/*` in the Linux runtime (native Linux, WSL 2 Ubuntu or macOS Lima guest); Minikube is legacy compatibility only |
 | `platform/local/k3s/` | `deploy.sh`, `validate.sh`, `verify.sh`, `restart.sh`, `shutdown.sh`, `verify_shutdown.sh`, `destroy.sh`, `common.sh` |
 | `platform/lib/local_cluster.sh` | puts images into the local cluster: minikube = docker pull + image load; k3s = `sudo -n k3s crictl pull` (or the pod pulls) |
-| `scripts/install/install_prereqs_linux.sh` | groups: required (Go, Node, Chrome), kubernetes (kubectl, k3s, k3s configure, Helm); Docker + minikube only with `--only docker` |
+| `scripts/install/install_prereqs_linux.sh` | default customer profile installs Go, Node.js/npm, K3s/containerd, kubectl, Helm and script utilities; cloud CLIs and database clients are opt-in |
 
 ## What has been proven on k3s (2026-11-18)
 

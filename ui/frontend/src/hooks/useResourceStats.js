@@ -47,7 +47,7 @@ export default function useResourceStats({ domainScope }) {
 
     try {
       const response = await fetch(
-        `${PROXY_ORIGIN}/api/stats/live?scope=${encodeURIComponent(domainScope || "docker")}`,
+        `${PROXY_ORIGIN}/api/stats/live?scope=${encodeURIComponent(domainScope || "kubernetes")}`,
         {
           signal: controller.signal,
           cache: "no-store",

@@ -11,17 +11,29 @@ WHAT IT DOES (each step is skipped when already done; safe to run again):
                               off this stops and explains how (Dell, HP, Lenovo, ASUS, Acer...)
   3. Windows features         Windows Subsystem for Linux + Virtual Machine Platform -> reboot
   4. WSL                      updates WSL, sets version 2 as the default
-  5. Ubuntu 24.04             installs the distro 'RunShore-Ubuntu-24.04'; you create the Linux
-                              user once; systemd is switched on (k3s needs it)
+  5. Ubuntu                   installs the distro named from scripts/install/versions.env;
+                              you create the Linux user once; systemd is switched on (k3s needs it)
   6. .wslconfig               memory for Linux (from this PC's RAM; your own value is kept),
                               no idle shutdown (RunShore keeps running with no window open)
   7. Logon task               at logon: start WSL, wait for RunShore, open it in Chrome
 Exit codes: 0 ready, 1 blocked (see the message), 3 restart Windows and run this again.
 Log: %USERPROFILE%\RunShore\logs\prepare-windows-<time>.log (also copied to the clipboard)
 #>
-param([switch]$CheckOnly, [string]$Distro = 'RunShore-Ubuntu-24.04')
+param([switch]$CheckOnly, [string]$Distro = '')
 $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
 $env:WSL_UTF8 = '1'
+$manifestPath = Join-Path $PSScriptRoot '..\versions.env'
+if (-not (Test-Path $manifestPath)) {
+  Write-Host "  [FAIL] Shared version manifest missing: $manifestPath"
+  exit 1
+}
+$versions = @{}
+foreach ($line in Get-Content $manifestPath) {
+  if ($line -match '^\s*([A-Z][A-Z0-9_]*)=(.*)$') { $versions[$Matches[1]] = $Matches[2].Trim() }
+}
+$UbuntuVersion = $versions['UBUNTU_VERSION']
+if (-not $UbuntuVersion) { Write-Host '  [FAIL] UBUNTU_VERSION is missing from versions.env'; exit 1 }
+if (-not $Distro) { $Distro = "RunShore-Ubuntu-$UbuntuVersion" }
 $ts  = Get-Date -Format 'yyyyMMdd-HHmmss'
 $dir = Join-Path $env:USERPROFILE 'RunShore\logs'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $log = Join-Path $dir "prepare-windows-$ts.log"
@@ -125,16 +137,16 @@ else {
 }
 if (-not $CheckOnly) { Cmd 'wsl.exe --set-default-version 2'; Wsl @('--set-default-version', '2') | Out-Null }
 
-# ---- 5. Ubuntu 24.04 distro
-Step "5. Ubuntu 24.04 ($Distro)"
+## ---- 5. Ubuntu distro
+Step "5. Ubuntu $UbuntuVersion ($Distro)"
 Cmd 'wsl.exe --list --quiet'
 $list = (Wsl @('--list', '--quiet')) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 if ($list -notcontains $Distro) {
   Row TODO $Distro 'not installed'
-  if ($CheckOnly) { Row INFO 'next' "would run: wsl --install Ubuntu-24.04 --name $Distro" ; Finish 0 }
-  if (-not (Ask "Install Ubuntu 24.04 as '$Distro' now?")) { Write-Host '  Not changed.'; Finish 1 }
-  Cmd "wsl.exe --install Ubuntu-24.04 --name $Distro --no-launch"
-  Wsl @('--install', 'Ubuntu-24.04', '--name', $Distro, '--no-launch') | Write-Host
+  if ($CheckOnly) { Row INFO 'next' "would run: wsl --install Ubuntu-$UbuntuVersion --name $Distro" ; Finish 0 }
+  if (-not (Ask "Install Ubuntu $UbuntuVersion as '$Distro' now?")) { Write-Host '  Not changed.'; Finish 1 }
+  Cmd "wsl.exe --install Ubuntu-$UbuntuVersion --name $Distro --no-launch"
+  Wsl @('--install', "Ubuntu-$UbuntuVersion", '--name', $Distro, '--no-launch') | Write-Host
   $list = (Wsl @('--list', '--quiet')) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }
   if ($list -notcontains $Distro) { Row FAIL $Distro 'install did not register it (wsl --update, restart, run again)'; Finish 1 }
   Row OK $Distro 'installed'
@@ -153,14 +165,39 @@ if ($who -eq 'root' -or -not $who) {
 Row PASS 'Linux user' $who
 
 Cmd "wsl.exe -d $Distro -u root -- cat /etc/wsl.conf"
-$conf = Wsl @('-d', $Distro, '-u', 'root', '--', 'cat', '/etc/wsl.conf')
-if ($conf -match '(?m)^\s*systemd\s*=\s*true') { Row PASS 'systemd' 'on (/etc/wsl.conf)' }
-elseif ($CheckOnly) { Row TODO 'systemd' 'off -- would add [boot] systemd=true' }
+$conf = Wsl @('-d', $Distro, '-u', 'root', '--', 'bash', '-lc', 'cat /etc/wsl.conf 2>/dev/null || true')
+if ($conf -match '(?m)^\s*systemd\s*=\s*true\s*$') { Row PASS 'systemd' 'on (/etc/wsl.conf)' }
+elseif ($CheckOnly) { Row TODO 'systemd' 'off -- would add or update systemd=true under [boot]' }
 else {
-  Cmd "wsl.exe -d $Distro -u root -- sh -c ""printf '[boot]\nsystemd=true\n' >> /etc/wsl.conf"""
-  Wsl @('-d', $Distro, '-u', 'root', '--', 'sh', '-c', "printf '\n[boot]\nsystemd=true\n' >> /etc/wsl.conf") | Out-Null
+  $confLines = New-Object System.Collections.Generic.List[string]
+  if ($conf) { foreach ($line in ($conf -split "`r?`n")) { $confLines.Add($line) } }
+  $bootIndex = -1
+  for ($i = 0; $i -lt $confLines.Count; $i++) {
+    if ($confLines[$i].Trim() -match '^\[boot\]$') { $bootIndex = $i; break }
+  }
+  if ($bootIndex -lt 0) {
+    if ($confLines.Count -gt 0 -and $confLines[$confLines.Count - 1].Trim() -ne '') { $confLines.Add('') }
+    $confLines.Add('[boot]')
+    $confLines.Add('systemd=true')
+  } else {
+    $sectionEnd = $confLines.Count
+    for ($i = $bootIndex + 1; $i -lt $confLines.Count; $i++) {
+      if ($confLines[$i].Trim() -match '^\[') { $sectionEnd = $i; break }
+    }
+    $systemdIndex = -1
+    for ($i = $bootIndex + 1; $i -lt $sectionEnd; $i++) {
+      if ($confLines[$i] -match '^\s*systemd\s*=') { $systemdIndex = $i; break }
+    }
+    if ($systemdIndex -ge 0) { $confLines[$systemdIndex] = 'systemd=true' }
+    else { $confLines.Insert($bootIndex + 1, 'systemd=true') }
+  }
+  $content = ($confLines -join "`n") + "`n"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($content))
+  Cmd 'write /etc/wsl.conf (preserve existing sections; set [boot] systemd=true)'
+  Wsl @('-d', $Distro, '-u', 'root', '--', 'bash', '-lc', "printf '%s' '$encoded' | base64 -d > /etc/wsl.conf") | Out-Null
+  if ($LASTEXITCODE -ne 0) { Row FAIL 'systemd' 'could not update /etc/wsl.conf'; Finish 1 }
   Cmd "wsl.exe --terminate $Distro"; Wsl @('--terminate', $Distro) | Out-Null
-  Row OK 'systemd' 'switched on (takes effect at the next start of the distro)'
+  Row OK 'systemd' 'enabled in /etc/wsl.conf (takes effect at next distro start)'
 }
 
 # ---- 6. .wslconfig
@@ -241,8 +278,8 @@ else {
 # ---- Next
 Step 'READY'
 Write-Host "  This PC is ready for RunShore. Next, in Ubuntu ('$Distro' in the Start menu):"
-Write-Host '    1. get RunShore (release file or git clone), then cd into its folder'
-Write-Host '    2. bash scripts/install/linux_host.sh deploy'
+Write-Host '    1. get or unpack the RunShore release inside Ubuntu, then cd into its folder'
+Write-Host '    2. bash setup/setup.sh'
 Write-Host '    3. bash scripts/install/linux_host.sh validate'
 Write-Host '  A release file downloaded on Windows is at /mnt/c/Users/<you>/Downloads/ inside Ubuntu.'
 Finish 0

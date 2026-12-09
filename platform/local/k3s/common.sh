@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 ###############################################################################
 # platform/local/k3s/common.sh -- shared by the k3s environment actions.
-# Local Kubernetes on Linux / WSL 2 = k3s (containerd), installed by
+# Local Kubernetes on Linux / WSL 2 / macOS Lima guest = k3s (containerd), installed by
 # scripts/install/install_prereqs_linux.sh (kubectl context "k3s",
-# storage class "standard"). macOS keeps platform/local/minikube/.
+# storage class "standard"). macOS runs this code inside its Ubuntu Lima guest.
 ###############################################################################
 K3S_CONTEXT="${KUBE_CONTEXT:-k3s}"
 K3S_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"

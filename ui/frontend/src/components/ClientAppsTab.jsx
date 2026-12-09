@@ -55,7 +55,7 @@ function Btn({ children, onClick, disabled, tone, title }) {
 }
 
 // runshore-apps-panel: compact = the layout for DEMO's right-hand Apps panel (narrow column).
-export default function ClientAppsTab({ containerList = [], domainScope = "", compact = false }) {
+export default function ClientAppsTab({ containerList = [], domainScope = "", compact = false, onRun = null }) {
   // runshore-fit-screen: which app cards are open in the compact panel (closed by default, remembered).
   const [open, setOpen] = useState(() => { try { const o = JSON.parse(localStorage.getItem("runshore.apps.open") || "{}"); const first = Object.keys(o).find((k) => o[k]); return first ? { [first]: true } : {}; } catch { return {}; } });
   const listRef = useRef(null);
@@ -94,6 +94,8 @@ export default function ClientAppsTab({ containerList = [], domainScope = "", co
   useEffect(() => {
     if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
   }, [run?.output]);
+  // runshore-apps-log-feed: each update of the run goes to the centre Activity feed when onRun is given
+  useEffect(() => { if (onRun && run) onRun(run); }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = async (app, action) => {
     setRun({ appId: app.id, appName: app.name, action, status: "running", output: "", startedAt: new Date() });
@@ -153,9 +155,9 @@ export default function ClientAppsTab({ containerList = [], domainScope = "", co
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre ref={outRef} style={{ margin: 0, padding: "10px 12px", maxHeight: compact ? 200 : 280, overflow: "auto", fontFamily: MONO, fontSize: "11px", lineHeight: 1.45, color: "#D6DBE1", background: C.code, whiteSpace: "pre-wrap" }}>
+      {!onRun && (<pre ref={outRef} style={{ margin: 0, padding: "10px 12px", maxHeight: compact ? 200 : 280, overflow: "auto", fontFamily: MONO, fontSize: "11px", lineHeight: 1.45, color: "#D6DBE1", background: C.code, whiteSpace: "pre-wrap" }}>
         {run.output || (run.status === "running" ? "Waiting for output…" : "")}
-      </pre>
+      </pre>)}
     </div>
   );
 

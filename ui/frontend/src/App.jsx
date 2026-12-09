@@ -179,6 +179,11 @@ const DEMO_PANEL_STYLES = {
   ...styles,
   leftTrack: { ...styles.leftTrack, width: '100%' },
   centerTrack: { ...styles.centerTrack, width: '100%' },
+  // runshore-feed-fill: the feed fills the space it gets and scrolls inside, so its header (Clear, Copy Log) stays visible
+  panel: { ...styles.panel, display: 'flex', flexDirection: 'column' },
+  panelBody: { ...(styles.panelBody || {}), flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column' },
+  terminalBody: { ...(styles.terminalBody || {}), flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column' },
+  terminalStream: { ...styles.terminalStream, maxHeight: 'none', flex: '1 1 0', minHeight: '120px', overflowY: 'auto' },
 };
 const DEMO_OPS_TITLES = {
   connect: 'Deploy or destroy',
@@ -230,6 +235,7 @@ export default function App() {
     targetIsDeployed,
     selectedDBDeployed,
     selectedToolDeployed,
+    selectedDBDeployState, // runshore-deploy-state-v1
   } = useContainerInventory({
     selectedDB,
     selectedTool,
@@ -542,6 +548,7 @@ export default function App() {
   // reset actually completed, since there's no reliable synchronous
   // signal for that.
   const [resettingStack, setResettingStack] = useState(false);
+  const [restartNotice, setRestartNotice] = useState("");
   const [adminCredentialsOpen, setAdminCredentialsOpen] = useState(false);
 
   useEffect(() => {
@@ -793,24 +800,32 @@ export default function App() {
     }
     for (let i = 0; i < 90; i += 1) {
       if ((await isUp(backendUrl)) && (await isUp(`${window.location.origin}/`))) {
+        setRestartNotice("RunShore is back online. Reloading the application…");
         window.location.reload();
         return;
       }
       await sleep(1000);
     }
-    loadScopeData();
+    await loadScopeData();
+    setResettingStack(false);
+    setRestartNotice(
+      "Restart is taking longer than expected. RunShore could not be confirmed back online; refresh the page once its services are ready."
+    );
   };
 
   const handleResetStack = async () => {
     if (
       !window.confirm(
-        "This restarts the entire application stack (proxy, frontend, backend). Continue?"
+        "This stops in-flight RunShore operations and restarts the application (frontend, proxy and backend). Kubernetes, containerd and persistent database storage are not restarted or destroyed. Continue?"
       )
     ) {
       return;
     }
 
     setResettingStack(true);
+    setRestartNotice(
+      "Restarting RunShore — please wait. The proxy, backend and frontend are restarting; this page will reload automatically when they are ready."
+    );
 
     try {
       // The reset restarts the proxy that is serving this very request, so
@@ -847,13 +862,17 @@ export default function App() {
         action: "RESET",
         logStream: `[INFO] Reset request sent, but the connection dropped before a response came back -- this is expected if the backend was already restarting. Reload the page in a few seconds. (${message})`,
       });
-      } finally {
+    } finally {
       setActiveTab("ACTIVITY");
-      setResettingStack(false);
-      // Give the backend a moment to actually restart before the first
-      // retry attempt -- avoids burning the first 1-2 retries against
-      // a server that's still definitely down.
-      waitForStackThenReload();
+      // Keep the button disabled and the on-screen notice visible while the
+      // backend and frontend restart. A successful recovery reloads the page;
+      // the timeout path above restores the button and leaves a warning.
+      waitForStackThenReload().catch((error) => {
+        setResettingStack(false);
+        setRestartNotice(
+          `Restart was requested, but the automatic recovery check failed: ${error instanceof Error ? error.message : String(error)}. Refresh the page when services are ready.`
+        );
+      });
     }
   };
 
@@ -1037,6 +1056,51 @@ useEffect(() => {
         />
       )}
 
+      {restartNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: "fixed",
+            top: "14px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 2000,
+            width: "min(560px, calc(100vw - 32px))",
+            boxSizing: "border-box",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            padding: "12px 16px",
+            border: "1px solid #B7791F",
+            borderRadius: "6px",
+            background: "#302819",
+            color: "#FDE68A",
+            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.4)",
+            fontSize: "12px",
+          }}
+        >
+          <span>{restartNotice}</span>
+          {!resettingStack && (
+            <button
+              type="button"
+              onClick={() => setRestartNotice("")}
+              style={{
+                flex: "none",
+                border: "1px solid #8B6B32",
+                borderRadius: "4px",
+                padding: "4px 8px",
+                background: "transparent",
+                color: "inherit",
+                cursor: "pointer",
+              }}
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
 
       {/* dbplat-top-bar: one style for every top control -- a status strip (chips left, tools
           right), then SCOPE tabs left and PLATFORM actions right. Same height (30 px), same type. */}
@@ -1114,7 +1178,7 @@ useEffect(() => {
                   onClick={handleResetStack}
                   disabled={resettingStack}
                 >
-                  {resettingStack ? 'Resetting…' : 'Reset Stack'}
+                  {resettingStack ? 'Restarting…' : 'Restart App'}
                 </button>
               </div>
               )}
@@ -1458,6 +1522,7 @@ useEffect(() => {
                     selectedDB={selectedDB}
                     pipelineStatus={pipelineStatus}
                     selectedDBDeployed={selectedDBDeployed}
+                    selectedDBDeployState={selectedDBDeployState}
                     dbActionBlocked={dbActionBlocked}
                     isDatabaseActionBlocked={isDatabaseActionBlocked}
                     domainScope={domainScope}
@@ -1511,6 +1576,7 @@ useEffect(() => {
                     selectedDB={selectedDB}
                     pipelineStatus={pipelineStatus}
                     selectedDBDeployed={selectedDBDeployed}
+                    selectedDBDeployState={selectedDBDeployState}
                     dbActionBlocked={dbActionBlocked}
                     isDatabaseActionBlocked={isDatabaseActionBlocked}
                     domainScope={domainScope}
@@ -1572,7 +1638,13 @@ useEffect(() => {
                       <h3 title="Client applications on DEMO's databases" style={styles.panelTitle}>Apps</h3>
                     </div>
                     <div style={{ padding: '10px 12px 12px' }}>
-                      <ClientAppsTab compact containerList={containerList} domainScope={domainScope} />
+                      <ClientAppsTab compact containerList={containerList} domainScope={domainScope}
+                        onRun={(r) => { /* runshore-apps-log-feed: app output in the Activity feed */
+                          setActiveLogContext({ type: "APP", name: r.appName, action: String(r.action || "").toUpperCase(),
+                            logStream: `${r.appName} -- ${r.action} -- ${r.status}\n\n${r.output || ""}`,
+                            status: r.status === "running" ? "RUNNING" : r.status === "success" ? "SUCCESS" : "ERROR" });
+                          if (r.status === "running" && !r.output) setActiveTab("ACTIVITY");
+                        }} />
                     </div>
                   </CollapsibleSection>
                 </div>

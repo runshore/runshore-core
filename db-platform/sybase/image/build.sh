@@ -62,8 +62,37 @@ EXPECTED_SHA256="ed066863527049e6ae4d101ee9ae7e60c8d8d3c8b5b41f8d90cdf121e1dd586
 RESPONSE_FILE="${SCRIPT_DIR}/response-file.txt"
 
 IMAGE_ARCHIVE_DIR="${ROOT_DIR}/software/sybase/images"
-IMAGE_ARCHIVE="${IMAGE_ARCHIVE_DIR}/sybase-ase-installed.tar"
+IMAGE_ARCHIVE="${SYBASE_IMAGE_ARCHIVE:-${IMAGE_ARCHIVE_DIR}/sybase-ase-installed.tar}"
 IMAGE_CHECKSUM="${IMAGE_ARCHIVE}.sha256"
+
+# runshore-build-engine-v1: the build engine. Docker where its daemon answers (Mac, Docker edition);
+# otherwise rootful Podman (Linux: the containerd edition in Lima or WSL, which has no Docker).
+# Podman takes the same commands, so every "docker ..." below runs on the engine chosen here.
+# SYBASE_BUILD_ENGINE=docker|podman forces one.
+ENGINE="${SYBASE_BUILD_ENGINE:-auto}"
+if [[ "${ENGINE}" == auto ]]; then
+    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        ENGINE=docker
+    elif command -v podman >/dev/null 2>&1; then
+        ENGINE=podman
+    else
+        ENGINE=docker   # step 1 reports what is missing
+    fi
+fi
+# Podman: "FROM rockylinux:9" means docker.io (no interactive prompt), and the image is named in full
+# (docker.io/library/...) so the saved tar imports into k3s under the name the Sybase manifest uses.
+REG_CONF="$(mktemp)"
+printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permissive"\n' > "${REG_CONF}"
+if [[ "${ENGINE}" == podman && "${FINAL_IMAGE}" != */* ]]; then
+    FINAL_IMAGE="docker.io/library/${FINAL_IMAGE}"
+fi
+docker() {
+    if [[ "${ENGINE}" == podman ]]; then
+        sudo -n env CONTAINERS_REGISTRIES_CONF="${REG_CONF}" podman "$@"
+    else
+        command docker "$@"
+    fi
+}
 
 RUNTIME_DIR="${ROOT_DIR}/db-platform/sybase/runtime"
 LOG_DIR="${RUNTIME_DIR}/logs"
@@ -88,6 +117,10 @@ BUILD_SUCCESS=false
 
 cleanup()
 {
+    rm -f "${REG_CONF:-}"
+    if [[ "${ENGINE:-}" == podman ]]; then   # runshore-build-engine-v1: podman ran as root
+        sudo -n chown -R "$(id -u):$(id -g)" "${LOG_DIR}" "$(dirname "${IMAGE_ARCHIVE}")" 2>/dev/null || true
+    fi
     # dbplat-builder-exists-check: nothing to report if the build never got as far as the container
     docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "${BUILD_CONTAINER}" || return 0
     if [[ "${BUILD_SUCCESS}" == "true" ]]
@@ -154,6 +187,7 @@ echo
 echo "Base image  : ${BASE_IMAGE}"
 echo "Final image : ${FINAL_IMAGE}"
 echo "Media       : ${ASE_MEDIA}"
+echo "Engine      : ${ENGINE}"
 echo
 
 ###############################################################################
@@ -199,8 +233,9 @@ echo "[2/10] Validating ASE installation media..."
 [[ -f "${ASE_ARCHIVE}" ]] || {
     echo "[FAIL] ASE archive missing:"
     echo "       ${ASE_ARCHIVE}"
-    echo "       Sybase is SAP software: download ASE_Suite.linuxamd64.tgz from SAP"
-    echo "       with your licence, then set \"SAP ASE Installer Folder\" in setup or"
+    echo "       Sybase is SAP software and RunShore does not supply it. Download"
+    echo "       ASE_Suite.linuxamd64.tgz with your SAP licence from the SAP Software"
+    echo "       Download Center (https://support.sap.com/software.html), then set \"SAP ASE Installer Folder\" in setup or"
     echo "       ADMIN to the folder that holds it. See docs/sybase-image.md."
     exit 1
 }

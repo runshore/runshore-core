@@ -32,7 +32,7 @@ REPO="$(cd "$APPS/.." && pwd)"
 APPDIR="$HERE/application"
 JAR="$APPDIR/target/sybase-customer-orders-1.0.0.jar"
 NS="sybase"; WL_LOGIN="runshore_workload"; WL_SECRET="runshore-workload-credentials"
-CTX="${KUBE_CONTEXT:-minikube}"
+CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
 DB_PORT=15000
 ST="$HOME/.runshore-apps"; mkdir -p "$ST"
 PIDF="$ST/sybasejava-workload.pid"

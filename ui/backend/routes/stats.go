@@ -108,7 +108,7 @@ func RegisterStats(r *gin.Engine) {
 	stats.GET("/live", func(c *gin.Context) {
 		scope := strings.ToLower(strings.TrimSpace(c.Query("scope")))
 		if scope == "" {
-			scope = "docker"
+			scope = "kubernetes"
 		}
 
 		var results []ContainerStat

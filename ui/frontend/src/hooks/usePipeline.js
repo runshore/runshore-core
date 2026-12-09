@@ -6,6 +6,7 @@ import {
   pollExecutionStatus,
 } from "../services/platformApi";
 import { withRunTimer, finishRunTimer } from "./runTimer"; // dbplat-run-timer
+import { markDeployOutcome } from "../components/deployOutcome"; // runshore-deploy-state-v1
 import { recordEntry, updateEntry, loadHistory, saveHistory, runId } from "./activityHistory"; // dbplat-activity-history
 
 const EMPTY_ACTIVITY = { current: null, history: [], selected: null };
@@ -122,10 +123,27 @@ export default function usePipeline({
   // run updates the feed, so ACTIVITY can show a live clock and the total.
   const setActiveLogContext = (entry) => {
     const scope = domainScope;
+
+    // Clear means clear this scope's Activity feed, including its saved run
+    // history. Previously null was passed through withRunTimer/recordEntry,
+    // which left the persisted history intact and restored the old run on reload.
+    if (entry == null) {
+      const cleared = { ...activity, [scope]: EMPTY_ACTIVITY };
+      setActivity(cleared);
+      // Persist synchronously so an immediate Refresh App/browser reload cannot
+      // bring the cleared entries back. Other scopes' history is preserved.
+      saveHistory(
+        Object.fromEntries(
+          Object.entries(cleared).map(([name, value]) => [name, value.history])
+        )
+      );
+      return;
+    }
+
     setActivity((previous) => {
       const value = previous[scope] ?? EMPTY_ACTIVITY;
       const current = withRunTimer(value.current, entry, Date.now());
-      // A new run (or Clear) shows the newest run again.
+      // A new run shows the newest run again.
       const newRun = !current || runId(current) !== runId(value.current);
       return {
         ...previous,
@@ -293,6 +311,10 @@ export default function usePipeline({
     pipelineInFlight = true;
     setPipelineStatus("RUNNING");
     setActiveTab("ACTIVITY");
+    // runshore-deploy-state-v1: a new DEPLOY or DESTROY clears the database's last "Failed".
+    if (type === "DATABASE" && (targetAction === "DEPLOY" || targetAction === "DESTROY")) {
+      markDeployOutcome(targetName, false);
+    }
 
     setTimedLog({
       type,
@@ -418,6 +440,10 @@ export default function usePipeline({
     } finally {
       pipelineInFlight = false; // dbplat-single-run
       finishRunLog(timerStatus);
+      // runshore-deploy-state-v1: remember a failed DEPLOY (shown as Failed until the next DEPLOY/DESTROY).
+      if (type === "DATABASE" && targetAction === "DEPLOY") {
+        markDeployOutcome(targetName, timerStatus !== "success");
+      }
       setPipelineStatus("IDLE");
       await synchronizeDockerEnvironment(true);
       await checkWorkloadStatus(databaseOverride || targetName);

@@ -155,6 +155,13 @@ var credentialRegistry = []credentialDef{
 		Scopes:      nil,
 		Secret:      true,
 	},
+	{ // runshore-setup-checklist-v1, runshore-default-model-v1: empty = claude-sonnet-5-5
+		Key:         "ANTHROPIC_MODEL",
+		Label:       "Anthropic Model (ASK AI)",
+		Description: "The Claude model ASK AI uses. Empty = claude-sonnet-5-5 (the default); enter another Claude model to override it. Takes effect on the next question.",
+		Scopes:      nil,
+		Secret:      false,
+	},
 	{ // dbplat-workload-timer
 		Key:         "WORKLOAD_MAX_MINUTES",
 		Label:       "Workload time limit (minutes)",

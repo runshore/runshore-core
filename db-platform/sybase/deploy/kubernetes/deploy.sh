@@ -598,6 +598,34 @@ echo "[INFO] Kubernetes context: ${CURRENT_CONTEXT}"
 if [[ "${CURRENT_CONTEXT}" == "minikube" ]] ||    [[ "${CURRENT_CONTEXT}" == minikube-* ]]
 then
     echo "[PASS] ASE image available in Minikube."
+elif [[ "${CURRENT_CONTEXT}" == "k3s" ]]; then   # runshore-k3s-image: check, import, or fail at once
+    if sudo -n k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -q "${IMAGE%%:*}"; then
+        echo "[PASS] ASE image present in k3s (containerd)."
+    else
+        ASE_TAR="${ROOT_DIR}/software/sybase/images/sybase-ase-installed.tar"
+        if [[ -f "${ASE_TAR}" ]]; then
+            echo "[INFO] ASE image not in k3s: importing ${ASE_TAR#${ROOT_DIR}/} (a few minutes)"
+            sudo -n k3s ctr -n k8s.io images import "${ASE_TAR}" \
+                || { echo "[FAIL] Importing the ASE image into k3s failed."; exit 1; }
+            echo "[PASS] ASE image imported into k3s."
+        elif [[ -f "${IMAGE_BUILDER}" ]] && command -v podman >/dev/null 2>&1; then
+            # runshore-build-engine-v1: no image and no tar -- build it here from the customer's SAP ASE media
+            echo "[INFO] ASE image not in k3s and no image tar: building it from your SAP ASE media with Podman (20-40 minutes)."
+            SYBASE_BUILD_ENGINE=podman bash "${IMAGE_BUILDER}" \
+                || { echo "[FAIL] Building the ASE image failed (logs: db-platform/sybase/runtime/logs)."; exit 1; }
+            echo "[INFO] Importing the new ASE image into k3s"
+            sudo -n k3s ctr -n k8s.io images import "${ASE_TAR}" \
+                || { echo "[FAIL] Importing the new ASE image into k3s failed."; exit 1; }
+            echo "[PASS] ASE image built and imported into k3s."
+        else
+            echo "[FAIL] ASE image ${IMAGE} is not in k3s and ${ASE_TAR#${ROOT_DIR}/} is missing."
+            echo "       RunShore does not supply SAP software. Download ASE_Suite.linuxamd64.tgz with your SAP"
+            echo "       licence from the SAP Software Download Center (https://support.sap.com/software.html),"
+            echo "       set \"SAP ASE Installer Folder\" in ADMIN, install Podman (sudo apt-get install -y podman),"
+            echo "       then deploy again: the image is then built here."
+            exit 1
+        fi
+    fi
 else
     echo "[PASS] ASE image available in Kubernetes node runtimes."
 fi
@@ -884,7 +912,7 @@ do
         "${pod}" \
         -c sybase \
         -- \
-        test -f "${device_path}"
+        test -f "${device_path}" 2> >(grep -v '^command terminated with exit code 1$' >&2)   # runshore-quiet-device-probe-v1
     then
         file_bytes="$(
             kubectl exec \

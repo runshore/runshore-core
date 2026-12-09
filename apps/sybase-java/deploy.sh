@@ -55,6 +55,9 @@ APP_PVS="sybase-app-data:sybase-app-data-pv sybase-app-log:sybase-app-log-pv"
 # ---------------------------------------------------------------- 1
 phase_start "1/10 Preflight" "Read-only: tools, cluster, ASE (answers as the administrator) and the files this deploy uses."
 for t in kubectl python3 java mvn curl; do command -v $t >/dev/null || fail "$t not found"; done
+# runshore-java25-v1: the app is built for Java 25 (pom java.version); stop here on an older Java.
+JV="$(java -version 2>&1 | sed -nE 's/.*version "([0-9]+)[^"]*".*/\1/p' | head -n 1)"
+[[ "$JV" =~ ^[0-9]+$ && "$JV" -ge 25 ]] || fail "Java 25 or newer needed (found: $(java -version 2>&1 | grep -m1 -i version || echo none)). Linux: sudo apt-get install -y openjdk-25-jdk-headless"
 echo "[OK] $(java -version 2>&1 | sed -n 1p); $(mvn -v 2>/dev/null | sed -n 1p)"
 kubectl get --raw='/readyz' >/dev/null 2>&1 || fail "Kubernetes API not reachable"
 [[ "$(kubectl get deployment "$DEPLOY" -n "$NS" -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" == 1 ]] || fail "platform-sybase is not ready"
@@ -142,6 +145,19 @@ run kubectl rollout status "deployment/$RELAY" -n "$NS" --timeout=120s || fail "
 phase_start "4/10 Build" "Stop the app, back up the JAR, build application/ with Maven (offline first). Build failure restores the previous JAR."
 apps stop sybasejava || true
 mkdir -p "$BK"; [[ -f "$JAR" ]] && run cp -p "$JAR" "$BK/"
+# runshore-jconn-ensure: a fresh machine has no SAP jConnect in ~/.m2; register the customer-supplied JAR once
+JC_VER=16.1; JC_LOCAL="$HOME/.m2/repository/com/sybase/jconn42/$JC_VER/jconn42-$JC_VER.jar"
+if [[ ! -s "$JC_LOCAL" ]]; then
+  # runshore-jconnect-find-v1: from SYBASE_JCONNECT_JAR, an SAP Open Client / ASE on this machine, or the
+  # RunShore Sybase pod (the customer's own ASE) -- apps/sybase-java/find_jconnect.sh says where it looked.
+  JC_SRC="$(bash "$REPO/apps/sybase-java/find_jconnect.sh")" || fail "SAP jConnect 16.1+ (jconn42.jar) not found (see above)."
+  rm -rf "$HOME/.m2/repository/com/sybase/jconn42"   # also clears Maven's cached 'not found'
+  echo "+ mvn install:install-file ${JC_SRC#$REPO/} -> com.sybase:jconn42:$JC_VER (local Maven repository)"
+  mvn -q --batch-mode org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file \
+    -Dfile="$JC_SRC" -DgroupId=com.sybase -DartifactId=jconn42 -Dversion="$JC_VER" -Dpackaging=jar -DgeneratePom=true \
+    || fail "registering jconn42.jar with Maven failed"
+  [[ -s "$JC_LOCAL" ]] && echo "[OK] SAP jConnect registered with Maven" || fail "jconn42 not in ~/.m2 after install-file"
+fi
 echo "+ (cd application && mvn -q -o -DskipTests package)"
 if ! (cd "$APPDIR" && mvn -q -o -DskipTests package); then
   echo "[INFO] offline build failed; retrying online"

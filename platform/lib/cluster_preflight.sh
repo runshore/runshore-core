@@ -3,7 +3,7 @@
 #
 # Run by the UI backend (ui/backend/execution/cluster_preflight.go) in front of
 # every local-Kubernetes action (paths with /kubernetes/), so a stopped or hung
-# Docker Desktop / minikube is reported plainly -- instead of a misleading
+# Legacy Docker Desktop / minikube contexts are reported plainly -- instead of a misleading
 # "namespace not found" or a long timeout from deep inside the script.
 #
 #   bash platform/lib/cluster_preflight.sh "<the command that will run>"
@@ -29,7 +29,7 @@ fi
 
 ctx=""
 if command -v jq >/dev/null 2>&1 && [[ -f "${ROOT}/shared/config/scopes.json" ]]; then
-    # minikube on macOS, k3s on Linux / WSL 2 (same rule as resolve_scope.sh; DBPLAT_OS: tests only)
+    # K3s on Linux / WSL 2 and inside the macOS Lima guest (DBPLAT_OS: tests only)
     if [[ "${DBPLAT_OS:-$(uname -s)}" == Linux ]]; then
         ctx="$(jq -r '.kubernetes.kube_context_linux // .kubernetes.kube_context // ""' "${ROOT}/shared/config/scopes.json" 2>/dev/null)"
     else
@@ -52,7 +52,7 @@ down() {
     exit 1
 }
 
-# minikube runs inside Docker; k3s (Linux / WSL 2) runs on its own containerd -- Docker is not involved.
+# Legacy minikube runs inside Docker; K3s (Linux / WSL 2 / macOS Lima guest) uses its own containerd.
 if [[ "${ctx}" == minikube* ]]; then
     echo "[PREFLIGHT] Local Kubernetes (${ctx}): are Docker and Kubernetes answering?"
 else

@@ -91,6 +91,16 @@ export const listCustomerDatabases = async () => {
 export const addCustomerDatabase = (record) => call("", { method: "POST", body: JSON.stringify(record) });
 export const editCustomerDatabase = (name, changes) => call(`/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify(changes) });
 export const removeCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}`, { method: "DELETE" });
+export const createCustomerDatabaseBackup = (name, user, password, database = "") =>
+  call(`/${encodeURIComponent(name)}/backup`, {
+    method: "POST",
+    body: JSON.stringify({ user, password, database }),
+  });
+export const getCustomerDatabaseBackups = (name) =>
+  call(`/${encodeURIComponent(name)}/backups`);
+export const customerDatabaseBackupDownloadUrl = (name, id) =>
+  `${BASE}/${encodeURIComponent(name)}/backups/${encodeURIComponent(id)}${WORKSPACE ? `?workspace=${encodeURIComponent(WORKSPACE)}` : ""}`;
+
 // runshore-cdb-tools: tool = "pmm" (default, no parameter) | "newrelic" ... -- the backend runs that tool's adapter.
 const toolQuery = (tool) => (tool && tool !== "pmm" ? `?tool=${encodeURIComponent(tool)}` : "");
 // runshore-inhouse-import-v2: an Inhouse copy's own actions (they belong to the Inhouse workspace).

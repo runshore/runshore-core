@@ -15,6 +15,9 @@ import {
   editCustomerDatabase,
   listCustomerDatabases,
   registerCustomerDatabase,
+  createCustomerDatabaseBackup,
+  getCustomerDatabaseBackups,
+  customerDatabaseBackupDownloadUrl,
   removeCustomerDatabase,
   testCustomerDatabase,
   unregisterCustomerDatabase,
@@ -137,6 +140,17 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState(null);
+  const [backupTarget, setBackupTarget] = useState(null);
+  const [backupDatabase, setBackupDatabase] = useState("");
+  const [backupUser, setBackupUser] = useState("");
+  const [backupPassword, setBackupPassword] = useState("");
+  const [backupError, setBackupError] = useState("");
+  const [backupSubmitting, setBackupSubmitting] = useState(false);
+  const [backupHistoryTarget, setBackupHistoryTarget] = useState(null);
+  const [backupHistory, setBackupHistory] = useState([]);
+  const [backupHistoryLoading, setBackupHistoryLoading] = useState(false);
+  const [backupHistoryError, setBackupHistoryError] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(null);
   const [confirmDrop, setConfirmDrop] = useState(""); // runshore-inhouse-import-v2: Drop asks once
   const [nameTouched, setNameTouched] = useState(false);
   const [editing, setEditing] = useState("");
@@ -265,6 +279,63 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
       report({ ok: false, title: label, lines: error.checks || [], message: error.message });
     } finally {
       setBusy("");
+    }
+  };
+
+  const submitCustomerBackup = async (event) => {
+    event.preventDefault();
+    if (!backupTarget) return;
+    const target = backupTarget;
+    const user = backupUser.trim();
+    const password = backupPassword;
+    const database = backupDatabase.trim();
+    if (String(target.engine).toLowerCase() === "mysql" && !database) {
+      setBackupError("Enter the MySQL database/schema name to back up.");
+      return;
+    }
+    if (!user || !password) {
+      setBackupError("Enter the dedicated backup account username and password.");
+      return;
+    }
+    setBackupError("");
+    setBackupSubmitting(true);
+    try {
+      await run(`Backup ${target.name}`, async () => {
+        const response = await createCustomerDatabaseBackup(target.name, user, password, database);
+        const backup = response?.backup || {};
+        const storagePath = backup.storagePath || `shared/runtime/observe/backups/${target.name}/${backup.file || backup.id || "backup"}`;
+        const details = [
+          backup.id ? `Backup ID: ${backup.id}` : "",
+          Number.isFinite(Number(backup.size)) ? `Size: ${Number(backup.size).toLocaleString()} bytes` : "",
+          backup.sha256 ? `SHA-256: ${backup.sha256}` : "",
+          `Stored on RunShore backend host: ${storagePath}`,
+        ].filter(Boolean).join(" · ");
+        return {
+          checks: [{ status: "PASS", text: `Backup created: ${backup.file || backup.id || "backup artefact"}` }],
+          message: details,
+        };
+      });
+    } finally {
+      setBackupSubmitting(false);
+      setBackupDatabase("");
+      setBackupPassword("");
+      setBackupTarget(null);
+      setBackupError("");
+    }
+  };
+
+  const openBackupHistory = async (db) => {
+    setBackupHistoryTarget(db);
+    setBackupHistory([]);
+    setBackupHistoryError("");
+    setBackupHistoryLoading(true);
+    try {
+      const response = await getCustomerDatabaseBackups(db.name);
+      setBackupHistory(Array.isArray(response?.backups) ? response.backups : []);
+    } catch (error) {
+      setBackupHistoryError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBackupHistoryLoading(false);
     }
   };
 
@@ -526,13 +597,106 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                           const a = e.target.value;
                           if (a === "test") run(`Test ${db.name}`, () => testCustomerDatabase(db.name));
                           else if (a === "edit") startEdit(db);
-                          else if (a === "remove") run(`Remove ${db.name}`, async () => { const r = await removeCustomerDatabase(db.name); if (editing === db.name) cancelEdit(); return r; });
+                          else if (a === "remove") setConfirmRemove(db);
+                          else if (a === "backup") {
+                            const suggestedSchema = String(db.database || db.name || "").replace(/-mysql$/i, "");
+                            setBackupDatabase(suggestedSchema);
+                            setBackupUser("");
+                            setBackupPassword("");
+                            setBackupError("");
+                            setBackupTarget(db);
+                          }
+                          else if (a === "backups") openBackupHistory(db);
                         }}>
                         <option value="" disabled>{busyOn(db.name) ? WORKING[busyOn(db.name)] : "Actions"}</option>
                         <option value="test">Test connection</option>
                         {!db.registered && !Object.values(db.tools || {}).some(Boolean) && <option value="edit">Edit</option>}
                         {!db.registered && !Object.values(db.tools || {}).some(Boolean) && <option value="remove">Remove</option>}
+                        {workspace === "customer" && ["mysql", "postgresql", "mongodb"].includes(String(db.engine).toLowerCase()) && <option value="backup">Backup database…</option>}
+                        {workspace === "customer" && ["mysql", "postgresql", "mongodb"].includes(String(db.engine).toLowerCase()) && <option value="backups">View backups…</option>}
                       </select>
+                      {backupTarget?.name === db.name && (
+                        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !backupSubmitting) setBackupTarget(null); }} style={{ position: "fixed", inset: 0, zIndex: 10000, display: "grid", placeItems: "center", padding: "20px", background: "rgba(0,0,0,0.72)" }}>
+                          <form role="dialog" aria-modal="true" aria-labelledby="customer-backup-title" onSubmit={submitCustomerBackup} style={{ width: "min(440px, 100%)", display: "flex", flexDirection: "column", gap: "12px", padding: "20px", border: "1px solid #465160", borderRadius: "8px", background: "#202631", color: "#E3E7EC", boxShadow: "0 18px 60px rgba(0,0,0,0.55)" }}>
+                            <div>
+                              <h3 id="customer-backup-title" style={{ margin: 0, fontSize: "15px" }}>Back up {db.name}</h3>
+                              <p style={{ margin: "7px 0 0", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.5 }}>Enter a dedicated database backup account. Do not use the registered monitoring account. These credentials are used for this backup only and are not saved.</p>
+                            </div>
+                            {String(db.engine).toLowerCase() === "mysql" && (
+                              <label style={{ display: "flex", flexDirection: "column", gap: "5px", fontSize: "12px" }}>
+                                MySQL database/schema
+                                <input autoComplete="off" value={backupDatabase} onChange={(event) => setBackupDatabase(event.target.value)} maxLength={63} required placeholder="wordpress" style={{ boxSizing: "border-box", width: "100%", padding: "9px", border: "1px solid #465160", borderRadius: "4px", background: "#171C25", color: "#E3E7EC" }} />
+                              </label>
+                            )}
+                            <label style={{ display: "flex", flexDirection: "column", gap: "5px", fontSize: "12px" }}>
+                              Backup username
+                              <input autoFocus autoComplete="off" value={backupUser} onChange={(event) => setBackupUser(event.target.value)} maxLength={64} required style={{ boxSizing: "border-box", width: "100%", padding: "9px", border: "1px solid #465160", borderRadius: "4px", background: "#171C25", color: "#E3E7EC" }} />
+                            </label>
+                            <label style={{ display: "flex", flexDirection: "column", gap: "5px", fontSize: "12px" }}>
+                              Backup password
+                              <input type="password" autoComplete="new-password" value={backupPassword} onChange={(event) => setBackupPassword(event.target.value)} maxLength={4096} required style={{ boxSizing: "border-box", width: "100%", padding: "9px", border: "1px solid #465160", borderRadius: "4px", background: "#171C25", color: "#E3E7EC" }} />
+                            </label>
+                            {backupError && <div role="alert" style={{ color: "#F28B82", fontSize: "12px" }}>{backupError}</div>}
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+                              <button type="button" disabled={backupSubmitting} onClick={() => { setBackupTarget(null); setBackupPassword(""); setBackupError(""); }} style={{ ...btn, height: "32px" }}>Cancel</button>
+                              <button type="submit" disabled={backupSubmitting || !backupUser.trim() || !backupPassword} style={{ ...btn, height: "32px", borderColor: "#2563EB", background: "#1D4ED8", color: "white", opacity: backupSubmitting ? 0.65 : 1 }}>{backupSubmitting ? "Backing up…" : "Start backup"}</button>
+                            </div>
+                          </form>
+                        </div>
+                      )}
+                      {backupHistoryTarget?.name === db.name && (
+                        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !backupHistoryLoading) setBackupHistoryTarget(null); }} style={{ position: "fixed", inset: 0, zIndex: 10000, display: "grid", placeItems: "center", padding: "20px", background: "rgba(0,0,0,0.72)" }}>
+                          <section role="dialog" aria-modal="true" aria-labelledby="customer-backup-history-title" style={{ width: "min(620px, 100%)", maxHeight: "min(80vh, 720px)", overflowY: "auto", display: "flex", flexDirection: "column", gap: "12px", padding: "20px", border: "1px solid #465160", borderRadius: "8px", background: "#202631", color: "#E3E7EC", boxShadow: "0 18px 60px rgba(0,0,0,0.55)" }}>
+                            <div>
+                              <h3 id="customer-backup-history-title" style={{ margin: 0, fontSize: "15px" }}>Backups for {db.name}</h3>
+                              <p style={{ margin: "7px 0 0", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.5 }}>Backup files are stored on the machine running the RunShore backend, not on the customer database host.</p>
+                              <code style={{ display: "block", marginTop: "8px", padding: "8px", overflowWrap: "anywhere", borderRadius: "4px", background: "#171C25", color: "#C9CED5", fontSize: "11px" }}>shared/runtime/observe/backups/{db.name}/</code>
+                            </div>
+                            {backupHistoryLoading && <div style={{ color: "#A4AAB3", fontSize: "12px" }}>Loading backup history…</div>}
+                            {backupHistoryError && <div role="alert" style={{ color: "#F28B82", fontSize: "12px" }}>{backupHistoryError}</div>}
+                            {!backupHistoryLoading && !backupHistoryError && backupHistory.length === 0 && <div style={{ color: "#A4AAB3", fontSize: "12px" }}>No backups have been recorded for this database.</div>}
+                            {backupHistory.map((item) => {
+                              const storagePath = item.storagePath || `shared/runtime/observe/backups/${db.name}/${item.file}`;
+                              return (
+                                <div key={item.id} style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "10px", border: "1px solid #3A424F", borderRadius: "6px" }}>
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+                                    <strong style={{ fontSize: "12px", overflowWrap: "anywhere" }}>{item.file}</strong>
+                                    <a href={customerDatabaseBackupDownloadUrl(db.name, item.id)} download style={{ color: "#79B8FF", fontSize: "12px", fontWeight: 600 }}>Download backup</a>
+                                  </div>
+                                  <div style={{ color: "#A4AAB3", fontSize: "11px" }}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Creation time unavailable"} · {Number(item.size || 0).toLocaleString()} bytes</div>
+                                  <code style={{ color: "#C9CED5", fontSize: "10px", overflowWrap: "anywhere" }}>{storagePath}</code>
+                                  {item.sha256 && <code title="SHA-256" style={{ color: "#7F8997", fontSize: "10px", overflowWrap: "anywhere" }}>SHA-256: {item.sha256}</code>}
+                                </div>
+                              );
+                            })}
+                            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "4px" }}>
+                              <button type="button" style={{ ...btn, height: "32px" }} onClick={() => setBackupHistoryTarget(null)}>Close</button>
+                            </div>
+                          </section>
+                        </div>
+                      )}
+                      {confirmRemove?.name === db.name && (
+                        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmRemove(null); }} style={{ position: "fixed", inset: 0, zIndex: 10001, display: "grid", placeItems: "center", padding: "20px", background: "rgba(0,0,0,0.72)" }}>
+                          <section role="alertdialog" aria-modal="true" aria-labelledby="customer-remove-title" style={{ width: "min(440px, 100%)", display: "flex", flexDirection: "column", gap: "12px", padding: "20px", border: "1px solid #6B2C2F", borderRadius: "8px", background: "#202631", color: "#E3E7EC", boxShadow: "0 18px 60px rgba(0,0,0,0.55)" }}>
+                            <div>
+                              <h3 id="customer-remove-title" style={{ margin: 0, fontSize: "15px" }}>Remove {db.name} from RunShore?</h3>
+                              <p style={{ margin: "8px 0 0", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.6 }}>This removes the saved customer connection, its stored password and saved readings from RunShore. It does not run a DROP DATABASE command on the customer server.</p>
+                            </div>
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+                              <button type="button" style={{ ...btn, height: "32px" }} onClick={() => setConfirmRemove(null)}>Cancel</button>
+                              <button type="button" disabled={Boolean(busy)} style={{ ...btn, height: "32px", borderColor: "#6B2C2F", background: "#4A2024", color: "#F0B1B1", opacity: busy ? 0.65 : 1 }} onClick={() => {
+                                const target = confirmRemove;
+                                setConfirmRemove(null);
+                                run(`Remove ${target.name}`, async () => {
+                                  const response = await removeCustomerDatabase(target.name);
+                                  if (editing === target.name) cancelEdit();
+                                  return response;
+                                });
+                              }}>Remove connection</button>
+                            </div>
+                          </section>
+                        </div>
+                      )}
                     </div>
                     )}
                   </td>}

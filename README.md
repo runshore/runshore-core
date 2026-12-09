@@ -2,12 +2,12 @@
 
 > **RunShore 2** (version 2.0.0-dev): Customer Integration and the DEMO / LIVE design. RunShore 1 (the Platform) continues in its own repository.
 
-**The AI-assisted Database Assessment Platform.** One UI to **deploy, monitor, assess and tear down** production-style database clusters across local and cloud environments: MySQL, PostgreSQL, MongoDB and SAP ASE (Sybase), on Docker, Kubernetes, AWS, Azure and GCP. It also explains what it is doing: Ask AI answers from live platform state, and LEARN teaches the technology underneath.
+**The AI-assisted Database Assessment Platform.** One UI to **deploy, monitor, assess and tear down** production-style database clusters across local and cloud environments: MySQL, PostgreSQL, MongoDB and SAP ASE (Sybase), on local K3s/containerd and cloud Kubernetes (AWS, Azure and GCP). It also explains what it is doing: Ask AI answers from live platform state, and LEARN teaches the technology underneath.
 
 | | |
 |---|---|
 | **Databases** | MySQL (Percona XtraDB Cluster), PostgreSQL (CloudNativePG), MongoDB (Percona Server for MongoDB), SAP ASE / Sybase |
-| **Environments** | Docker · Kubernetes (minikube) · AWS EKS · Azure AKS · Google GKE |
+| **Environments** | Local Kubernetes (K3s/containerd) · AWS EKS · Azure AKS · Google GKE |
 | **Observability** | PMM · New Relic · Splunk · CloudWatch (AWS only, experimental) |
 | **Stack** | React + Vite · Node.js · Go (Gin) · Bash · Terraform · Helm · Kubernetes operators |
 | **AI** | Read-only assistant (Anthropic API) that answers from live platform state, never from guesswork, and tutors the LEARN lessons |
@@ -44,8 +44,7 @@ flowchart LR
     B --> L[LEARN<br/>lessons · progress]
     AI -. tutor mode .-> L
     R --> S[Bash orchestration<br/>platform/ · db-platform/ · observability/]
-    S --> D[Docker]
-    S --> K[minikube]
+    S --> K[K3s + containerd]
     S --> T[Terraform]
     T --> EKS[AWS EKS]
     T --> AKS[Azure AKS]
@@ -86,53 +85,72 @@ A **release proof** copies the repository without development tooling, rebuilds 
 
 ## Install and run
 
-1. Unpack the release and check what this machine needs (installs nothing):
+RunShore uses one local Kubernetes runtime across all three customer platforms:
+**K3s + containerd on Ubuntu 24.04**. macOS runs that Ubuntu guest in Lima;
+Linux runs it natively; Windows runs it in WSL 2. Docker Desktop and Minikube
+are not installed by the customer setup. Cloud tooling is installed only when
+a cloud scope is selected.
 
-       tar -xzf database-assessment-platform-vX.Y.Z.tar.gz
-       cd database-assessment-platform-vX.Y.Z
-       bash scripts/install/check_prereqs.sh
+### macOS
 
-   On macOS, install everything that is missing (setup offers this too):
-
-       bash scripts/install/install_prereqs_macos.sh
-
-   It installs only what is missing: Docker Desktop, Go, Node.js, Chrome,
-   kubectl, minikube, Helm, Terraform, the AWS, Azure and Google Cloud CLIs,
-   database clients, Java and iTerm2. Ready-made vendor builds are used
-   where they exist; Homebrew (installed first if needed) covers the rest.
-   Add --dry-run to only see the list.
-
-   Linux (Ubuntu/Debian) is in testing and not released yet
-   (scripts/install/install_prereqs_linux.sh). Windows: planned for version 3.
-
-   Required: Go 1.27.x, Node.js 20+ with npm, Google Chrome.
-   Per scope: Docker (Docker scope); kubectl, minikube, Helm (Kubernetes);
-   Terraform plus the AWS, Azure or Google Cloud CLI (cloud scopes).
-   Optional: iTerm2.
-
-2. Start the platform (the first run installs the npm packages):
-
-       bash scripts/runtime/manage-stack.sh full
-
-3. Open http://localhost:5173 in Chrome.
-
-4. Choose your environment, databases and tools, and enter your own
-   credentials (or use ADMIN in the web UI). Setup starts the platform
-   first if it is not running:
+1. Install Homebrew from <https://brew.sh> if it is not already installed.
+2. Unpack the release on the Mac and enter the release directory.
+3. Run the common entry point:
 
        bash setup/setup.sh
 
-No credentials are included in a release. Credentials you enter are stored
-locally in `shared/secrets/runtime/` (git-ignored, owner-only permissions);
-templates are provided as `*.example` files. Ask AI and the LEARN tutor need
-your own Anthropic API key, entered under ADMIN.
+The bootstrap installs Lima through Homebrew if needed, creates or reuses the
+`runshore-linux` Ubuntu 24.04 VM, and runs the shared Linux setup inside it.
+The VM has **no macOS filesystem mounts**; only ports 5173, 9999 and 8080 are
+forwarded to the Mac. The browser stays on macOS. Existing VMs are not resized
+or reconfigured automatically.
+
+### Linux (Ubuntu / Debian)
+
+Unpack the release, enter its directory and run:
+
+    bash setup/setup.sh
+
+The default customer profile installs the RunShore source runtime (Go, Node.js
+and npm), local K3s/containerd, kubectl, Helm and platform utilities. The
+installer requires systemd and sudo access. Run the following after setup; it
+must end with `RESULT: PASS`:
+
+    bash scripts/install/linux_host.sh validate
+
+### Windows 10/11 (WSL 2)
+
+1. Run `scripts/install/windows/prepare_windows_host.ps1` from an elevated
+   PowerShell. It enables WSL 2, installs the Ubuntu version in
+   `scripts/install/versions.env`, enables systemd and configures WSL memory.
+2. Open the created Ubuntu distribution and unpack the release inside Linux
+   (not under `/mnt/c`).
+3. Run `bash setup/setup.sh`, then
+   `bash scripts/install/linux_host.sh validate`.
+
+### Optional profiles
+
+The default install does not install cloud CLIs or database clients. Selecting
+AWS, Azure or GCP in setup installs the cloud tooling profile. PostgreSQL,
+MySQL, MongoDB and Java clients can be installed separately with
+`bash scripts/install/install_prereqs_linux.sh --only clients`. Script
+utilities are included in the default profile. A browser is not installed on
+Linux: use the browser on the Mac, Windows host or Linux desktop.
+
+RunShore starts the application as part of `bash setup/setup.sh`; the lower-level
+`bash scripts/runtime/manage-stack.sh full` command is for development and
+manual rebuilds. No credentials are included in a release. Credentials you
+enter are stored locally in `shared/secrets/runtime/` (git-ignored,
+owner-only permissions); templates are provided as `*.example` files. Ask AI
+and the LEARN tutor need your own Anthropic API key, entered under ADMIN.
 
 Every database is deployed with a monitoring tool (PMM, New Relic or Splunk);
 setup will not continue without one. MySQL is always deployed with PMM.
-Sybase needs the SAP ASE image (sybase-ase-installed), which is not included:
-see docs/sybase-image.md for where to get the SAP installer and how to build it.
+Sybase needs the SAP ASE image (`sybase-ase-installed`), which is not included:
+see `docs/sybase-image.md` for where to get the SAP installer and how to build it.
 
-Full client setup guide (accounts, every setting, cloud quotas, costs): **docs/CLIENT_SETUP.md**
+Full client setup guide (accounts, every setting, cloud quotas, costs):
+**docs/CLIENT_SETUP.md**
 
 ## Repository layout
 
@@ -161,7 +179,7 @@ Full client setup guide (accounts, every setting, cloud quotas, costs): **docs/C
 - **SAP ASE.** The sa password is kept off the host command line, but `isql` inside the container still receives it as an argument.
 - **The Splunk licence upload** applies to Kubernetes deployments. Docker Splunk runs on the trial licence.
 - **PMM** does not support SAP ASE.
-- **Docker RESTART** automates Docker Desktop on macOS only.
+- **Legacy Docker RESTART** automates Docker Desktop on macOS only; Docker is not installed by the customer setup.
 
 ## Roadmap
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 ###############################################################################
-# platform/local/k3s/destroy.sh -- DESTROY the local Kubernetes cluster on Linux:
+# platform/local/k3s/destroy.sh -- DESTROY the local Kubernetes cluster on Linux / WSL 2 / Lima:
 # removes k3s with ALL its data (every namespace, database and volume), like
-# "minikube delete" on macOS. DEPLOY installs a clean k3s again.
+# Minikube deletion is legacy only. macOS runs this K3s lifecycle inside its Lima guest.
 # The rest of the installed tools (kubectl, Helm, ...) are kept.
 ###############################################################################
 set -Eeuo pipefail

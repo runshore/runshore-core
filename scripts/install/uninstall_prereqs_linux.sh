@@ -32,7 +32,7 @@ SOURCES_CHANGED=0
 case "${ID:-}" in ubuntu|debian) ;; *) echo "[FAIL] ${PRETTY_NAME:-this system}: supported are Ubuntu and Debian"; exit 1;; esac
 
 # ---- what to remove ----------------------------------------------------------
-ORDER="mongosh k3s minikube Docker Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql Java jq Ansible"
+ORDER="mongosh crictl k3s minikube Docker Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java jq Ansible"
 NEVER="python3"
 WANT=()
 if [[ -s "${MANIFEST}" ]]; then
@@ -64,6 +64,12 @@ fi
 
 # ---- removers ------------------------------------------------------------------
 u_mongosh()  { if have npm; then x ${SUDO} env PATH="/usr/local/bin:${PATH}" npm uninstall -g mongosh; fi; rm_link_into /usr/local/bin/mongosh /usr/local/lib/node_modules; }
+u_crictl()   {
+    if [[ -f /usr/local/bin/crictl ]] && grep -qx '# runshore-managed-crictl-wrapper' /usr/local/bin/crictl; then
+        x ${SUDO} rm -f /usr/local/bin/crictl
+    fi
+}
+
 # dbplat-k3s: remove the kubectl context first (k3s-uninstall.sh may remove a kubectl that links to k3s)
 u_k3s() {
     if have kubectl && [[ -f "${HOME}/.kube/config" ]]; then
@@ -95,6 +101,16 @@ u_gcloud()   { apt_purge google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugi
 pkgs() { dpkg-query -W -f='${Package}\n' "$@" 2>/dev/null; }   # installed and known packages matching a pattern
 u_psql()     { apt_purge postgresql-client postgresql-client-common $(pkgs 'postgresql-client-[0-9]*'); }
 u_mysql()    { apt_purge mysql-client default-mysql-client $(pkgs 'mysql-client-[0-9]*' 'mysql-client-core-[0-9]*'); }
+u_MongoDBTools() { apt_purge mongodb-database-tools; }
+u_sqsh() {
+    apt_purge sqsh
+    if [[ -f /usr/local/bin/sqsh ]] && grep -qx '# runshore-managed-sqsh-wrapper' /usr/local/bin/sqsh; then
+        x ${SUDO} rm -f /usr/local/bin/sqsh
+    fi
+    if [[ -d /opt/runshore/sqsh/2.5.16.1 ]]; then
+        x ${SUDO} rm -rf /opt/runshore/sqsh/2.5.16.1
+    fi
+}
 u_Java()     { apt_purge default-jre-headless $(pkgs 'openjdk-[0-9]*-jre-headless'); }
 u_jq()       { apt_purge jq; }
 u_Ansible()  { apt_purge ansible ansible-core; }   # dbplat-ansible-core: Ubuntu 24.04 ships /usr/bin/ansible in ansible-core
@@ -102,10 +118,10 @@ u_Ansible()  { apt_purge ansible ansible-core; }   # dbplat-ansible-core: Ubuntu
 # check that a tool is really gone after its remover ran
 gone() { hash -r   # dbplat-hash-fix: forget remembered command paths, so a tool deleted in this run shows as gone
     case "$1" in
-    mongosh) ! have mongosh;; k3s) ! have k3s;; minikube) ! have minikube;; Docker) ! have docker;; Go) [[ ! -e /usr/local/go ]] && ! have go;;
+    mongosh) ! have mongosh;; crictl) ! have crictl;; k3s) ! have k3s;; minikube) ! have minikube;; Docker) ! have docker;; Go) [[ ! -e /usr/local/go ]] && ! have go;;
     Node.js) [[ ! -e /usr/local/bin/node ]];; kubectl) ! have kubectl;; Helm) ! have helm;;
     Chrome) ! have google-chrome && ! have google-chrome-stable;; Terraform) ! have terraform;; AWS-CLI) ! have aws;;
-    Azure-CLI) ! have az;; gcloud) ! have gcloud;; psql) ! have psql;; mysql) ! have mysql;; Java) ! have java;;
+    Azure-CLI) ! have az;; gcloud) ! have gcloud;; psql) ! have psql;; mysql) ! have mysql;; MongoDBTools) ! have mongodump && ! have mongorestore;; sqsh) ! have sqsh;; Java) ! have java;;
     jq) ! have jq;; Ansible) ! have ansible;; esac; }
 
 REMOVED=(); FAILED=()

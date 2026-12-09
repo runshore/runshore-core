@@ -62,7 +62,7 @@ func observabilityDestroyBlocked(tool, scope string) string {
 	}
 	scope = strings.ToLower(strings.TrimSpace(scope))
 	if scope == "" {
-		scope = "docker"
+		scope = "kubernetes"
 	}
 	discover := guardDiscoverKubernetes
 	if scope == "docker" {
@@ -121,7 +121,7 @@ func observabilityDestroyCommand(tool, scope, destroyCmd string) (string, string
 	}
 	scope = strings.ToLower(strings.TrimSpace(scope))
 	if scope == "" {
-		scope = "docker"
+		scope = "kubernetes"
 	}
 	discover := guardDiscoverKubernetes
 	if scope == "docker" {

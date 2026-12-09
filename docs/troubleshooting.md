@@ -62,10 +62,10 @@ are downloaded automatically).
 
 ### MongoDB WORKLOAD START: "Java executable not found" / "Java is required"
 **Why:** the MongoDB workload (YCSB) is a Java program.
-**What to do:**
-- Linux: `bash scripts/install/install_prereqs_linux.sh --only clients`
-- macOS: install a Java runtime, for example `brew install openjdk`
-Then press WORKLOAD START again. From v2.2.15 setup checks for Java.
+**What to do:** inside the Linux environment that runs RunShore (native Linux,
+WSL 2 Ubuntu, or the Ubuntu Lima guest on macOS), run:
+`bash scripts/install/install_prereqs_linux.sh --only clients`.
+Then press WORKLOAD START again. Do not install Java on the macOS host.
 
 ---
 
@@ -695,24 +695,25 @@ file, including the text inside .docx/.xlsx/.pptx. Your repo is not changed. If 
 a binary file or split across formatting inside a document, no tarball is made: fix that file.
 GitHub user names in image paths (ghcr.io/<owner>/...) are not emails and are kept.
 
-### Setup on a Mac: "required tools are missing"
+### Setup on macOS: Lima is missing or the Ubuntu guest will not start
 <!-- dbplat-mac-installer -->
-Setup now offers to install everything missing (Type y and Enter):
-`bash scripts/install/install_prereqs_macos.sh` -- Homebrew first if needed, then Docker Desktop,
-Go 1.27, Node.js, Chrome, kubectl, minikube, Helm, Terraform, the AWS/Azure/Google Cloud CLIs,
-python3, jq, Ansible, database clients, Java and iTerm2. Only what is missing; re-runnable; your
-Mac password is asked once; log in ~/dbplat-install.log. `--dry-run` only lists what is missing.
-After it installs anything, open a new Terminal window. On Docker Desktop's first start accept its
-terms in the Docker window. Linux (Ubuntu/Debian) is in testing and not released yet.
+Run the common customer entry point from the unpacked release directory:
+`bash setup/setup.sh`. It requires Homebrew on the Mac to install Lima, then
+creates or starts the isolated Ubuntu 24.04 guest and runs the shared Linux
+setup inside it. Go, Node.js, K3s/containerd, kubectl and Helm are installed in
+Ubuntu, not on macOS. Docker Desktop and Minikube are not installed.
 
-### macOS installer: "Installing mongosh dependency: cmake" ... long build, then FAILED
-<!-- dbplat-mac-vendor-downloads -->
-**Why:** on an Intel Mac Homebrew has no ready-made builds any more (Tier 3 since Sept 2026), so
-`brew install mongosh` compiled cmake, OpenSSL, Python and more for about an hour, then failed on
-sphinx-doc. **Now:** the installer takes Node.js, kubectl, minikube, Helm, AWS CLI and jq from the
-vendors' own downloads and mongosh from npm -- ready-made on Apple silicon and Intel. Homebrew is
-used only for apps, Terraform, gcloud, Azure CLI, Ansible, psql and mysql, and no longer
-reinstalls their dependents. On Intel those may still compile; Apple silicon is recommended.
+If Homebrew is missing, install it from <https://brew.sh>, open a new Terminal
+and run setup again. Check the VM with `limactl list runshore-linux` and inspect
+`~/.lima/runshore-linux/lima.yaml`. The VM must have `mounts: []` and forward
+ports 5173, 9999 and 8080. The bootstrap refuses an existing VM whose isolation
+or port-forward settings do not match; it does not silently change them.
+
+### Legacy macOS installer errors: Docker Desktop, Minikube or Homebrew source builds
+These messages apply only to older native-macOS releases. The current macOS
+customer path is Lima + Ubuntu 24.04 + K3s/containerd. Do not run the retired
+`tools/macos_installer.sh` or `tools/update-macos-installer.sh` scripts; use
+`bash setup/setup.sh` instead.
 
 ### Sybase workload START: "no entry found under that name" (assessmentdb)
 <!-- dbplat-sybase-ensure-db -->

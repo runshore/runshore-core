@@ -61,7 +61,7 @@ func RegisterRegistrationStatus(r *gin.Engine) {
 
 			scope := strings.ToLower(c.Query("scope"))
 			if scope == "" {
-				scope = "docker"
+				scope = "kubernetes"
 			}
 
 			var registered bool

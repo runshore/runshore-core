@@ -63,7 +63,7 @@ function loadScopeContextMap() {
                 typeof entry.platform_type === "string"
                     ? entry.platform_type
                     : "",
-            // Local Kubernetes: minikube on macOS, k3s on Linux / WSL 2 (kube_context_linux).
+            // Local Kubernetes: the macOS application runs in an Ubuntu Lima guest; Linux, WSL 2 and Lima all use k3s (kube_context_linux).
             kubeContext:
                 process.platform === "linux" && typeof entry.kube_context_linux === "string"
                     ? entry.kube_context_linux
@@ -1357,7 +1357,7 @@ app.get('/health', async (req, res) => {
 
 app.get('/api/stats/live', async (req, res) => {
     try {
-        const scope = req.query.scope || 'docker';
+        const scope = req.query.scope || 'kubernetes';
 
         const response = await fetch(
             `${BACKEND}/api/v1/stats/live?scope=${encodeURIComponent(scope)}`

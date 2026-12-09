@@ -46,6 +46,8 @@ func checkValueFormat(key, value string) (ok bool, reason string, checked bool) 
 	switch key {
 	case "ANTHROPIC_API_KEY": // dbplat-admin-safe-values
 		return strings.HasPrefix(v, "sk-ant-"), "doesn't look like an Anthropic API key (it starts with sk-ant-)", true
+	case "ANTHROPIC_MODEL": // runshore-setup-checklist-v1
+		return strings.Contains(strings.ToLower(v), "claude"), "doesn't look like a Claude model name (for example claude-sonnet-5-5)", true
 	case "AWS_REGION":
 		return awsRegionRe.MatchString(v), "not a valid AWS region (for example eu-west-2)", true
 	case "POSTGRES_AZURE_STORAGE_ACCOUNT":

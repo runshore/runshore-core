@@ -12,38 +12,25 @@ committed, never printed in logs — only setting *names* appear).
 
 ## 1. Before you start
 
-**Machine** — one of these:
+RunShore uses **K3s + containerd** for its default local learning environment
+on all three platforms. The application and its Linux installation engine run
+on Ubuntu 24.04 in each case.
 
-| Machine | What it needs |
-|---|---|
-| **Linux**: Ubuntu 24.04 / 22.04 or Debian 12, with systemd | A VM on VMware, Hyper-V, VirtualBox or a cloud, or a Linux PC. Nothing to enable inside the VM (RunShore's local Kubernetes, k3s, runs plain containers). 4 CPUs, 8 GB RAM (12 GB or more for the full platform), 20 GB free disk, internet, a user with sudo. See **Linux machine** below. |
-| **Windows 10** (build 19041 or newer) **or 11**, Home or Pro | RunShore runs in Ubuntu under WSL 2. CPU virtualisation must be on in the BIOS; a script checks that and sets up the rest. See **Windows PC** below. |
-| **Mac**, macOS 13 or newer | **Apple silicon recommended:** Homebrew has no ready-made builds for Intel Macs (since September 2026), so on an Intel Mac the few tools that come from Homebrew (Azure CLI, psql, mysql) may compile and take a long time. |
+| Machine | Runtime | Requirements |
+|---|---|---|
+| **macOS 13 or newer** | Ubuntu 24.04 in an isolated Lima VM | Homebrew, Lima, 4 CPUs, 8 GB RAM (12 GB+ recommended for the full platform), 80 GB VM disk, internet |
+| **Linux**: Ubuntu 24.04 / 22.04 or Debian 12, with systemd | Native K3s + containerd | 4 CPUs, 8 GB RAM (12 GB+ recommended), 20 GB free disk, internet, user with sudo |
+| **Windows 10** (build 19041 or newer) **or 11**, Home or Pro | Ubuntu 24.04 under WSL 2 | CPU virtualisation enabled in BIOS/UEFI; WSL 2; 8 GB+ physical RAM recommended |
 
-The tool list below is for the Mac. On Linux and Windows the installer uses k3s
-instead of Docker Desktop and minikube; run `bash scripts/install/check_prereqs.sh`
-to see what that machine still needs.
+The setup installs Go, Node.js + npm, K3s, kubectl, Helm and the platform
+utilities in the Ubuntu environment. It does **not** install Docker Desktop,
+Minikube or a Linux browser. Use the browser on your Mac, Windows host or Linux
+desktop. Cloud CLIs are installed only if you select AWS, Azure or GCP.
+Database clients are optional and can be installed with
+`bash scripts/install/install_prereqs_linux.sh --only clients`.
 
-**Tools** — setup installs whatever is missing (section 3). To see the list
-first without installing anything:
-
-    bash scripts/install/install_prereqs_macos.sh --dry-run
-
-| Group | What is installed when missing |
-|---|---|
-| Homebrew | Homebrew itself (everything else comes through it or the vendor's own download) |
-| Required | Docker Desktop, Go 1.27, Node.js + npm, Google Chrome |
-| Kubernetes | kubectl, minikube, Helm |
-| Cloud | Terraform, AWS CLI, Azure CLI, Google Cloud CLI (with the GKE login plugin) |
-| Platform scripts | python3, jq |
-| Database clients | psql, mysql, mongosh |
-| Java build tools | Eclipse Temurin JDK 25 LTS (`java`, `javac`, `jar`, `javadoc`) and Apache Maven 3.10.0+ |
-| Extras | iTerm2 |
-
-Anything already installed is left alone. Your Mac password is asked once
-(Homebrew, Docker Desktop, the JDK and Go install system-wide). Maven is
-installed under your home directory. The log is `~/dbplat-install.log`.
-On the first start of Docker Desktop, accept its terms in the Docker window.
+The installer versions and Ubuntu release are maintained in
+`scripts/install/versions.env`.
 
 **Accounts** — only for what you will use:
 
@@ -58,35 +45,64 @@ On the first start of Docker Desktop, accept its terms in the Docker window.
 | Sybase | Your own SAP ASE installer, under your SAP licence (see section 6) |
 | ASK AI (optional) | An Anthropic API key |
 
+### macOS (Lima)
+
+1. Install Homebrew from <https://brew.sh> if it is not already installed.
+2. Unpack the release on macOS and enter the release directory.
+3. Run the common customer entry point:
+
+       bash setup/setup.sh
+
+The bootstrap installs Lima with Homebrew if needed, creates or starts the
+`runshore-linux` Ubuntu 24.04 VM, copies the release into the guest and runs
+the same `setup/setup.sh` used on Linux and WSL 2. The VM has **no host
+filesystem mounts**. Only the RunShore ports (5173, 9999 and 8080) are forwarded
+to macOS. The browser runs on the Mac at <http://127.0.0.1:5173/>.
+
+An existing VM is reused without changing its CPU, memory, disk or mount
+settings. The bootstrap stops rather than silently altering a VM whose
+isolation or port-forward settings do not match. An existing guest source tree
+is not overwritten by default. To update it from a newer Mac release, run
+
+       RUNSHORE_UPDATE_GUEST_SOURCE=1 bash setup/setup.sh
+
+The previous source is backed up in the guest; secrets, runtime state and logs
+are excluded from the update.
+
 ### Linux machine (Ubuntu / Debian)
 
-Everything runs **on that machine**, as your normal user (sudo is asked for when needed).
+Everything runs **on that machine**, as your normal user (sudo is requested
+when needed).
 
-1. **Get RunShore.** Copy the release file to the machine, then:
+1. **Get RunShore.** Copy the release file to the machine, verify its checksum,
+   unpack it and enter the release directory:
 
        sha256sum -c database-assessment-platform-vX.Y.Z.tar.gz.sha256
        tar -xzf database-assessment-platform-vX.Y.Z.tar.gz
        cd database-assessment-platform-vX.Y.Z
 
-2. **Install:** `bash scripts/install/linux_host.sh deploy`. It installs the
-   missing tools (about 15-25 minutes: k3s, Go, Node.js, Chrome, Terraform, the
-   AWS / Azure / Google Cloud CLIs, the database clients), starts RunShore (the
-   first start builds it), runs setup (section 3) and finally asks to start
-   RunShore whenever the machine boots: answer `y`.
+2. **Install and configure:**
+
+       bash setup/setup.sh
+
+   The default profile installs Go, Node.js + npm, K3s/containerd, kubectl,
+   Helm and platform utilities. It does not install cloud CLIs or database
+   clients unless they are selected/needed. Setup starts RunShore and guides
+   you through the environment, database, monitoring and credential choices.
 3. **Check:** `bash scripts/install/linux_host.sh validate` (changes nothing).
    It must end with `RESULT: PASS`.
-4. **Open** <http://127.0.0.1:5173/> in Chrome on that machine. A VM with no
-   desktop: open an SSH tunnel from your own computer and browse there. All three
-   ports are needed (the UI calls 9999 and 8080 on the same address):
+4. **Open** <http://127.0.0.1:5173/> in a browser on that machine. A VM with no
+   desktop: open an SSH tunnel from your own computer and browse there. All
+   three ports are needed (the UI calls 9999 and 8080 on the same address):
 
        ssh -L 5173:127.0.0.1:5173 -L 9999:127.0.0.1:9999 -L 8080:127.0.0.1:8080 you@vm-address
 
-5. **After a reboot** RunShore starts by itself. Status:
-   `bash scripts/install/runshore_service_linux.sh status`.
+5. **After a reboot:** if you enabled the optional systemd service during setup,
+   RunShore starts by itself. Status: `bash scripts/install/runshore_service_linux.sh status`.
 6. **Remove:** `bash scripts/install/linux_host.sh destroy`. It asks first, then
    removes the start-at-boot service, stops RunShore and removes only the tools
-   the installer added -- **including k3s and anything deployed to the local
-   cluster**. Your RunShore folder and settings stay; it prints the command to
+   the installer added -- including K3s and anything deployed to the local
+   cluster. Your RunShore folder and settings stay; it prints the command to
    delete them too.
 
 ### Windows PC (WSL 2)
@@ -96,44 +112,47 @@ Everything runs **on that machine**, as your normal user (sudo is asked for when
        tar -xzf $HOME\Downloads\database-assessment-platform-vX.Y.Z.tar.gz -C $HOME\Downloads
 
 2. **Prepare Windows.** Open PowerShell with **Run as administrator**, go to the
-   unpacked folder, then:
+   unpacked folder, then run:
 
        powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install\windows\prepare_windows_host.ps1
 
-   It checks and sets up, step by step: the Windows version; **CPU virtualisation
-   in the BIOS** (the one thing a script cannot switch on -- if it is off, it
-   stops and explains how, per PC maker; on a company laptop ask IT); the Windows
-   features for WSL (then *restart Windows and run it again*); WSL itself; Ubuntu
-   24.04 as `RunShore-Ubuntu-24.04` (you create your Linux user once, then *run it
-   again*); systemd; memory for Linux (`.wslconfig`); and a logon task that opens
-   RunShore in Chrome when you log on. `-CheckOnly` only reports. It ends with
-   `READY`.
-3. **Open Ubuntu** (`RunShore-Ubuntu-24.04` in the Start menu) and unpack the
-   release **inside Linux** (much faster than working under `/mnt/c`):
+   It checks Windows version and BIOS virtualisation, enables the WSL features
+   (a restart may be needed), updates WSL, installs the Ubuntu version in
+   `scripts/install/versions.env`, enables systemd and configures WSL memory.
+   Create your Linux user when Ubuntu first opens, then run the script again
+   if it requests this. `-CheckOnly` reports without making changes.
+3. **Open the created Ubuntu distribution** and unpack the release **inside
+   Linux** (not under `/mnt/c`; this is faster and avoids Windows filesystem
+   permission differences):
 
        tar -xzf /mnt/c/Users/<you>/Downloads/database-assessment-platform-vX.Y.Z.tar.gz -C ~
        cd ~/database-assessment-platform-vX.Y.Z
 
-4. Continue with **Linux machine** steps 2-6 above. Open RunShore in Chrome on
-   Windows. After a restart, it starts when you log on.
+4. Run the common installer and validate:
 
-Memory: WSL gets this PC's memory minus 4 GB, at most 12 GB. On an 8 GB laptop
-that is about 4-5 GB: enough for setup and a small cluster, not the full platform.
+       bash setup/setup.sh
+       bash scripts/install/linux_host.sh validate
 
----
+5. Open RunShore in a browser on Windows at <http://127.0.0.1:5173/>. The
+   optional Windows logon task starts WSL and opens the UI when it becomes
+   available.
+
+WSL memory is configured from the PC's RAM, with at least 4 GB reserved for
+Windows and a maximum of 12 GB assigned to Linux. A smaller allocation is
+enough for setup and a small cluster; 12 GB+ is recommended for the full
+platform.
 
 ## 2. Start the platform
 
-**Linux and Windows:** `linux_host.sh deploy` already did this (section 1).
+The common `bash setup/setup.sh` entry point installs prerequisites, starts the
+application and opens the guided setup. Runtime location depends on the host:
 
-**Mac:**
+- macOS: inside the Ubuntu guest in Lima; the browser is on macOS.
+- Linux: on the Ubuntu/Debian host.
+- Windows: inside Ubuntu on WSL 2; the browser is on Windows.
 
-    bash scripts/runtime/manage-stack.sh full
-
-Then open <http://127.0.0.1:5173> in Chrome. The first run installs the npm
-packages, so it takes a few minutes.
-
----
+`bash scripts/runtime/manage-stack.sh full` is a development/manual rebuild
+command, not the normal customer installation path.
 
 ## 3. Run setup
 
@@ -144,7 +163,7 @@ Setup first lists any missing tools and offers to install them
 running, and walks you through five screens (arrows to move, Enter to tick or
 continue, Esc back, Q quit):
 
-1. **Environment** — Docker, Kubernetes (local minikube), AWS, Azure or GCP.
+1. **Environment** — Kubernetes (local K3s/containerd), AWS, Azure or GCP.
 2. **Databases** — MySQL, PostgreSQL, MongoDB, Sybase. Pick at least one.
 3. **Monitoring** — PMM, New Relic, Splunk (and CloudWatch on AWS). Every
    database is deployed with at least one tool. **MySQL always needs PMM.**
@@ -244,7 +263,7 @@ Upload a licence file in setup or ADMIN, or run on the trial licence.
 platform. Download `ASE_Suite.linuxamd64.tgz` from SAP under your own licence
 and enter its folder as *SAP ASE Installer Folder*. The first Sybase DEPLOY
 builds the image from it (details: `docs/sybase-image.md`).
-Sybase runs on **Docker and local Kubernetes**. On AWS, Azure and GCP it is
+Sybase runs on **local Kubernetes (K3s/containerd)**. On AWS, Azure and GCP it is
 **available on request**: it needs your licensed image in a private registry
 in your own cloud account. Check that your SAP licence allows running ASE in
 containers on that cloud.
@@ -252,13 +271,14 @@ containers on that cloud.
 ### Interactive SQL access (local Kubernetes)
 
 Once Sybase ASE has been deployed and its Kubernetes pod is running, you can
-open an interactive SQL session directly from your Mac:
+open an interactive SQL session from the RunShore Linux environment (the Lima
+guest on macOS, native Linux, or Ubuntu under WSL 2):
 
     bash apps/sybase-isql.sh
 
-The helper uses your active Kubernetes context, locates the running Sybase pod
+The helper uses the active Kubernetes context, locates the running Sybase pod
 and launches the SAP ASE `isql` client inside the container. You do not need
-to install SAP Open Client on your Mac.
+to install SAP Open Client on the host OS.
 
 The default database login is `sa`. The helper prompts for the ASE password
 when connecting; the password is not embedded in the command.
@@ -280,8 +300,10 @@ It does not deploy ASE or automatically change the database.
 
 ## 7. Check it works
 
-- **Linux and Windows:** `bash scripts/install/linux_host.sh validate` -- machine,
-  tools, k3s, the service, the UI, proxy and backend; must end with `RESULT: PASS`.
+- **macOS:** run `bash scripts/install/linux_host.sh validate` inside the Lima Ubuntu guest.
+- **Linux and Windows:** run the same command in the native Ubuntu/Debian host or WSL 2.
+- The read-only check covers the machine, tools, K3s, the service, UI, proxy and backend;
+  it must end with `RESULT: PASS`.
 - **Web UI → VALIDATE** on the environment checks your tools, login and settings.
 - **Cloud readiness** at any time: `bash platform/lib/cloud_login.sh aws` (or
   `azure`, `gcp`) — prints READY TO DEPLOY or the reason it is not.

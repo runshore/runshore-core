@@ -45,7 +45,12 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
   const title = styles?.panelTitle || {};
   const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
   // runshore-registration-v1: the Registration panel needs the shared pipeline callback in every workspace.
-  const shared = current === "import" ? <InhouseImportPanel styles={styles} embedded />
+  const shared = current === "import" ? (
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
+      <InhouseImportPanel styles={styles} embedded />
+      {live ? liveBelow : null}
+    </div>
+  )
     : current === "connect" ? <CustomerDatabasesPanel workspace={inhouse ? "inhouse" : live ? "customer" : "demo"} styles={styles} onDemoRegistrationAction={onRegistrationAction} onToolAction={onToolAction} isToolRunning={isToolRunning} headerActions={live ? liveHeaderActions : null} below={live ? liveBelow : null} onResult={live ? liveOnResult : null} />
     : current === "discover" ? <DiscoverPanel styles={styles} />
     : current === "activity" ? <ActivityPanel styles={styles} />

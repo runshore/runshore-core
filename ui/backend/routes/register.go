@@ -42,6 +42,7 @@ func RegisterAll(r *gin.Engine) {
 	// Administration.
 	RegisterAdmin(r)
 	RegisterAdminCredentials(r)
+	RegisterAdminSetupChecklist(r) // runshore-setup-checklist-v1
 
 	// Resource monitoring.
 	RegisterStats(r)

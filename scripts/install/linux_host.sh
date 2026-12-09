@@ -61,10 +61,17 @@ if [ "$ACTION" = validate ]; then
   bash "$REPO/scripts/install/check_prereqs.sh" 2>&1 | sed 's/^/  /'; rc=${PIPESTATUS[0]}
   [ "$rc" -eq 0 ] && row PASS "required tools" "all present" || row FAIL "required tools" "missing (see above): bash scripts/install/linux_host.sh deploy"
 
+  echo; echo "---- Database clients and backup tools"
+  DB_CLIENTS=(psql pg_dump pg_restore mysql mysqldump mongosh mongodump mongorestore java sqsh)
+  DB_MISSING=()
+  for tool in "${DB_CLIENTS[@]}"; do command -v "$tool" >/dev/null 2>&1 || DB_MISSING+=("$tool"); done
+  [ ${#DB_MISSING[@]} -eq 0 ] && row PASS "database clients" "PostgreSQL, MySQL, MongoDB, SAP ASE and Java tools present" || row FAIL "database clients" "missing: ${DB_MISSING[*]} (run bash setup/setup.sh)"
+  command -v crictl >/dev/null 2>&1 && row PASS "containerd CLI" "crictl available" || row FAIL "containerd CLI" "crictl missing (run the Linux prerequisite installer)"
+
   echo; echo "---- Local Kubernetes (k3s)"
   K=$(systemctl is-active k3s 2>/dev/null); [ "$K" = active ] && row PASS "k3s service" "active" || row FAIL "k3s service" "${K:-not installed}"
-  echo "+ kubectl get nodes --no-headers   (10 s limit)"
-  N=$(timeout 10 kubectl get nodes --no-headers 2>&1); echo "$N" | sed 's/^/    /'
+  echo "+ kubectl --context k3s get nodes --no-headers   (10 s limit)"
+  N=$(timeout 10 kubectl --context k3s get nodes --no-headers 2>&1); echo "$N" | sed 's/^/    /'
   echo "$N" | awk '$2=="Ready"' | grep -q . && row PASS "kubernetes node" "Ready" || row FAIL "kubernetes node" "not Ready (or kubectl has no access)"
 
   echo; echo "---- RunShore"

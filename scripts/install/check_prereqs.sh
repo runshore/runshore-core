@@ -5,6 +5,11 @@
 #   ✓ installed -- skipping      ✗ MISSING (required)      - not installed (when needed)
 ###############################################################################
 set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=versions.env
+source "${SCRIPT_DIR}/versions.env"
+EXPECTED_GO_MAJOR="${RUNSHORE_GO_VERSION%%.*}"
+EXPECTED_GO_MINOR="$(printf '%s' "${RUNSHORE_GO_VERSION}" | cut -d. -f2)"
 MISSING=0
 row()  { printf "  %s %-11s %s\n" "$1" "$2" "$3"; }
 head1() { "$@" 2>/dev/null | head -1 | cut -c1-55; }
@@ -22,48 +27,36 @@ echo
 echo " PREREQUISITES"
 section "Required"
 if command -v go >/dev/null 2>&1; then
-    if go version 2>/dev/null | grep -qE 'go1\.27(\.|[[:space:]])'; then row "✓" "Go" "installed -- skipping   $(go version | cut -d' ' -f3)"
-    else row "✗" "Go" "wrong version: $(go version | cut -d' ' -f3) -- setup needs Go 1.27.x"; MISSING=$((MISSING+1)); fi
-else row "✗" "Go" "MISSING -- required (Go 1.27.x)"; MISSING=$((MISSING+1)); fi
+    if go version 2>/dev/null | grep -qE "go${EXPECTED_GO_MAJOR}\.${EXPECTED_GO_MINOR}(\.|[[:space:]])"; then
+        row "✓" "Go" "installed -- skipping   $(go version | cut -d' ' -f3)"
+    else
+        row "✗" "Go" "wrong version: $(go version | cut -d' ' -f3) -- setup needs Go ${EXPECTED_GO_MAJOR}.${EXPECTED_GO_MINOR}.x"; MISSING=$((MISSING+1))
+    fi
+else row "✗" "Go" "MISSING -- required (Go ${EXPECTED_GO_MAJOR}.${EXPECTED_GO_MINOR}.x)"; MISSING=$((MISSING+1)); fi
 if command -v node >/dev/null 2>&1; then
     NM="$(node --version 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/')"
     if [[ "${NM}" =~ ^[0-9]+$ && "${NM}" -ge 20 ]]; then row "✓" "Node.js" "installed -- skipping   $(node --version)"
     else row "✗" "Node.js" "too old: $(node --version) -- needs 20 or newer"; MISSING=$((MISSING+1)); fi
 else row "✗" "Node.js" "MISSING -- required (20 or newer)"; MISSING=$((MISSING+1)); fi
 tool required npm npm npm --version
-CHROME=""
-for p in "/Applications/Google Chrome.app" "${HOME}/Applications/Google Chrome.app"; do [[ -d "${p}" ]] && CHROME="${p}"; done
-for c in google-chrome google-chrome-stable chromium chromium-browser; do [[ -z "${CHROME}" ]] && command -v "${c}" >/dev/null 2>&1 && CHROME="${c}"; done
-if [[ ${IS_WSL} -eq 1 ]]; then   # the UI runs in the Windows browser
-    for p in "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" "/mnt/c/Program Files (x86)/Google/Chrome/Application/chrome.exe"; do [[ -f "${p}" ]] && CHROME="${p}"; done
-fi
-if [[ -n "${CHROME}" ]]; then row "✓" "Chrome" "installed -- skipping$( [[ "${CHROME}" == /mnt/* ]] && echo "   (Chrome on Windows)")"
-elif [[ ${IS_WSL} -eq 1 ]]; then row "✗" "Chrome" "MISSING -- install Chrome on Windows (the platform UI is tested in Chrome)"; MISSING=$((MISSING+1))
-else row "✗" "Chrome" "MISSING -- required (the platform UI is tested in Chrome)"; MISSING=$((MISSING+1)); fi
+row "i" "Browser" "not installed by RunShore; use your Mac, Windows or Linux browser"
 
-# dbplat-k3s: the Docker scope is hidden; Docker is only needed on macOS (minikube runs on Docker Desktop)
-if [[ "$(uname -s)" == Darwin ]]; then
-section "Docker (runs minikube on macOS)"
-if command -v docker >/dev/null 2>&1; then
-    if docker info >/dev/null 2>&1; then row "✓" "Docker" "installed -- skipping   $(docker --version | cut -c1-40)"
-    elif [[ "$(uname -s)" == Darwin ]]; then row "✓" "Docker" "installed -- skipping   (Docker Desktop is not running -- start it before deploying)"
-    elif [[ ${IS_WSL} -eq 1 && -e /mnt/wsl/docker-desktop ]]; then row "✓" "Docker" "installed -- skipping   (Docker Desktop on Windows is not running -- start it)"
-    else row "✓" "Docker" "installed -- skipping   (engine not answering: sudo systemctl start docker, or log in again for the docker group)"; fi
-else row "-" "Docker" "not installed -- needed for the Docker scope"; fi
-fi
-
-section "Kubernetes scope"
-tool "needed for Kubernetes" kubectl  kubectl  kubectl version --client
-# dbplat-k3s: local Kubernetes is minikube on macOS and k3s on Linux / WSL 2
-if [[ "$(uname -s)" == Darwin ]]; then
-    tool "needed for Kubernetes" minikube minikube minikube version --short
+section "Kubernetes (default local learning environment)"
+if [[ -d /run/systemd/system ]]; then row "✓" "systemd" "running"
+else row "✗" "systemd" "MISSING -- required by K3s; enable systemd before installing"; MISSING=$((MISSING+1)); fi
+tool required kubectl kubectl kubectl version --client
+if command -v k3s >/dev/null 2>&1; then
+    if systemctl is-active -q k3s 2>/dev/null; then
+        row "✓" "k3s" "installed and active   $(head1 k3s --version)"
+    else
+        row "✗" "k3s" "installed but not active -- start with: sudo systemctl start k3s"
+        MISSING=$((MISSING+1))
+    fi
 else
-    if command -v k3s >/dev/null 2>&1; then
-        if systemctl is-active -q k3s 2>/dev/null; then row "✓" "k3s" "installed -- skipping   $(head1 k3s --version)"
-        else row "✓" "k3s" "installed -- skipping   (service not running: sudo systemctl start k3s)"; fi
-    else row "-" "k3s" "not installed -- needed for Kubernetes"; fi
+    row "✗" "k3s" "MISSING -- required local Kubernetes runtime (containerd)"
+    MISSING=$((MISSING+1))
 fi
-tool "needed for Kubernetes" Helm     helm     helm version --short
+tool required Helm helm helm version --short
 
 section "Cloud scopes (AWS / Azure / GCP)"
 tool "needed for any cloud"  Terraform terraform terraform version
@@ -72,19 +65,34 @@ tool "needed for Azure"      Azure-CLI az        az version --query '"azure-cli"
 tool "needed for GCP"        gcloud    gcloud    gcloud --version
 
 section "Used by platform scripts"
-tool "some scripts need it"  python3 python3 python3 --version
-tool "some scripts need it"  jq      jq      jq --version
+tool required python3 python3 python3 --version
+# runshore-app-tools: the client apps need these (Django: venv, pip; Customer Orders: maven; WordPress: php, php-mysql).
+# Linux only: install_prereqs_linux.sh installs them. Missing -> setup runs the installer.
+if [ "$(uname -s)" = Linux ]; then
+  if python3 -c 'import ensurepip, venv' >/dev/null 2>&1; then row "✓" "python3-venv" "installed -- skipping"
+  else row "✗" "python3-venv" "missing -- Django"; MISSING=$((MISSING+1)); fi
+  tool required pip3 pip3 pip3 --version
+  tool required maven mvn mvn -v
+  tool required php php php -v
+  if php -m 2>/dev/null | grep -qi mysqli; then row "✓" "php-mysql" "installed -- skipping"
+  else row "✗" "php-mysql" "missing -- WordPress"; MISSING=$((MISSING+1)); fi
+fi
+tool required jq jq jq --version
 
 section "Database clients"
 tool "database client"      psql    psql    psql --version
 tool "database client"      mysql   mysql   mysql --version
+tool "Sybase client"       sqsh    sqsh    sqsh -v
 # dbplat-mongosh-pin: on PATH is not enough -- a broken npm release is installed but does not start
 if mongosh --version >/dev/null 2>&1; then row "✓" "mongosh" "installed -- skipping   $(mongosh --version 2>/dev/null | head -1)"
 elif command -v mongosh >/dev/null 2>&1; then row "✗" "mongosh" "installed but does not start -- run the installer again (it pins a working version)"; MISSING=$((MISSING+1))
 else row "-" "mongosh" "not installed -- database client"; fi
 # dbplat-mac-installer: /usr/bin/java on macOS is only a stub until a JDK exists.
-if java -version >/dev/null 2>&1; then row "✓" "java" "installed -- skipping   $(java -version 2>&1 | grep -m1 -i version | cut -c1-45)"
-else row "-" "java" "not installed -- database client"; fi
+# runshore-java25-v1: the Customer Orders app (Spring Boot, pom java.version 25) needs Java 25 or newer.
+JMAJ="$(java -version 2>&1 | sed -nE 's/.*version "([0-9]+)[^"]*".*/\1/p' | head -n 1)"
+if java -version >/dev/null 2>&1 && [[ "${JMAJ}" =~ ^[0-9]+$ && "${JMAJ}" -ge 25 ]]; then row "✓" "java" "installed -- skipping   $(java -version 2>&1 | grep -m1 -i version | cut -c1-45)"
+elif java -version >/dev/null 2>&1; then row "✗" "java" "too old: $(java -version 2>&1 | grep -m1 -i version | cut -c1-40) -- needs 25 or newer (Customer Orders app)"; MISSING=$((MISSING+1))
+else row "✗" "java" "MISSING -- required: Java 25 or newer (Customer Orders app)"; MISSING=$((MISSING+1)); fi
 
 if [[ ${IS_WSL} -eq 1 ]]; then
     section "WSL 2 (Windows)"
@@ -93,11 +101,7 @@ if [[ ${IS_WSL} -eq 1 ]]; then
     else row "-" "Memory" "${MEMG} GiB for Linux -- enough for setup and a small cluster; the full platform needs 12+ (memory= in .wslconfig)"; fi
     if [[ -d /run/systemd/system ]]; then row "✓" "systemd" "running"; else row "-" "systemd" "off -- [boot] systemd=true in /etc/wsl.conf, then wsl --shutdown"; fi
 fi
-if [[ "$(uname -s)" == Darwin ]]; then
-    section "Optional"
-    if [[ -d /Applications/iTerm.app || -d "${HOME}/Applications/iTerm.app" ]]; then row "✓" "iTerm2" "installed -- skipping"
-    else row "-" "iTerm2" "not installed -- optional, handy for developers"; fi
-fi
+
 echo
 if [[ ${MISSING} -gt 0 ]]; then echo " ${MISSING} required tool(s) missing (✗ above). Install them, then run this again."; exit 1; fi
 echo " All required tools are present."

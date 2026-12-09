@@ -16,9 +16,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+bash "$SCRIPT_DIR/env_files.sh"   # runshore-env-files: create missing shared/env/*.env from templates
+INSTALL_DIR="$SCRIPT_DIR/../scripts/install"
+# shellcheck source=../scripts/install/versions.env
+source "$INSTALL_DIR/versions.env"
 
-SUPPORTED_GO_MAJOR=1
-SUPPORTED_GO_MINOR=27
+SUPPORTED_GO_MAJOR="${RUNSHORE_GO_VERSION%%.*}"
+SUPPORTED_GO_MINOR="$(printf '%s' "$RUNSHORE_GO_VERSION" | cut -d. -f2)"
 
 fail() {
     printf 'SETUP BOOTSTRAP ERROR: %s\n' "$*" >&2
@@ -35,29 +39,19 @@ trap cleanup EXIT INT TERM
 
 PREREQS="$SCRIPT_DIR/../scripts/install/check_prereqs.sh"
 LINUX_INSTALLER="$SCRIPT_DIR/../scripts/install/install_prereqs_linux.sh"
-MAC_INSTALLER="$SCRIPT_DIR/../scripts/install/install_prereqs_macos.sh"
+MAC_BOOTSTRAP="$INSTALL_DIR/macos_lima.sh"
 OS_NAME="$(uname -s)"
 case "$OS_NAME" in
-    Darwin|Linux) ;;
-    MINGW*|MSYS*|CYGWIN*) fail "Windows is not supported yet -- it is planned for version 3." ;;
-    *) fail "unsupported operating system: $OS_NAME (supported: macOS, Ubuntu, Debian)" ;;
+    Darwin)
+        [[ -f "$MAC_BOOTSTRAP" ]] || fail "macOS Lima bootstrap is missing: $MAC_BOOTSTRAP"
+        # macOS is the Lima host. The application and shared setup engine run
+        # inside Ubuntu, exactly as they do on native Linux and WSL 2.
+        exec bash "$MAC_BOOTSTRAP"
+        ;;
+    Linux) ;;
+    MINGW*|MSYS*|CYGWIN*) fail "Run the Windows host preparation script, then run setup/setup.sh inside Ubuntu ${UBUNTU_VERSION} (WSL 2)." ;;
+    *) fail "unsupported operating system: $OS_NAME (supported: macOS host with Lima, Ubuntu/Debian, WSL 2)" ;;
 esac
-# dbplat-mac-installer: on macOS install every missing tool (Homebrew, Docker
-# Desktop, CLIs, database clients, iTerm2) -- not only the required ones.
-if [[ "$OS_NAME" == Darwin && -f "$MAC_INSTALLER" ]]; then
-    mac_rc=0
-    bash "$MAC_INSTALLER" --dry-run || mac_rc=$?
-    if [[ $mac_rc -eq 3 ]]; then
-        answer="${SETUP_AUTO_INSTALL:-}"
-        if [[ -z "$answer" ]]; then
-            read -r -p "Install the missing tools now? [y/N] (Type y and Enter. Do not paste other commands while this waits.) " answer </dev/tty || true
-        fi
-        if [[ "$answer" == y || "$answer" == Y ]]; then
-            bash "$MAC_INSTALLER" || fail "the installer reported failures (see ~/dbplat-install.log)"
-            export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/go/bin:/usr/local/bin:$PATH"
-        fi
-    fi
-fi
 if [[ -f "$PREREQS" ]] && ! bash "$PREREQS"; then
     if [[ "$OS_NAME" == Linux && -f "$LINUX_INSTALLER" ]]; then
         answer="${SETUP_AUTO_INSTALL:-}"
@@ -65,16 +59,15 @@ if [[ -f "$PREREQS" ]] && ! bash "$PREREQS"; then
             read -r -p "Install the missing tools now (scripts/install/install_prereqs_linux.sh)? (y/N) " answer </dev/tty || true
         fi
         [[ "$answer" == y || "$answer" == Y ]] || fail "required tools are missing -- install them with: bash scripts/install/install_prereqs_linux.sh"
-        bash "$LINUX_INSTALLER" || fail "the installer reported failures (see ~/dbplat-install.log)"
+        bash "$LINUX_INSTALLER" --only required,kubernetes,scripts || fail "the installer reported failures (see ~/dbplat-install.log)"
         export PATH="/usr/local/go/bin:/usr/local/bin:$PATH"
         bash "$PREREQS" || fail "required tools are still missing after installing"
     else
-        if [[ "$OS_NAME" == Darwin ]]; then
-            fail "required tools are missing -- install them with: bash scripts/install/install_prereqs_macos.sh"
-        fi
         fail "required tools are missing (marked with a cross above)"
     fi
 fi
+
+
 
 # Setup saves credentials through the platform: make sure THIS copy is running.
 # shellcheck source=platform_check.sh
@@ -150,6 +143,50 @@ rc=0
 DBPLAT_SETUP_RESULT="$SETUP_RESULT" "$SCRIPT_DIR/bin/setup_tui" || rc=$?
 CHOSEN_SCOPE="$(tr -d '[:space:]' < "$SETUP_RESULT" 2>/dev/null || true)"
 rm -f "$SETUP_RESULT"
+# >>> runshore-selected-environment-tools >>>
+# Install database utilities for every RunShore environment, and only the cloud
+# provider tools selected by the customer in the setup menu.
+if [[ $rc -eq 0 && "$OS_NAME" == Linux ]]; then
+    INSTALL_GROUPS="clients"
+    PROVIDER_CLI=""
+    case "$CHOSEN_SCOPE" in
+        aws)
+            INSTALL_GROUPS="clients,terraform,aws"
+            PROVIDER_CLI="aws"
+            ;;
+        azure)
+            INSTALL_GROUPS="clients,terraform,azure"
+            PROVIDER_CLI="az"
+            ;;
+        gcp)
+            INSTALL_GROUPS="clients,terraform,gcp"
+            PROVIDER_CLI="gcloud"
+            ;;
+    esac
+
+    printf '\nInstalling tools for the selected environment (%s)...\n' "${CHOSEN_SCOPE:-local/Kubernetes}"
+    bash "$LINUX_INSTALLER" --only "$INSTALL_GROUPS" \
+        || fail "selected environment tools could not be installed (see ~/dbplat-install.log)"
+    export PATH="/usr/local/go/bin:/usr/local/bin:$PATH"
+
+    required_db_clients=(psql pg_dump pg_restore mysql mysqldump mongosh mongodump mongorestore java crictl sqsh)
+    missing_db_clients=()
+    for tool in "${required_db_clients[@]}"; do
+        command -v "$tool" >/dev/null 2>&1 || missing_db_clients+=("$tool")
+    done
+    [[ ${#missing_db_clients[@]} -eq 0 ]] \
+        || fail "RunShore client tools still missing after installation: ${missing_db_clients[*]}"
+
+    if [[ -n "$PROVIDER_CLI" ]]; then
+        command -v "$PROVIDER_CLI" >/dev/null 2>&1 \
+            || fail "${PROVIDER_CLI} is missing after selected-provider installation"
+        command -v terraform >/dev/null 2>&1 \
+            || fail "Terraform is missing after selected-provider installation"
+    fi
+fi
+# <<< runshore-selected-environment-tools <<<
+
+# Authenticate only after the selected provider's CLI has been installed.
 if [[ $rc -eq 0 ]]; then
     case "$CHOSEN_SCOPE" in
         aws|azure|gcp)
@@ -158,6 +195,10 @@ if [[ $rc -eq 0 ]]; then
             bash "$SCRIPT_DIR/../platform/lib/cloud_login.sh" "$CHOSEN_SCOPE" || rc=$?
             ;;
     esac
+fi
+# runshore-sap-guidance-v1: what the customer supplies for Sybase (SAP ASE) -- checks only
+if [[ $rc -eq 0 && -f "$SCRIPT_DIR/../scripts/install/sap_status.sh" ]]; then
+    bash "$SCRIPT_DIR/../scripts/install/sap_status.sh" || true
 fi
 # >>> dbplat-linux-service >>>
 # Linux: offer to start RunShore at boot (systemd unit runshore-stack.service,

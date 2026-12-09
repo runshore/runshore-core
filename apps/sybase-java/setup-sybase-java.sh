@@ -48,8 +48,12 @@ POM_FILE="${APP_DIR}/pom.xml"
 # Reuse the existing, separately documented Maven installer.
 MAVEN_INSTALLER="${ROOT_DIR}/apps/sybase-java/install-maven.sh"
 
-# Reuse the SAP jConnect JAR already present in the repository.
-JDBC_DRIVER="${ROOT_DIR}/observability/newrelic/registration/docker/sybase/nri-db-build/jconn42.jar"
+# runshore-jconnect-find-v1: SAP jConnect 16.1+ from SYBASE_JCONNECT_JAR, an SAP Open Client / ASE on this
+# machine, or the RunShore Sybase pod (the customer's own ASE). RunShore never supplies SAP software.
+JDBC_DRIVER="$(bash "${ROOT_DIR}/apps/sybase-java/find_jconnect.sh")" || {
+    echo "[FAIL] SAP jConnect 16.1+ (jconn42.jar) not found (see above)."
+    exit 1
+}
 
 # Require the Java version specified by the Maven project.
 JAVA_MIN_VERSION="${JAVA_MIN_VERSION:-25}"

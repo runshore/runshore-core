@@ -20,6 +20,7 @@ var credentialHelp = map[string]string{
 	"INHOUSE_HEADROOM_PERCENT": "RunShore only advises: when a server does not fit, move to a cloud scope (Inhouse cluster) or ask your engineers to add storage.",
 	"INHOUSE_AUTOSTOP_MINUTES": "Registered copies keep running (monitoring needs them). Start a stopped copy again in INHOUSE > Import.",
 	"SYBASE_ASE_MEDIA":         "Full path to the SAP ASE installation file you obtained from SAP. The platform cannot download it for you.",
+	"ANTHROPIC_MODEL":          "Empty = claude-sonnet-5-5 (the default). To override, enter a Claude model name from docs.claude.com -> Models, for example claude-sonnet-5-5 (balanced), claude-opus-5-5 (most capable) or claude-haiku-5-5 (fastest). Your API key must have access to it.", // runshore-setup-checklist-v1, runshore-default-model-v1
 	"ANTHROPIC_API_KEY":        "console.anthropic.com -> Settings -> API keys -> Create key (starts sk-ant-). Optional: only ASK AI needs it.",
 	"NEW_RELIC_LICENSE_KEY":    "one.newrelic.com -> your name (bottom left) -> API keys -> copy the key of type INGEST - LICENSE.",
 	"PMM_SERVER_TOKEN":         "Made automatically by PMM DEPLOY / VALIDATE (service account dbplat-platform) -- nothing to do. By hand: PMM web UI -> Administration -> Users and access -> Service accounts -> add an Admin service account -> Add service token.",

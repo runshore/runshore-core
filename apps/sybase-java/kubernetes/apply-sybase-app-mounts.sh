@@ -29,7 +29,7 @@ set -Eeuo pipefail
 
 NAMESPACE="sybase"
 DEPLOYMENT="platform-sybase"
-EXPECTED_CONTEXT="minikube"
+EXPECTED_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"   # runshore-node-exec
 
 # Confirm kubectl is available before checking the active cluster context.
 command -v kubectl >/dev/null 2>&1 || {

@@ -12,9 +12,14 @@ STORAGE_MANIFEST="${SCRIPT_DIR}/sybase-app-storage.yaml"
 
 # Default to Minikube, but permit an explicit Kubernetes context/profile override.
 KUBECTL_BIN="${KUBECTL_BIN:-kubectl}"
-KUBE_CONTEXT="${KUBE_CONTEXT:-minikube}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
 MINIKUBE_BIN="${MINIKUBE_BIN:-minikube}"
 MINIKUBE_PROFILE="${MINIKUBE_PROFILE:-minikube}"
+# runshore-node-exec: run a command on the cluster node: minikube -> minikube ssh; k3s -> this machine is the node
+node_sh() {
+  if [[ "$KUBE_CONTEXT" == minikube* ]]; then "$MINIKUBE_BIN" -p "$MINIKUBE_PROFILE" ssh -- "$1"
+  else bash -c "$1"; fi
+}
 NAMESPACE="sybase"
 CONFIRM="false"
 PURGE_DATA="false"
@@ -163,8 +168,8 @@ done
 
 # Delete hostPath contents only when both destructive flags were supplied deliberately.
 if [[ "$PURGE_DATA" == "true" ]]; then
-  command -v "$MINIKUBE_BIN" >/dev/null 2>&1 || fail "Minikube was not found; Kubernetes resources were removed, but hostPath data remains."
-  "$MINIKUBE_BIN" -p "$MINIKUBE_PROFILE" ssh -- \
+  [[ "$KUBE_CONTEXT" != minikube* ]] || command -v "$MINIKUBE_BIN" >/dev/null 2>&1 || fail "Minikube was not found; Kubernetes resources were removed, but hostPath data remains."
+  node_sh \
     "sudo rm -rf -- '${DATA_PATH}' '${LOG_PATH}'"
   printf 'Minikube hostPath data directories removed.\n'
 fi

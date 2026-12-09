@@ -22,7 +22,7 @@ import { PROXY_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 // was still ambient.
 //
 // Each scope now tracks and polls independently -- no collapsing.
-const TRACKED_SCOPES = ["docker", "kubernetes", "aws", "azure", "gcp"];
+const TRACKED_SCOPES = ["kubernetes", "aws", "azure", "gcp"];
 
 const KUBERNETES_DATABASE_POD_PATTERNS = {
   mysql: /^pxc-db-pxc-\d+$/,
@@ -284,6 +284,30 @@ export default function useContainerInventory({
       () => targetIsDeployed(selectedDB),
       [selectedDB, targetIsDeployed]
     );
+
+    // runshore-deploy-state-v1: the selected database's own pods as one state for the panel header.
+    // NONE: no database pods. ERROR: a pod failed (crash loop, image pull, OOM ...).
+    // STARTING: pods exist but not all are ready. READY: every database pod is ready.
+    // Entries without health (Docker containers) count as ready when present.
+    const targetDeployState = useCallback(
+      (targetName) => {
+        const targetId = normalizeTargetId(targetName);
+        if (!targetId || targetId === "none") return "NONE";
+        const pods = (containersByScope[domainScope] || []).filter((container) =>
+          targetWorkloadMatches(container, targetId, domainScope)
+        );
+        if (!pods.length) return "NONE";
+        if (pods.some((container) => container.health === "error")) return "ERROR";
+        if (pods.some((container) => container.health === "warn")) return "STARTING";
+        return "READY";
+      },
+      [containersByScope, domainScope, normalizeTargetId]
+    );
+
+    const selectedDBDeployState = useMemo(
+      () => targetDeployState(selectedDB),
+      [selectedDB, targetDeployState]
+    );
     
     const selectedToolDeployed = useMemo(
       () => targetIsDeployed(selectedTool),
@@ -299,6 +323,8 @@ export default function useContainerInventory({
       targetIsDeployedAnywhere,
       selectedDBDeployed,
       selectedToolDeployed,
+      targetDeployState,
+      selectedDBDeployState,
     };
   
 }

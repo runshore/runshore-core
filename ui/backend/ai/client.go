@@ -19,11 +19,15 @@ const (
 	anthropicHTTPLimit = 90 * time.Second
 )
 
+// DefaultModel is what ASK AI uses when ANTHROPIC_MODEL is not set (runshore-default-model-v1).
+// ADMIN > Anthropic Model overrides it; the change applies from the next question.
+const DefaultModel = "claude-sonnet-5-5"
+
 var (
 	// ErrMissingAPIKey is returned when ANTHROPIC_API_KEY is not configured.
 	ErrMissingAPIKey = errors.New("ANTHROPIC_API_KEY is not set")
-	// ErrMissingModel is returned when ANTHROPIC_MODEL is not configured.
-	// The model identifier is deliberately not hard-coded.
+	// ErrMissingModel is no longer returned: an empty ANTHROPIC_MODEL means DefaultModel.
+	// Kept so code that checks for it still builds.
 	ErrMissingModel = errors.New("ANTHROPIC_MODEL is not set")
 )
 
@@ -39,7 +43,7 @@ type Client struct {
 // NewClientFromEnv builds a client from the environment:
 //
 //	ANTHROPIC_API_KEY  (required)
-//	ANTHROPIC_MODEL    (required; no hard-coded default)
+//	ANTHROPIC_MODEL    (optional; empty = DefaultModel, claude-sonnet-5-5)
 //	ANTHROPIC_BASE_URL (optional; defaults to https://api.anthropic.com)
 func NewClientFromEnv() (*Client, error) {
 	apiKey := setting("ANTHROPIC_API_KEY")
@@ -49,7 +53,7 @@ func NewClientFromEnv() (*Client, error) {
 
 	model := setting("ANTHROPIC_MODEL")
 	if model == "" {
-		return nil, ErrMissingModel
+		model = DefaultModel
 	}
 
 	baseURL := strings.TrimRight(setting("ANTHROPIC_BASE_URL"), "/")

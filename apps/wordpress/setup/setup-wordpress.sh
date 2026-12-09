@@ -32,7 +32,7 @@ WP_DIR="$APPS/wordpress/application"
 LAUNCHER="$APPS/runshore_apps.sh"
 KEEPER="$REPO/platform/lib/keep_forwarding.sh"
 
-CTX="${KUBE_CONTEXT:-minikube}"
+CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
 NAMESPACE="mysql"
 MYSQL_SERVICE="pxc-db-haproxy"
 MYSQL_SECRET="pxc-db-secrets"
@@ -105,7 +105,7 @@ echo "[2/7] Starting the MySQL port-forward."
 
 # runshore-demo-ports-v1: only RunShore's own port-forward may hold the port (never a real MySQL).
 HOLDER="$(lsof -nP -iTCP:"$LOCAL_PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)"   # set -e: no listener is not an error
-if [[ -n "$HOLDER" ]] && ! ps -o command= -p "$HOLDER" 2>/dev/null | grep -qE "kubectl.*port-forward.*$LOCAL_PORT:3306|keep_forwarding"; then
+if [[ -n "$HOLDER" ]] && ! ps -o command= -p "$HOLDER" 2>/dev/null | grep -qE "kubectl.*port-forward.*$LOCAL_PORT:3306|socat TCP-LISTEN:$LOCAL_PORT,|keep_forwarding"; then
     stop "127.0.0.1:$LOCAL_PORT is held by another program (PID $HOLDER), not RunShore's port-forward. No changes made."
 fi
 if [[ -z "$HOLDER" ]] && { nc -z -w 2 127.0.0.1 "$LOCAL_PORT" >/dev/null 2>&1 || (exec 3<>"/dev/tcp/127.0.0.1/$LOCAL_PORT") 2>/dev/null; }; then
@@ -115,6 +115,7 @@ fi
 if ! lsof -nP -iTCP:"$LOCAL_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
     python3 - "$STATE/wordpress-db-forward.log" "$KEEPER" "$CTX" \
         "$NAMESPACE" "$MYSQL_SERVICE" "$LOCAL_PORT" <<'PY'
+import os  # runshore-db-relay-v1
 import subprocess
 import sys
 
@@ -125,7 +126,8 @@ with open(log, "ab") as output:
     process = subprocess.Popen(
         [
             "bash", keeper,
-            "kubectl", "--context", context,
+            "bash", os.path.join(os.path.dirname(keeper), "db_relay.sh"),
+            "--context", context,
             "port-forward",
             "-n", namespace,
             f"svc/{service}",

@@ -104,7 +104,7 @@ On Linux use `df -h`, `du -sh` and `lsblk` (block devices) instead of `diskutil`
 
 ## In RunShore
 
-RunShore's macOS installer (`scripts/install/install_prereqs_macos.sh`) downloads ready-made vendor builds first (Go, Node.js, kubectl, minikube, Helm, the AWS CLI, jq) and uses Homebrew only for the rest, such as Terraform, the gcloud and Azure CLIs, Ansible, psql and mysql. Its header comment explains why. Docker Desktop and minikube images take a lot of disk, so `df -h` is a useful first check when a local deploy fails.
+RunShore's current macOS setup uses Homebrew only to install Lima on the host. The application, Go, Node.js, K3s/containerd and database workloads run in an isolated Ubuntu 24.04 guest; the Mac filesystem is not mounted into that guest. Docker Desktop and Minikube are not part of the customer installation. The browser stays on macOS and connects through the forwarded RunShore ports.
 
 ## Quiz
 

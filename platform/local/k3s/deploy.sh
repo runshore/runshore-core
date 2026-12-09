@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 ###############################################################################
-# platform/local/k3s/deploy.sh -- KUBERNETES DEPLOY on Linux / WSL 2.
+# platform/local/k3s/deploy.sh -- KUBERNETES DEPLOY on Linux, WSL 2 and macOS Lima guest.
 # Idempotent: installs/configures k3s if missing (the existing installer, k3s group),
 # starts it if stopped, waits for the node + metrics API, resumes paused databases.
 ###############################################################################

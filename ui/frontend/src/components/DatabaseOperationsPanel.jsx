@@ -4,6 +4,7 @@ import CollapsibleSection from "./shared/CollapsibleSection"; // runshore-collap
 import React, { useState } from "react";
 import usePlatform from "../hooks/usePlatform";
 import { inProgressLabel } from "./operationProgress"; // dbplat-in-progress-label
+import { useDeployFailed, deployStateText } from "./deployOutcome"; // runshore-deploy-state-v1
 import { databaseRunsOn, LOCAL_ONLY_NOTE } from "../hooks/scopeSupport"; // dbplat-sybase-local-only
 import DiagnosticsFindModal from "./DiagnosticsFindModal";
 import { getDatabaseWorkloadStatus } from "../context/platformReducer";
@@ -161,6 +162,7 @@ export default function DatabaseOperationsPanel({
   diagnosticsAvailable = false,
   diagnosticsOutput = "",
   selectedDBDeployed = false,
+  selectedDBDeployState = null, // runshore-deploy-state-v1: NONE | STARTING | READY | ERROR
   // DEMO menu items show only their own groups, already open (e.g. Workload: ["workload", "insights"]).
   // Without groups the panel shows every group as an accordion (one open at a time).
   groups = null,
@@ -172,6 +174,7 @@ export default function DatabaseOperationsPanel({
   const { state, dispatch } = usePlatform();
 
   const selectedDB = state.database.selected;
+  const deployFailed = useDeployFailed(selectedDB); // runshore-deploy-state-v1
   const selectedLocalOnly = !databaseRunsOn(selectedDB, state.scope);
   // Same value App.jsx and Platform Status use, so a reload or a workload
   // started elsewhere shows the right colour.
@@ -317,6 +320,15 @@ export default function DatabaseOperationsPanel({
           const expanded = groups ? true : openGroup === group.key;
           const groupState = group.toggle ? toggleOn[group.key] : null;
           const progress = inProgressLabel(group, activeOperation);
+          // runshore-deploy-state-v1: Deploying… / Deployed (only when ready) / Failed / Not deployed
+          const stateText = group.key === "operation"
+            ? deployStateText({ deployed: groupState, podState: selectedDBDeployState, deployFailed })
+            : (groupState ? "RUNNING" : "STOPPED");
+          const stateColor = progress || stateText === "DEPLOYING…"
+            ? "#E0B26A"
+            : stateText === "FAILED"
+              ? "#E07A7A"
+              : (groupState ? "#82C9A8" : "#A4AAB3");
 
           return (
             <div
@@ -356,14 +368,12 @@ export default function DatabaseOperationsPanel({
                 <span style={{ display: "flex", alignItems: "center", gap: "7px" }}>
                   {groupState !== null && (
                     <span style={{
-                      color: progress ? "#E0B26A" : (groupState ? "#82C9A8" : "#A4AAB3"),
+                      color: stateColor,
                       fontSize: "11px",
                       fontWeight: 500,
                       letterSpacing: "0.02em",
                     }}>
-                      {sentenceCase(progress || (group.key === "operation"
-                        ? (groupState ? "DEPLOYED" : "NOT DEPLOYED")
-                        : (groupState ? "RUNNING" : "STOPPED")))}
+                      {sentenceCase(progress || stateText)}
                     </span>
                   )}
                   {!groups && (
