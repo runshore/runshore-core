@@ -143,7 +143,7 @@ var credentialRegistry = []credentialDef{
 	{
 		Key:         "SYBASE_ASE_MEDIA",
 		Label:       "SAP ASE Installer Folder",
-		Description: "Sybase is SAP software, so the platform builds its Sybase image from your own SAP installer the first time you deploy Sybase. Enter the folder that holds ASE_Suite.linuxamd64.tgz (download it from SAP with your licence; see docs/sybase-image.md).",
+		Description: "Sybase is SAP software, so the platform builds its Sybase image from your own SAP installer the first time you deploy Sybase. Setup puts it in software/sybase/media for you; set this only if you keep it elsewhere: the folder that holds ASE_Suite.linuxamd64.tgz, or the full path to the file (download it from SAP with your licence; see docs/sybase-image.md).",
 		Scopes:      nil,
 		Databases:   []string{"sybase"},
 		Secret:      false,
@@ -475,17 +475,13 @@ func validateSingle(key, value string) (bool, string) {
 		if len(value) < 20 {
 			return false, "doesn't look like a real New Relic license key (too short)"
 		}
-	case "SYBASE_ASE_MEDIA":
-		dir := value
-		if strings.HasPrefix(dir, "~/") {
-			if home, err := os.UserHomeDir(); err == nil {
-				dir = filepath.Join(home, dir[2:])
-			}
+	case "SYBASE_ASE_MEDIA": // runshore-sap-media-v1: the same rule as setup and the image build
+		home, _ := os.UserHomeDir()
+		archive, _ := resolveASEMedia(value, "", home)
+		if !nonEmptyFile(archive) {
+			return false, "no SAP ASE installer at " + archive + " (on the machine running the platform). Enter the folder that holds " + aseArchiveName + ", or the full path to the file."
 		}
-		if _, err := os.Stat(filepath.Join(dir, "ASE_Suite.linuxamd64.tgz")); err != nil {
-			return false, "ASE_Suite.linuxamd64.tgz was not found in that folder (on the machine running the platform)"
-		}
-		return true, "SAP ASE installer found"
+		return true, "SAP ASE installer found: " + archive
 	case "NEW_RELIC_USER_API_KEY": // dbplat-nr-dashboards
 		if !strings.HasPrefix(value, "NRAK-") {
 			return false, "doesn't look like a New Relic User API key (it starts with NRAK-)"

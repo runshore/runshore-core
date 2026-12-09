@@ -66,17 +66,20 @@ func buildSetupChecklist(env checklistEnv) []checklistItem {
 			"Default: "+ai.DefaultModel+" (set Anthropic Model to use another).", "ANTHROPIC_MODEL")
 	}
 
-	// SAP ASE installer: a folder holding ASE_Suite*.tgz, or the file itself.
-	media := strings.TrimSpace(env.values["SYBASE_ASE_MEDIA"])
+	// SAP ASE installer (runshore-sap-media-v1): the same rule as scripts/install/sap_media.sh resolve.
+	archive, fromSetting := resolveASEMedia(env.values["SYBASE_ASE_MEDIA"], env.repoRoot, env.home)
 	switch {
-	case media == "" || isPlaceholderValue(media):
-		add("sybase_media", "SAP ASE installer", "missing",
-			"Not set: needed the first time you deploy Sybase (the platform cannot download it).", "SYBASE_ASE_MEDIA")
-	case aseInstallerFound(media):
-		add("sybase_media", "SAP ASE installer", "ok", "Found: "+media, "SYBASE_ASE_MEDIA")
-	default:
+	case nonEmptyFile(archive) && fromSetting:
+		add("sybase_media", "SAP ASE installer", "ok", "Found: "+archive, "SYBASE_ASE_MEDIA")
+	case nonEmptyFile(archive):
+		add("sybase_media", "SAP ASE installer", "ok", "Found in software/sybase/media (setup put it there).", "SYBASE_ASE_MEDIA")
+	case fromSetting:
 		add("sybase_media", "SAP ASE installer", "warn",
-			"Set, but no ASE_Suite installer file was found at: "+media, "SYBASE_ASE_MEDIA")
+			"[RS-SAP-008] The setting points to a place with no installer: "+archive+
+				". Fix or clear it here, or run setup again with the installer. See docs/customer/TROUBLESHOOTING.md, section RS-SAP-008.", "SYBASE_ASE_MEDIA")
+	default:
+		add("sybase_media", "SAP ASE installer", "missing",
+			"Not supplied: only needed if you use Sybase. Download "+aseArchiveName+" from SAP with your licence and give it to setup (the platform cannot download it).", "SYBASE_ASE_MEDIA")
 	}
 
 	// SAP jConnect: supplied by the customer (from their SAP ASE / Open Client installation).
@@ -135,22 +138,25 @@ func nonEmptyFile(path string) bool {
 	return err == nil && st.Mode().IsRegular() && st.Size() > 0
 }
 
-// aseInstallerFound: the path is the installer file, or a folder that holds ASE_Suite*.tgz.
-func aseInstallerFound(path string) bool {
-	st, err := os.Stat(path)
-	if err != nil {
-		return false
+const aseArchiveName = "ASE_Suite.linuxamd64.tgz"
+
+// resolveASEMedia (runshore-sap-media-v1): where the SAP ASE installer is -- one rule, the same as
+// scripts/install/sap_media.sh resolve. A value ending .tgz / .tar.gz is the file itself; any other
+// value is the folder that holds ASE_Suite.linuxamd64.tgz; ~/ is the home folder. No value: the
+// default, software/sybase/media/ASE_Suite.linuxamd64.tgz in the repo (where setup puts it).
+// fromSetting tells a setting that points nowhere apart from nothing supplied.
+func resolveASEMedia(value, repoRoot, home string) (archive string, fromSetting bool) {
+	v := strings.Trim(strings.TrimSpace(value), `"`)
+	if v == "" || isPlaceholderValue(v) {
+		return filepath.Join(repoRoot, "software", "sybase", "media", aseArchiveName), false
 	}
-	if st.Mode().IsRegular() {
-		return st.Size() > 0
+	if strings.HasPrefix(v, "~/") && home != "" {
+		v = filepath.Join(home, v[2:])
 	}
-	matches, _ := filepath.Glob(filepath.Join(path, "ASE_Suite*.tgz"))
-	for _, m := range matches {
-		if nonEmptyFile(m) {
-			return true
-		}
+	if strings.HasSuffix(v, ".tgz") || strings.HasSuffix(v, ".tar.gz") {
+		return v, true
 	}
-	return false
+	return filepath.Join(strings.TrimRight(v, "/"), aseArchiveName), true
 }
 
 // envFileHasValue: KEY=<something> is in the file. The value is not kept.

@@ -38,24 +38,17 @@ FINAL_IMAGE="${SYBASE_IMAGE:-sybase-ase-installed:latest}"
 
 BUILD_CONTAINER="${SYBASE_BUILD_CONTAINER:-sybase-ase-image-builder}"
 
-# >>> dbplat-sybase-media-from-settings >>>
-# The installer folder the client saved in setup / ADMIN ("SAP ASE Installer Folder").
-if [[ -z "${SYBASE_ASE_MEDIA:-}" && -f "${ROOT_DIR}/shared/secrets/runtime/secrets.env" ]]; then
-    SYBASE_ASE_MEDIA="$(sed -n 's/^SYBASE_ASE_MEDIA=//p' "${ROOT_DIR}/shared/secrets/runtime/secrets.env" | tail -1)"
-fi
-[[ "${SYBASE_ASE_MEDIA:-}" == "~/"* ]] && SYBASE_ASE_MEDIA="${HOME}/${SYBASE_ASE_MEDIA#\~/}"
-# <<< dbplat-sybase-media-from-settings <<<
-# Where the SAP installer archive is: SYBASE_ASE_MEDIA, else software/sybase/media
-# in this folder (git-ignored).
-if [[ -n "${SYBASE_ASE_MEDIA:-}" ]]; then
-    ASE_MEDIA="${SYBASE_ASE_MEDIA}"
-elif [[ -f "${ROOT_DIR}/software/sybase/media/ASE_Suite.linuxamd64.tgz" ]]; then
-    ASE_MEDIA="${ROOT_DIR}/software/sybase/media"
-else
-    ASE_MEDIA="${ROOT_DIR}/software/sybase/media"
-fi
-
-ASE_ARCHIVE="${ASE_MEDIA}/ASE_Suite.linuxamd64.tgz"
+# >>> runshore-sap-media-v1 >>>
+# Where the SAP installer is: one rule for setup, ADMIN and this build (scripts/install/sap_media.sh
+# resolve): SYBASE_ASE_MEDIA (environment, then secrets.env; the folder that holds
+# ASE_Suite.linuxamd64.tgz, or the file itself), else software/sybase/media. The archive is checked
+# before anything is unpacked, and unpacked into RunShore's own folder software/sybase/media/unpacked
+# -- never next to the customer's file.
+SAP_MEDIA_SH="${ROOT_DIR}/scripts/install/sap_media.sh"
+MEDIA_RESOLVE="$(bash "${SAP_MEDIA_SH}" resolve "${ROOT_DIR}" 2>/dev/null || true)"
+ASE_ARCHIVE="$(printf '%s\n' "${MEDIA_RESOLVE}" | sed -n 's/^archive=//p')"
+ASE_MEDIA="${ROOT_DIR}/software/sybase/media/unpacked"
+# <<< runshore-sap-media-v1 <<<
 
 EXPECTED_SHA256="ed066863527049e6ae4d101ee9ae7e60c8d8d3c8b5b41f8d90cdf121e1dd5860"
 
@@ -186,7 +179,7 @@ echo "=================================================="
 echo
 echo "Base image  : ${BASE_IMAGE}"
 echo "Final image : ${FINAL_IMAGE}"
-echo "Media       : ${ASE_MEDIA}"
+echo "Media       : ${ASE_ARCHIVE}"
 echo "Engine      : ${ENGINE}"
 echo
 
@@ -230,20 +223,34 @@ echo "[PASS] Prerequisites validated."
 echo
 echo "[2/10] Validating ASE installation media..."
 
-[[ -f "${ASE_ARCHIVE}" ]] || {
-    echo "[FAIL] ASE archive missing:"
-    echo "       ${ASE_ARCHIVE}"
-    echo "       Sybase is SAP software and RunShore does not supply it. Download"
-    echo "       ASE_Suite.linuxamd64.tgz with your SAP licence from the SAP Software"
-    echo "       Download Center (https://support.sap.com/software.html), then set \"SAP ASE Installer Folder\" in setup or"
-    echo "       ADMIN to the folder that holds it. See docs/sybase-image.md."
+if ! grep -qx 'status=found' <<<"${MEDIA_RESOLVE}"; then
+    if grep -qx 'source=setting' <<<"${MEDIA_RESOLVE}"; then
+        echo "[FAIL] [RS-SAP-008] The \"SAP ASE Installer Folder\" setting points to a place with no installer:"
+        echo "       ${ASE_ARCHIVE}"
+        echo "       Fix or clear it in ADMIN, or put ASE_Suite.linuxamd64.tgz there."
+        echo "       See docs/customer/TROUBLESHOOTING.md, section RS-SAP-008."
+    else
+        echo "[FAIL] ASE archive missing:"
+        echo "       ${ASE_ARCHIVE}"
+        echo "       Sybase is SAP software and RunShore does not supply it. Download"
+        echo "       ASE_Suite.linuxamd64.tgz with your SAP licence from the SAP Software"
+        echo "       Download Center (https://support.sap.com/software.html), then save it in"
+        echo "       software/sybase/media, or set \"SAP ASE Installer Folder\" in ADMIN to the"
+        echo "       folder that holds it (or the file). See docs/sybase-image.md."
+    fi
     exit 1
-}
+fi
 
-ACTUAL_SHA256="$(
-    shasum -a 256 "${ASE_ARCHIVE}" |
-    awk '{print $1}'
-)"
+# Safety checks before anything is unpacked (paths, links, setup.bin at the top) and the checksum.
+echo "[INFO] Checking ${ASE_ARCHIVE} (reads the whole file once)..."
+VALIDATE_RC=0
+VALIDATE_OUT="$(bash "${SAP_MEDIA_SH}" validate "${ASE_ARCHIVE}")" || VALIDATE_RC=$?
+if [[ ${VALIDATE_RC} -ne 0 ]]; then
+    echo "[FAIL] The SAP ASE archive did not pass the checks above. Nothing was unpacked."
+    exit 1
+fi
+ACTUAL_SHA256="$(sed -n 's/^sha256=//p' <<<"${VALIDATE_OUT}")"
+echo "[PASS] Archive checked: safe to unpack, setup.bin at the top."
 
 if [[ -n "${SYBASE_ASE_SHA256:-}" ]]
 then
@@ -273,12 +280,17 @@ fi
 echo
 echo "[3/10] Validating extracted installer..."
 
-if [[ ! -f "${ASE_MEDIA}/setup.bin" ]]
+# Unpacked once per archive into RunShore's own folder; the checksum records which archive it is.
+if [[ ! -f "${ASE_MEDIA}/setup.bin" || "$(cat "${ASE_MEDIA}/.runshore-source-sha256" 2>/dev/null)" != "${ACTUAL_SHA256}" ]]
 then
-    echo "[INFO] Extracting ASE media..."
-
-    tar -xzf "${ASE_ARCHIVE}" \
-        -C "${ASE_MEDIA}"
+    echo "[INFO] Unpacking ASE media into ${ASE_MEDIA#"${ROOT_DIR}"/}..."
+    rm -rf -- "${ASE_MEDIA}.partial"
+    mkdir -p "${ASE_MEDIA}.partial"
+    tar -xzf "${ASE_ARCHIVE}" --no-same-owner \
+        -C "${ASE_MEDIA}.partial"
+    printf '%s\n' "${ACTUAL_SHA256}" > "${ASE_MEDIA}.partial/.runshore-source-sha256"
+    rm -rf -- "${ASE_MEDIA}"
+    mv -- "${ASE_MEDIA}.partial" "${ASE_MEDIA}"
 fi
 
 [[ -f "${ASE_MEDIA}/setup.bin" ]] || {

@@ -16,16 +16,19 @@ printf '\n SAP ASE (Sybase) -- only needed if you will use Sybase\n'
 printf '  RunShore does not supply SAP software. Download it with your SAP licence from the\n'
 printf '  SAP Software Download Center: https://support.sap.com/software.html\n'
 
-# The installer, or an image already built from it
-media="$(sed -n 's/^SYBASE_ASE_MEDIA=//p' "$ROOT/shared/secrets/runtime/secrets.env" 2>/dev/null | tail -n 1)"
-[[ "$media" == "~/"* ]] && media="$HOME/${media#\~/}"
-[[ -n "$media" ]] || media="$ROOT/software/sybase/media"
-if [[ -f "$media" || -f "$media/ASE_Suite.linuxamd64.tgz" ]]; then
-    row "✓" "ASE installer" "found: $media"
+# The installer, or an image already built from it. runshore-sap-media-v1: one rule for setup, ADMIN
+# and the image build (scripts/install/sap_media.sh resolve).
+res="$(bash "$ROOT/scripts/install/sap_media.sh" resolve "$ROOT" 2>/dev/null || true)"
+archive="$(printf '%s\n' "$res" | sed -n 's/^archive=//p')"
+if grep -qx 'status=found' <<<"$res"; then
+    row "✓" "ASE installer" "found: ${archive#"$ROOT"/}"
 elif [[ -s "$ROOT/software/sybase/images/sybase-ase-installed.tar" ]]; then
     row "✓" "ASE installer" "not needed now: the Sybase image is already built (software/sybase/images)"
+elif grep -qx 'source=setting' <<<"$res"; then
+    row "!" "ASE installer" "[RS-SAP-008] the setting points to no installer: $archive"
+    row " " "" "fix or clear \"SAP ASE Installer Folder\" in ADMIN (docs/customer/TROUBLESHOOTING.md)"
 else
-    row "-" "ASE installer" "not set: save ASE_Suite.linuxamd64.tgz and set \"SAP ASE Installer Folder\" in ADMIN"
+    row "-" "ASE installer" "not supplied: save ASE_Suite.linuxamd64.tgz in software/sybase/media (only if you will use Sybase)"
 fi
 
 # Something to build the image with
