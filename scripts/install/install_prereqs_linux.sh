@@ -259,7 +259,13 @@ i_sqsh() {
 
     (
         cd "${src_dir}"
-        SYBASE=/usr ./configure --prefix="${prefix}" --with-readline=yes
+        # runshore-sqsh-multiarch-v1: Ubuntu/Debian keep FreeTDS's libct in /usr/lib/<multiarch>, but
+        # sqsh's configure only looks in $SYBASE/lib, so SYBASE points at a small folder of links.
+        local ma; ma="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || gcc -print-multiarch)"
+        mkdir -p "${build_dir}/freetds"
+        ln -sfn /usr/include "${build_dir}/freetds/include"
+        ln -sfn "/usr/lib/${ma}" "${build_dir}/freetds/lib"
+        SYBASE="${build_dir}/freetds" ./configure --prefix="${prefix}" --with-readline=yes
         make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf '2')"
         if [[ -n "${SUDO}" ]]; then
             sudo make install
