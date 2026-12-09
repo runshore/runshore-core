@@ -222,7 +222,7 @@ i_sqsh() {
     apt_i build-essential patch freetds-dev libreadline-dev
 
     build_dir="$(mktemp -d /tmp/runshore-sqsh.XXXXXX)"
-    trap 'rm -rf -- "${build_dir}"' EXIT
+    trap "rm -rf -- '${build_dir}'" EXIT   # runshore-sqsh-trap-v1: path fixed now; build_dir is gone when the trap runs (set -u)
     source_file="${build_dir}/sqsh-2.5.16.1.tgz"
     patch_file="${build_dir}/patch-src_cmd_connect_c"
     source_url="https://downloads.sourceforge.net/project/sqsh/sqsh/sqsh-2.5/sqsh-2.5.16.1.tgz"
