@@ -32,7 +32,7 @@ SOURCES_CHANGED=0
 case "${ID:-}" in ubuntu|debian) ;; *) echo "[FAIL] ${PRETTY_NAME:-this system}: supported are Ubuntu and Debian"; exit 1;; esac
 
 # ---- what to remove ----------------------------------------------------------
-ORDER="mongosh crictl k3s minikube Docker Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java jq Ansible"
+ORDER="mongosh crictl k3s minikube Docker Podman Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java Java-25 maven php-mysql php pip3 python3-venv socat jq Ansible"   # runshore-sap-media-v1: + Podman and the platform script tools
 NEVER="python3"
 WANT=()
 if [[ -s "${MANIFEST}" ]]; then
@@ -113,6 +113,16 @@ u_sqsh() {
 }
 u_Java()     { apt_purge default-jre-headless $(pkgs 'openjdk-[0-9]*-jre-headless'); }
 u_jq()       { apt_purge jq; }
+# runshore-sap-media-v1: Podman (Sybase image build) and the platform script tools (installed together by
+# i_scripts). Podman's images in /var/lib/containers are left in place.
+u_Podman()   { apt_purge podman; }
+u_Java-25()  { apt_purge openjdk-25-jdk-headless openjdk-25-jre-headless; }
+u_maven()    { apt_purge maven; }
+u_php-mysql(){ apt_purge php-mysql $(pkgs 'php[0-9]*-mysql'); }
+u_php()      { apt_purge php-cli $(pkgs 'php[0-9]*-cli'); }
+u_pip3()     { apt_purge python3-pip; }
+u_python3-venv() { apt_purge python3-venv $(pkgs 'python3.[0-9]*-venv'); }
+u_socat()    { apt_purge socat; }
 u_Ansible()  { apt_purge ansible ansible-core; }   # dbplat-ansible-core: Ubuntu 24.04 ships /usr/bin/ansible in ansible-core
 
 # check that a tool is really gone after its remover ran
@@ -122,7 +132,11 @@ gone() { hash -r   # dbplat-hash-fix: forget remembered command paths, so a tool
     Node.js) [[ ! -e /usr/local/bin/node ]];; kubectl) ! have kubectl;; Helm) ! have helm;;
     Chrome) ! have google-chrome && ! have google-chrome-stable;; Terraform) ! have terraform;; AWS-CLI) ! have aws;;
     Azure-CLI) ! have az;; gcloud) ! have gcloud;; psql) ! have psql;; mysql) ! have mysql;; MongoDBTools) ! have mongodump && ! have mongorestore;; sqsh) ! have sqsh;; Java) ! have java;;
-    jq) ! have jq;; Ansible) ! have ansible;; esac; }
+    jq) ! have jq;; Ansible) ! have ansible;;
+    Podman) ! have podman;; maven) ! have mvn;; php) ! have php;; pip3) ! have pip3;; socat) ! have socat;;
+    Java-25) ! { java -version 2>&1 | grep -qE 'version "(2[5-9]|[3-9][0-9])'; };;
+    php-mysql) ! { have php && php -m 2>/dev/null | grep -qi mysqli; };;
+    python3-venv) ! python3 -c 'import ensurepip' 2>/dev/null;; esac; }
 
 REMOVED=(); FAILED=()
 for t in "${WANT[@]}"; do

@@ -17,6 +17,8 @@
 #   gcp         Google Cloud CLI and GKE auth plugin
 #   cloud       legacy aggregate profile: all cloud tools
 #   clients     PostgreSQL, MySQL, MongoDB clients/backup tools, Java and crictl
+#   sybase      Podman, to build the Sybase image from the customer's SAP installer -- setup asks for
+#               it only when an SAP installer is staged (scripts/install/sybase_prereqs.sh)
 # Docker and Minikube are not installed by the customer installer.
 # Anything already installed is skipped. Run as a normal user with sudo.
 # Official vendor package sources only. Re-runnable. Log: ~/dbplat-install.log
@@ -45,9 +47,16 @@ SUDO=""; [[ "$(id -u)" -ne 0 ]] && SUDO="sudo"
 DONE=(); SKIP=(); FAILED=()
 row() { printf "  %-2s %-12s %s\n" "$1" "$2" "$3"; }
 have() { command -v "$1" >/dev/null 2>&1; }
+ADDED_TOGETHER=" "   # runshore-sap-media-v1: tools one install function adds together (see Platform scripts)
 step() { # name, check-command, install-function
     local name="$1" check="$2" fn="$3"
-    if eval "${check}" >/dev/null 2>&1; then row "✓" "${name}" "installed -- skipping"; SKIP+=("${name}"); return; fi
+    if eval "${check}" >/dev/null 2>&1; then
+        if [[ "${ADDED_TOGETHER}" == *" ${name} "* ]]; then   # added a moment ago by an earlier step's install
+            row "✓" "${name}" "installed now (with the tools above)"; DONE+=("${name}")
+            grep -qx "${name}" "${MANIFEST}" 2>/dev/null || echo "${name}" >> "${MANIFEST}"
+        else row "✓" "${name}" "installed -- skipping"; SKIP+=("${name}"); fi
+        return
+    fi
     printf "  .. %-12s installing...\r" "${name}"
     if ( set -e; "${fn}" ) >>"${LOG}" 2>&1 && eval "${check}" >/dev/null 2>&1; then
         row "✓" "${name}" "installed now                 "; DONE+=("${name}")
@@ -284,6 +293,10 @@ i_sqsh() {
 }
 
 
+# runshore-sap-media-v1: Podman builds the Sybase image (db-platform/sybase/image/build.sh) where
+# there is no Docker -- the containerd edition on Linux, WSL 2 and the macOS Lima VM.
+i_podman() { apt_i podman; }
+
 # K3s is installed with upstream symlinks disabled. Provide the familiar crictl
 # command as a small, explicitly marked wrapper, without replacing an existing tool.
 i_crictl() {
@@ -303,16 +316,21 @@ export PATH=/usr/local/go/bin:/usr/local/bin:${PATH}
 # package below on a stock Ubuntu (python3 is always there), so a fresh VM lacked venv, pip, Java 25,
 # maven, php, php-mysql and socat. i_scripts installs them all in one apt call; each check decides.
 java25_ok() { local v; v="$(java -version 2>&1 | sed -nE 's/.*version "([0-9]+)[^"]*".*/\1/p' | head -n 1)"; [[ "${v}" =~ ^[0-9]+$ && "${v}" -ge 25 ]]; }
+SCRIPT_TOOLS="python3|have python3
+python3-venv|python3 -c 'import ensurepip, venv'
+pip3|have pip3
+Java-25|java25_ok
+maven|have mvn
+php|have php
+php-mysql|php -m 2>/dev/null | grep -qi mysqli
+socat|have socat
+jq|have jq"
 if want scripts;  then echo " Platform scripts"
-    step python3      "have python3" i_scripts
-    step python3-venv "python3 -c 'import ensurepip, venv'" i_scripts
-    step pip3         "have pip3" i_scripts
-    step Java-25      "java25_ok" i_scripts
-    step maven        "have mvn" i_scripts
-    step php          "have php" i_scripts
-    step php-mysql    "php -m 2>/dev/null | grep -qi mysqli" i_scripts
-    step socat        "have socat" i_scripts
-    step jq           "have jq" i_scripts
+    # i_scripts installs them all in one apt call: note which are missing now, so each one it adds is
+    # shown and recorded (uninstall_prereqs_linux.sh removes exactly what is recorded).
+    while IFS='|' read -r n c; do eval "${c}" >/dev/null 2>&1 || ADDED_TOGETHER+="${n} "; done <<<"${SCRIPT_TOOLS}"
+    while IFS='|' read -r n c; do step "${n}" "${c}" i_scripts; done <<<"${SCRIPT_TOOLS}"
+    ADDED_TOGETHER=" "
 fi
 if want required; then echo " Required"
     step Go       "go version | grep -q 'go${GO_VERSION%.*}'" i_go
@@ -345,6 +363,7 @@ if want clients; then
     step sqsh "sqsh -v >/dev/null 2>&1" i_sqsh
     step crictl "have crictl" i_crictl
 fi
+if want sybase; then echo " Sybase image build"; step Podman "have podman" i_podman; fi
 
 echo
 echo " installed now: ${#DONE[@]}   already there (skipped): ${#SKIP[@]}   failed: ${#FAILED[@]}"

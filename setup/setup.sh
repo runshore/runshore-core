@@ -211,6 +211,12 @@ if [[ $rc -eq 0 && "${RUNSHORE_SAP_OFFERED:-0}" != 1 && -f "$SAP_OFFER" ]]; then
         bash "$SAP_OFFER" local "$SCRIPT_DIR/.." </dev/tty || true
     fi
 fi
+# Podman only when an SAP installer is staged (here or by macos_lima.sh) and nothing else can build
+# the Sybase image (scripts/install/sybase_prereqs.sh). Never stops setup.
+SYBASE_PREREQS="$SCRIPT_DIR/../scripts/install/sybase_prereqs.sh"
+if [[ $rc -eq 0 && "$OS_NAME" == Linux && -f "$SYBASE_PREREQS" ]]; then
+    bash "$SYBASE_PREREQS" "$SCRIPT_DIR/.." || true
+fi
 # <<< runshore-sap-media-v1 <<<
 # runshore-sap-guidance-v1: what the customer supplies for Sybase (SAP ASE) -- checks only
 if [[ $rc -eq 0 && -f "$SCRIPT_DIR/../scripts/install/sap_status.sh" ]]; then
