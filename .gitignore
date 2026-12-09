@@ -455,3 +455,6 @@ _to_delete/
 /apps/idurar/application/backend/.env
 /apps/wordpress/application/wp-config.php
 # <<< RunShore 2: apps/ <<<
+
+# setup.sh and macos_lima.sh source this; it holds version pins, not secrets
+!scripts/install/versions.env
