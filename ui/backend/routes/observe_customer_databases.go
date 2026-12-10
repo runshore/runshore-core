@@ -283,6 +283,11 @@ func customerDatabaseActionHandler(c *gin.Context) {
 			rec = &list[i]
 		}
 	}
+	// runshore-demo-monitor-v1: Monitor for demo databases reads their registrations (demo_db_monitor.go)
+	if rec == nil && isDemoDBName(name) && action == "monitor" {
+		demoDBMonitor(c, name)
+		return
+	}
 	if rec == nil && isDemoDBName(name) {
 		c.JSON(http.StatusConflict, gin.H{"error": name + " is a demo database RunShore deployed. Test, register, discover, activity, assess and monitor for demo databases arrive in the next step."})
 		return

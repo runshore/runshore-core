@@ -116,7 +116,7 @@ export default function DiagnosticsView({ entry }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px", minHeight: 0 }}>
-      <div style={{ position: "sticky", top: 0, zIndex: 2, background: "inherit", display: "flex", flexDirection: "column", gap: "6px", paddingBottom: "6px", borderBottom: `1px solid ${C.border}` }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 2, background: "#1C1F27", display: "flex", flexDirection: "column", gap: "6px", paddingBottom: "6px", borderBottom: `1px solid ${C.border}` }}>
         <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
           <input
             type="search"

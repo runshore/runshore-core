@@ -183,7 +183,7 @@ const DEMO_PANEL_STYLES = {
   panel: { ...styles.panel, display: 'flex', flexDirection: 'column' },
   panelBody: { ...(styles.panelBody || {}), flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column' },
   terminalBody: { ...(styles.terminalBody || {}), flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column' },
-  terminalStream: { ...styles.terminalStream, maxHeight: 'none', flex: '1 1 0', minHeight: '120px', overflowY: 'auto' },
+  terminalStream: { ...styles.terminalStream, maxHeight: 'none', flex: '1 1 0', minHeight: '280px', overflowY: 'auto' }, // runshore-demo-monitor-v1
 };
 const DEMO_OPS_TITLES = {
   connect: 'Deploy or destroy',
