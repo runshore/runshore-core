@@ -15,6 +15,12 @@
 
 ---
 
+## Before Installation
+
+**Customers:** Read [PRE_REQUISITES.md](PRE_REQUISITES.md) before installing or updating RunShore.
+
+---
+
 ## What it does
 
 - **One control surface for every environment.** DEPLOY, VALIDATE and DESTROY work the same way whichever environment is selected. Local environments add VERIFY, SHUTDOWN and RESTART.
