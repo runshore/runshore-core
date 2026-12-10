@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import usePlatform from "./usePlatform";
+import { confirmCloudDeploy } from "../components/shared/cloudDeployConfirm"; // runshore-cloud-deploy-confirm-v1
 import {
   executeAction,
   fetchExecutionPlan,
@@ -658,6 +659,12 @@ export default function usePipeline({
       name: targetName,
       action: targetAction,
     } = pendingTask;
+
+    // runshore-cloud-deploy-confirm-v1: on AWS, Azure or GCP, type the cloud's name first; the window stays open if not
+    if (String(targetAction).toUpperCase() === "DEPLOY" &&
+        !confirmCloudDeploy(domainScope, `Deploy ${targetName}`)) {
+      return;
+    }
 
     if (pendingTask.localLoad?.warn) {
       // dbplat-local-capacity: record "Deploy anyway" so Ask AI can explain later resource failures

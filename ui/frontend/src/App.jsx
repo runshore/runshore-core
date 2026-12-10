@@ -192,6 +192,8 @@ const DEMO_OPS_TITLES = {
   assess: 'Recovery and PITR assessment',
 };
 
+import { confirmCloudDeploy } from "./components/shared/cloudDeployConfirm"; // runshore-cloud-deploy-confirm-v1
+
 export default function App() {
   // dbplat-observe-mode: operating mode. Internal ids stay build/observe (URL ?mode=observe, API /api/v1/observe/):
   //   build   = "Platform Operations"  -- RunShore's own infrastructure (deploy, workload, assess, monitor, destroy)
@@ -583,6 +585,11 @@ export default function App() {
       if (!window.confirm(message)) {
         return;
       }
+    }
+
+    // runshore-cloud-deploy-confirm-v1: type the cloud's name before deploying on AWS, Azure or GCP
+    if (action === "deploy" && !confirmCloudDeploy(domainScope, "Deploy the platform")) {
+      return;
     }
 
     if (action === "destroy") {
