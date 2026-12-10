@@ -44,8 +44,15 @@ kubectl get namespace cnpg-system >/dev/null 2>&1 \
 #
 # Install / Upgrade operator
 #
+# runshore-cnpg-pin-v1: pinned. Chart 0.29.2 = CloudNativePG 1.30.2, the version RunShore's PostgreSQL
+# backup, PITR, failover and replication tests ran on. CloudNativePG 1.32.0 removes the built-in
+# barmanObjectStore backups RunShore still uses, so never move this past the 1.31 line until PostgreSQL
+# backups run through the Barman Cloud Plugin. Override for a test: CNPG_CHART_VERSION=<chart> bash ...
+CNPG_CHART_VERSION="${CNPG_CHART_VERSION:-0.29.2}"
+echo "[INFO] CloudNativePG chart ${CNPG_CHART_VERSION}"
 helm upgrade --install cnpg \
     cnpg/cloudnative-pg \
+    --version "${CNPG_CHART_VERSION}" \
     --namespace cnpg-system \
     --wait \
     --timeout 10m
