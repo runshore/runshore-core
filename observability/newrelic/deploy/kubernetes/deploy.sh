@@ -20,10 +20,7 @@ ENV_FILE="${ROOT_DIR}/shared/env/platform.env"
 [ -f "${PLATFORM_ENV}" ] && source "${PLATFORM_ENV}"
 [ -f "${ENV_FILE}" ] && source "${ENV_FILE}"
 [ -f "${SCRIPT_DIR}/runtime.env" ] && source "${SCRIPT_DIR}/runtime.env"
-source "${ROOT_DIR}/shared/lib/docker_network.sh"
 if [ -f "${PLATFORM_ENV}" ]; then source "${PLATFORM_ENV}"; fi   # dbplat-optional-local-env
-source ${ENV_FILE}
-ensure_assessment_network
 cd "${ROOT_DIR}"
 
 [[ -f "${ROOT_DIR}/shared/env/platform.env" ]] && \
