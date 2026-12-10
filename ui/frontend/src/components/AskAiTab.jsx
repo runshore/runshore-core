@@ -339,8 +339,8 @@ export default function AskAiTab({ domainScope }) {
         fontSize: "11px",
         display: "flex",
         flexDirection: "column",
-        height: "100%",
-        minHeight: "360px",
+        flex: "1 1 0", // runshore-ask-ai-fit-v1: fill the feed area, never push the text box out
+        minHeight: 0,
         userSelect: "text",
         WebkitUserSelect: "text",
       }}
@@ -385,6 +385,7 @@ export default function AskAiTab({ domainScope }) {
       <div
         style={{
           flex: 1,
+          minHeight: 0, // runshore-ask-ai-fit-v1 conversation
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",
@@ -566,7 +567,7 @@ export default function AskAiTab({ domainScope }) {
           }}
           onKeyDown={onKeyDown}
           placeholder="Ask about the platform or paste diagnostic logs (Enter to send, Shift+Enter for a new line)"
-          rows={5}
+          rows={3} /* runshore-ask-ai-fit-v1 */
           disabled={loading}
           style={{
             flex: 1,

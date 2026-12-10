@@ -942,7 +942,7 @@ export default function DiscoveryPanel({
                 styles.terminalStream), never the "overflow" shorthand: when React
                 swaps a shorthand for a longhand it clears both, and Activity then
                 lost its scrolling after a visit to LEARN. */}
-            <div style={activeTab === "LEARN" || activeTab === "APPS" /* dbplat-client-apps-copy */ ? { ...styles.terminalStream, maxHeight: "none", overflowY: "visible", paddingBottom: 0, flex: 1, display: "flex", flexDirection: "column" } : styles.terminalStream}>
+            <div style={activeTab === "LEARN" || activeTab === "APPS" /* dbplat-client-apps-copy */ ? { ...styles.terminalStream, maxHeight: "none", overflowY: "visible", paddingBottom: 0, flex: 1, display: "flex", flexDirection: "column" } : activeTab === "ASK AI" /* runshore-ask-ai-fit-v1: the chat scrolls inside; the text box stays visible */ ? { ...styles.terminalStream, display: "flex", flexDirection: "column", overflowY: "hidden", paddingBottom: 0, minHeight: "320px" } : styles.terminalStream}>
               {activeTab === "ACTIVITY" &&
                 cloudInventoryProgress?.provider === domainScope && (
                   <CloudInventoryProgressView
