@@ -1,4 +1,4 @@
 {
   "warn_reserved_pct": 85,
-  "tested_baseline": "one database and one monitoring tool at a time on Minikube with 6 CPUs and 13.4 GB (on a Mac with 12 CPUs and 32 GB)"
+  "tested_baseline": "one database and one monitoring tool at a time on a local cluster with 6 CPUs and about 12–13 GB of memory"
 }

@@ -101,7 +101,7 @@ function LocalCapacityWarning({ load }) {
         </div>
       )}
       <div>
-        Minikube size: <strong>{cpus(load.cpu_allocatable_m)} CPUs, {gb(load.mem_allocatable_b)} GB</strong>
+        Cluster size: <strong>{cpus(load.cpu_allocatable_m)} CPUs, {gb(load.mem_allocatable_b)} GB</strong>
         {" · "}Reserved: <strong>{load.cpu_pct}% CPU, {load.mem_pct}% memory</strong>
       </div>
       <div style={{ marginTop: "6px", color: "#F9FAFB" }}>
@@ -111,7 +111,7 @@ function LocalCapacityWarning({ load }) {
       </div>
       <div style={{ marginTop: "6px", color: "#A4AAB3" }}>
         Tested with {load.tested_baseline}. Recommended: destroy what you are not using first.
-        If you have given Minikube more CPUs and memory, you can continue.
+        If you have given the cluster more CPUs and memory, you can continue.
       </div>
     </div>
   );
