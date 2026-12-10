@@ -18,6 +18,7 @@ func RegisterAll(r *gin.Engine) {
 	// Platform services.
 	RegisterConnectionInfo(r)
 	RegisterPMMWebAccess(r)
+	RegisterSplunkWebAccess(r)
 	RegisterCloudOwner(r)               // dbplat-cloud-owner: GET /api/v1/cloud-owner (read-only)
 	RegisterObserveCustomerDatabases(r) // dbplat-observe-api: OBSERVE customer databases (/api/v1/observe/...)
 	RegisterInhouseImports(r)           // runshore-inhouse-import: INHOUSE dump imports (/api/v1/inhouse/imports)

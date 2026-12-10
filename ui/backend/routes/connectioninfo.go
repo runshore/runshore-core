@@ -858,6 +858,7 @@ func discoverKubernetesSplunk(activeScope, contextName string) gin.H {
 		"apiEndpoint":        service + "." + namespace + ".svc.cluster.local:8089",
 		"username":           "admin",
 		"webAccessManaged":   splunkManaged,
+		"webAccess":          pmmWebAccessStatus(splunkWebAccessAddr),
 		"standaloneResource": "s1",
 		"standaloneReady":    ready,
 	}
@@ -932,6 +933,7 @@ func discoverKubernetesNewRelic(activeScope, contextName string) gin.H {
 		"status":      "DEPLOYED",
 		"scope":       activeScope,
 		"namespace":   "newrelic",
+		"webUI":       details["Web UI"],
 		"env":         details,
 		"execCommand": "kubectl get pods -n newrelic",
 		"note":        note,

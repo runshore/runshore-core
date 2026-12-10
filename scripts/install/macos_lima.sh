@@ -30,7 +30,7 @@ command -v limactl >/dev/null 2>&1 || fail "Lima is not available on PATH. Open 
 
 step "2. Create or start the isolated Ubuntu VM"
 if ! limactl list --format '{{.Name}}' 2>/dev/null | grep -Fxq "${VM}"; then
-    SET='.mounts=[] | .containerd.system=false | .containerd.user=false | .portForwards=[{"guestPort":5173,"hostPort":5173},{"guestPort":9999,"hostPort":9999},{"guestPort":8080,"hostPort":8080},{"guestPortRange":[1,65535],"ignore":true}]'
+    SET='.mounts=[] | .containerd.system=false | .containerd.user=false | .portForwards=[{"guestPort":5173,"hostPort":5173},{"guestPort":9999,"hostPort":9999},{"guestPort":8080,"hostPort":8080},{"guestPort":18443,"hostPort":18443},{"guestPort":18000,"hostPort":18000},{"guestPort":8088,"hostPort":8088},{"guestPort":3000,"hostPort":3000},{"guestPort":8888,"hostPort":8888},{"guestPort":8001,"hostPort":8001},{"guestPort":8082,"hostPort":8082},{"guestPortRange":[1,65535],"ignore":true}]'
     echo "+ limactl create --name=${VM} --cpus=${CPUS} --memory=${MEMORY} --disk=${DISK} template:ubuntu-${UBUNTU_VERSION}"
     if ! limactl create --name="${VM}" --tty=false --cpus="${CPUS}" --memory="${MEMORY}" --disk="${DISK}" --set "${SET}" "template:ubuntu-${UBUNTU_VERSION}"; then
         echo "[INFO] Retrying with legacy Lima template syntax."
@@ -51,6 +51,28 @@ else
             && grep -Eq "hostPort:[[:space:]]*${port}([[:space:]]|$)" "${VM_CONFIG}" \
             || fail "existing VM '${VM}' does not forward guest port ${port} to the same Mac port. Recreate/configure it deliberately, then retry."
     done
+    # Browser-facing ports (connect-open-v2): PMM 18443, Splunk 18000 (Connect > Open),
+    # WordPress 8088, IDURAR 3000 + API 8888, Django 8001, Customer Orders 8082 (Apps).
+    # They listen inside the VM; Lima must pass them to the same Mac port. Added to an existing VM
+    # here (one backup kept), applied by restarting the VM. Only needed when the VM
+    # blocks other ports (guestPortRange ... ignore: true).
+    RESTART_FOR_PORTS=0
+    if grep -Eq '^- guestPortRange:' "${VM_CONFIG}"; then
+        for port in 18443 18000 8088 3000 8888 8001 8082; do
+            grep -Eq "guestPort:[[:space:]]*${port}([[:space:]]|$)" "${VM_CONFIG}" && continue
+            [[ -f "${VM_CONFIG}.bak-ports" ]] || cp "${VM_CONFIG}" "${VM_CONFIG}.bak-ports"
+            awk -v p="${port}" '/^- guestPortRange:/ && !d {print "- guestPort: " p; print "  hostPort: " p; d=1} {print}' \
+                "${VM_CONFIG}" > "${VM_CONFIG}.tmp" && mv "${VM_CONFIG}.tmp" "${VM_CONFIG}"
+            grep -Eq "guestPort:[[:space:]]*${port}([[:space:]]|$)" "${VM_CONFIG}" \
+                || fail "could not add Lima port forward ${port} to ${VM_CONFIG}"
+            echo "[INFO] Added Lima port forward ${port} -> Mac ${port}"
+            RESTART_FOR_PORTS=1
+        done
+    fi
+    if [[ "${RESTART_FOR_PORTS}" == 1 && "$(limactl list --format '{{.Status}}' "${VM}" 2>/dev/null)" == Running ]]; then
+        echo "+ limactl stop ${VM}   (applies the new port forwards; started again below)"
+        limactl stop "${VM}"
+    fi
 fi
 
 STATUS="$(limactl list --format '{{.Status}}' "${VM}" 2>/dev/null || true)"
