@@ -79,6 +79,7 @@ const suggestName = (customer, engine) => {
 };
 
 const EMPTY_FORM = {
+  appUrl: "", // runshore-cdb-appurl-v1
   customer: "",
   name: "",
   engine: "mysql",
@@ -408,7 +409,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
     }
     run("Save", async () => {
       const data = editing
-        ? await editCustomerDatabase(editing, { customer: form.customer, location: form.location, host: form.host, port: Number(form.port), database: form.database, user: form.user, password: form.password })
+        ? await editCustomerDatabase(editing, { appUrl: form.appUrl || "", customer: form.customer, location: form.location, host: form.host, port: Number(form.port), database: form.database, user: form.user, password: form.password })
         : await addCustomerDatabase({ ...form, port: Number(form.port) });
       setForm(EMPTY_FORM);
       setNameTouched(false);
@@ -422,7 +423,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
     setEditing(db.name);
     setNameTouched(true);
     setFormError("");
-    setForm({ customer: db.customer, name: db.name, engine: db.engine, direction: db.direction, location: db.location, host: db.host || "", port: String(db.port), database: db.database || "", user: db.user, password: "" });
+    setForm({ appUrl: db.appUrl || "", customer: db.customer, name: db.name, engine: db.engine, direction: db.direction, location: db.location, host: db.host || "", port: String(db.port), database: db.database || "", user: db.user, password: "" });
   };
 
   const cancelEdit = () => {
@@ -458,6 +459,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
       const on = [["pmm", "PMM"], ["newrelic", "New Relic"], ["splunk", "Splunk"]].filter(([id]) => st[id]?.status === "registered").map(([, label]) => label);
       return on.length ? on.join(", ") : "Not registered";
     })()],
+    ...(db.appUrl ? [["Application", db.appUrl]] : []),
     ["Last checked", db.lastChecked || "-"],
   ];
   const infoButton = (db) => {
@@ -468,6 +470,11 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
         style={open ? { ...btn, borderColor: "#79B8FF", color: "#79B8FF" } : btn}>Info</button>
     );
   };
+  // runshore-cdb-appurl-v1: the customer's application, in a new tab (RunShore never calls it)
+  const appButton = (db) => db.appUrl ? (
+    <button type="button" style={{ ...btn, marginLeft: "4px" }} title={`Open ${db.appUrl} in a new tab`} aria-label={`Open the application of ${db.name}`}
+      onClick={() => window.open(db.appUrl, "_blank", "noopener,noreferrer")}>App</button>
+  ) : null;
 
   const panel = styles?.panel || {};
   const header = styles?.panelHeader || {};
@@ -700,7 +707,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                     </div>
                     )}
                   </td>}
-                  <td style={{ padding: "7px 6px", textAlign: "center" }}>{infoButton(db)}</td>
+                  <td style={{ padding: "7px 6px", textAlign: "center" }}>{infoButton(db)}{appButton(db)}</td>
                 </tr>
                 {infoOpen === db.name && (
                   <tr style={{ background: "#1B2433" }}>
@@ -785,12 +792,13 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                 )}
                 <label style={label}>Monitoring account (cannot change data)<input style={styles?.formSelect} value={form.user} onChange={update("user")} autoComplete="off" /></label>
                 <label style={label}>Password<input style={styles?.formSelect} type="password" value={form.password} onChange={update("password")} autoComplete="new-password" placeholder={editing ? "leave empty to keep the current password" : ""} /></label>
+                <label style={label}>Application URL (optional: the customer's app, opened from App next to Info)<input style={styles?.formSelect} value={form.appUrl || ""} onChange={update("appUrl")} autoComplete="off" placeholder="for example http://192.0.2.10:8080" /></label>
               </div>
               <div style={{ padding: "0 12px 14px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>
                 {form.direction === "pull" && form.engine === "sybase"
                   ? "RunShore tests the login from this machine (FreeTDS tsql), checks the login has mon_role only (no sa_role, sso_role or oper_role), and reads whether monitoring and SSL are on in ASE. Sybase ASE is monitored by New Relic and Splunk; PMM does not support it."
                   : form.direction === "pull"
-                  ? `RunShore tests the connection from inside its cluster over TLS (a database without TLS is refused), checks the account cannot change data, then registers it with PMM (query examples off, so real values are not kept).${form.engine === "postgresql" ? " The account needs LOGIN and pg_monitor only." : form.engine === "mongodb" ? " The account needs Percona's monitoring roles only: pmmMonitor, read on local, clusterMonitor (and directShardOperations on 8.0+)." : form.engine === "mysql" ? " The account needs SELECT, PROCESS, REPLICATION CLIENT and RELOAD only." : ""}`
+                  ? `RunShore tests the connection from inside its cluster over TLS (a database without TLS is refused), checks the account cannot change data and reads what it holds. Test uses no observability tool: register it with PMM, New Relic or Splunk from the Observability column only if you want them (PMM keeps query examples off, so real values are not kept).${form.engine === "postgresql" ? " The account needs LOGIN and pg_monitor only." : form.engine === "mongodb" ? " The account needs Percona's monitoring roles only: pmmMonitor, read on local, clusterMonitor (and directShardOperations on 8.0+)." : form.engine === "mysql" ? " The account needs SELECT, PROCESS, REPLICATION CLIENT and RELOAD only." : ""}`
                   : "RunShore creates a customer agent pack. The customer runs one command on the database host; the agent connects out to RunShore over HTTPS. Their database port is never opened."}
               </div>
               <div style={{ padding: "10px 12px", borderTop: "1px solid #313742", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>

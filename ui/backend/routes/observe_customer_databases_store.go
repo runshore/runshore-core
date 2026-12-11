@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -100,6 +101,8 @@ type customerDB struct {
 	// Owner decides what RunShore may do (db_permissions.go); Environment is a report label only.
 	Owner       string `json:"owner"`
 	Environment string `json:"environment,omitempty"`
+	// AppURL: the customer's application address, optional (runshore-cdb-appurl-v1). RunShore only opens it in a browser tab.
+	AppURL string `json:"appUrl,omitempty"`
 }
 
 // customerDBView is a record as the screen gets it: plus its context (LIVE or DEMO).
@@ -300,6 +303,9 @@ func writeCustomerDBSecret(root, name, password string) error {
 func validateCustomerDB(in customerDBInput, existing []customerDB) string {
 	if strings.TrimSpace(in.Customer) == "" || len(in.Customer) > 60 {
 		return "Enter the customer name (up to 60 characters)."
+	}
+	if problem := validateCustomerAppURL(in.AppURL); problem != "" { // runshore-cdb-appurl-v1
+		return problem
 	}
 	if !customerDBNamePattern.MatchString(in.Name) {
 		return "Name: 2-41 characters, lower case letters, digits and dashes."
@@ -561,6 +567,7 @@ type customerDBEdit struct {
 	Database    string `json:"database"`
 	User        string `json:"user"`
 	Password    string `json:"password"`
+	AppURL      string `json:"appUrl"` // runshore-cdb-appurl-v1
 }
 
 // applyCustomerDBEdit returns the updated record and a plain-language problem ("" when fine).
@@ -573,6 +580,7 @@ func applyCustomerDBEdit(rec customerDB, e customerDBEdit) (customerDB, string) 
 	in.User = strings.TrimSpace(e.User)
 	in.Database = normaliseCustomerDBDatabase(rec.Engine, e.Database)
 	in.Environment = strings.TrimSpace(e.Environment)
+	in.AppURL = strings.TrimSpace(e.AppURL) // runshore-cdb-appurl-v1
 	if in.Location == "this" {
 		in.Host = ""
 	}
@@ -598,4 +606,18 @@ func parseCustomerDBJSONLine(out, prefix string) json.RawMessage {
 		}
 	}
 	return found
+}
+
+// runshore-cdb-appurl-v1: the customer's application address is optional. When given it must be a plain http or https
+// address with a host and no user name or password in it; RunShore only opens it in a new browser tab.
+func validateCustomerAppURL(s string) string {
+	if s == "" {
+		return ""
+	}
+	u, err := url.Parse(s)
+	if len(s) > 300 || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
+		strings.ContainsAny(s, " \"'<>`") {
+		return "Application URL: an http:// or https:// address, for example http://192.0.2.10:8080 (up to 300 characters, no user name or password in it)."
+	}
+	return ""
 }

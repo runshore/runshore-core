@@ -159,6 +159,7 @@ func addCustomerDatabaseHandler(c *gin.Context) {
 	in.Host = strings.TrimSpace(in.Host)
 	in.User = strings.TrimSpace(in.User)
 	in.Environment = strings.TrimSpace(in.Environment)
+	in.AppURL = strings.TrimSpace(in.AppURL) // runshore-cdb-appurl-v1
 	// runshore-workspace-scope: a database added from a workspace is owned by that workspace.
 	if ws, ok := requestWorkspace(c); !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown workspace '" + c.Query("workspace") + "'."})
