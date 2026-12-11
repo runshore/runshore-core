@@ -47,10 +47,14 @@ envval() { sed -nE "s/^(export[[:space:]]+)?$1=\"?([^\"]*)\"?.*/\2/p" "$R/shared
 NS="$(envval PMM_NAMESPACE)"; NS="${NS:-pmm}"
 PMM_ADMIN_USER="$(envval PMM_ADMIN_USER)"; PMM_ADMIN_USER="${PMM_ADMIN_USER:-admin}"
 
-show "kubectl get pods -n $NS -l app.kubernetes.io/component=pmm-server"
-POD="$(kubectl get pods -n "$NS" -l app.kubernetes.io/component=pmm-server --field-selector=status.phase=Running \
+# runshore-cdb-pmm-optional-v1: Test, Discover and Activity use no observability tool. PMM, New Relic and Splunk stay
+# optional: each is registered from the Observability column. Only register/unregister/monitor look for PMM.
+case "$ACTION" in test|discover|activity) NO_PMM=1; POD=""
+  pass "$ACTION uses no observability tool (PMM, New Relic and Splunk are optional: Observability column)";; esac
+[ -n "${NO_PMM:-}" ] || show "kubectl get pods -n $NS -l app.kubernetes.io/component=pmm-server"
+[ -n "${NO_PMM:-}" ] || POD="$(kubectl get pods -n "$NS" -l app.kubernetes.io/component=pmm-server --field-selector=status.phase=Running \
         -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)"
-if [ -z "$POD" ]; then  # runshore-cdb-no-pmm: test/discover/activity do not need PMM
+if [ -z "$POD" ] && [ -z "${NO_PMM:-}" ]; then  # runshore-cdb-no-pmm (runshore-cdb-pmm-optional-v1:notrunning): test/discover/activity do not need PMM
   case "$ACTION" in
     test|discover|activity) NO_PMM=1; warn "PMM is not running: PMM-only checks skipped ($ACTION does not need PMM)";;
     *) fail "PMM is not running here. Deploy PMM in BUILD mode (Observability > PMM) first."; finish;;
@@ -147,8 +151,8 @@ echo "ADDRESS $HOST:$CDB_PORT"
 cdb_read_password "$CDB_SECRET_FILE" || finish
 
 # ---- 1. network, from inside the cluster -----------------------------------------------
-show "kubectl exec $POD -c $PMM_CTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"
-if [ -n "${NO_PMM:-}" ]; then warn "Network: in-cluster check skipped (PMM is not running)"
+[ -n "${NO_PMM:-}" ] || show "kubectl exec $POD -c $PMM_CTR -- bash -c '</dev/tcp/$HOST/$CDB_PORT'   (TCP from inside RunShore's cluster)"  # runshore-cdb-pmm-optional-v1:netshow
+if [ -n "${NO_PMM:-}" ]; then echo "  network: checked below, from the place that runs the login check"  # runshore-cdb-pmm-optional-v1:netwarn
 elif kubectl exec -n "$NS" "$POD" -c "$PMM_CTR" -- bash -c "timeout 5 bash -c '</dev/tcp/$HOST/$CDB_PORT'" >/dev/null 2>&1; then
   pass "Network: RunShore's cluster reaches $HOST:$CDB_PORT"
 else

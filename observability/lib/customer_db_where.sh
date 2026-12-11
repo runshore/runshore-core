@@ -43,12 +43,12 @@ _cdb_has() {  # _cdb_has <ns> <pod> <ctr> <client>
 cdb_choose_place() {
   local client="$1" host="$2" ns p c
   CDB_PLACE=""; CDB_PLACE_TEXT=""; CDB_PNS=""; CDB_PPOD=""; CDB_PCTR=""; CDB_ADDR="$host"
-  show "kubectl exec $POD -c $PMM_CTR -- sh -c 'command -v $client'   (is there a $client client in the server pod?)"
-  if _cdb_has "$NS" "$POD" "$PMM_CTR" "$client"; then
+  [ -n "${NO_PMM:-}" ] || show "kubectl exec $POD -c $PMM_CTR -- sh -c 'command -v $client'   (is there a $client client in the server pod?)"  # runshore-cdb-pmm-optional-v1:show
+  if [ -z "${NO_PMM:-}" ] && _cdb_has "$NS" "$POD" "$PMM_CTR" "$client"; then  # runshore-cdb-pmm-optional-v1:serverpod
     CDB_PLACE=pod; CDB_PNS="$NS"; CDB_PPOD="$POD"; CDB_PCTR="$PMM_CTR"
     CDB_PLACE_TEXT="the server pod $POD"
   else
-    for ns in "$NS" ${CDB_EXTRA_NAMESPACES:-}; do
+    for ns in $([ -n "${NO_PMM:-}" ] || printf %s "$NS") ${CDB_EXTRA_NAMESPACES:-}; do  # runshore-cdb-pmm-optional-v1:namespaces (no PMM namespace)
       while IFS= read -r p; do
         [ -n "$p" ] && [ "$p" != "$POD" ] || continue
         c="$(kubectl get pod "$p" -n "$ns" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)"
