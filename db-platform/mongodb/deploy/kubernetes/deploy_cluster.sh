@@ -312,63 +312,86 @@ else
 fi
 echo "[INFO] ${MONGO_NODES} Ready node(s), ${MONGO_MEMBERS} members -> anti-affinity: ${MONGO_AFFINITY_KEY}"
 
-if [[ "${CLOUD_PROVIDER}" == "aws" ]]; then
-
-    helm upgrade --install "${RELEASE}" \
-        percona/psmdb-db \
-        --version 1.23.2 \
-        --namespace "${NAMESPACE}" \
-        --values "${VALUES}" \
-        --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
-        --set backup.storages.minio-backup.type="${BACKUP_STORAGE_TYPE}" \
-        --set backup.storages.minio-backup.s3.bucket="${MONGODB_BACKUP_BUCKET}" \
-        --set backup.storages.minio-backup.s3.region="${BACKUP_REGION}" \
-        --set backup.storages.minio-backup.s3.credentialsSecret=mongodb-backup-s3-creds
-
-elif [[ "${CLOUD_PROVIDER}" == "gcp" ]]; then
-
-    # Google Cloud Storage through its S3-compatible endpoint (HMAC key)
-    helm upgrade --install "${RELEASE}" \
-        percona/psmdb-db \
-        --version 1.23.2 \
-        --namespace "${NAMESPACE}" \
-        --values "${VALUES}" \
-        --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
-        --set backup.storages.minio-backup.type=s3 \
-        --set backup.storages.minio-backup.s3.bucket="${MONGODB_BACKUP_BUCKET}" \
-        --set backup.storages.minio-backup.s3.region="${BACKUP_REGION}" \
-        --set-string backup.storages.minio-backup.s3.endpointUrl="${BACKUP_ENDPOINT}" \
-        --set backup.storages.minio-backup.s3.credentialsSecret=mongodb-backup-s3-creds
-
-elif [[ "${CLOUD_PROVIDER}" == "azure" ]]; then
-
-    helm upgrade --install "${RELEASE}" \
-        percona/psmdb-db \
-        --version 1.23.2 \
-        --namespace "${NAMESPACE}" \
-        --values "${VALUES}" \
-        --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
-        --set backup.storages.minio-backup.type=azure \
-        --set backup.storages.minio-backup.azure.container="${MONGODB_BACKUP_BUCKET}" \
-        --set backup.storages.minio-backup.azure.prefix=psmdb \
-        --set backup.storages.minio-backup.azure.credentialsSecret=mongodb-backup-azure-creds
-
+# runshore-fcv-safe-profiling: mongod must never write admin.system.profile before its FCV document
+# exists (set by replSetInitiate / initial sync), or it aborts on its next start (fassert 40652,
+# "missing featureCompatibilityVersion document"). So a new or not-ready replica set is deployed WITHOUT
+# the profiler; STEP 11 adds manifests/values-profiling.yaml once every member reports its FCV.
+PROFILING_VALUES="${ROOT_DIR}/db-platform/mongodb/manifests/values-profiling.yaml"
+[[ -f "${PROFILING_VALUES}" ]] || { echo "[ERROR] ${PROFILING_VALUES} missing"; exit 1; }
+PROFILE_NOW=()
+EXISTING_STATE="$(kubectl get psmdb -n "${NAMESPACE}" -o jsonpath='{.items[0].status.state}' 2>/dev/null || true)"
+if [[ "${EXISTING_STATE}" == "ready" ]]; then
+    PROFILE_NOW=(--values "${PROFILING_VALUES}")
+    echo "[INFO] Existing replica set is ready: profiler kept in this release"
 else
-
-    helm upgrade --install "${RELEASE}" \
-        percona/psmdb-db \
-        --version 1.23.2 \
-        --namespace "${NAMESPACE}" \
-        --values "${VALUES}" \
-        --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
-        --set backup.storages.minio-backup.type="${BACKUP_STORAGE_TYPE}" \
-        --set backup.storages.minio-backup.minio.bucket="${MONGODB_BACKUP_BUCKET}" \
-        --set backup.storages.minio-backup.minio.region="${BACKUP_REGION}" \
-        --set backup.storages.minio-backup.minio.credentialsSecret=mongodb-backup-s3-creds \
-        --set-string backup.storages.minio-backup.minio.endpointUrl="${BACKUP_ENDPOINT}" \
-        --set backup.storages.minio-backup.minio.secure=false
-
+    echo "[INFO] New or not-ready replica set (state: ${EXISTING_STATE:-none}): deploying WITHOUT the profiler; STEP 11 adds it once FCV exists on every member"
 fi
+
+helm_release() {
+    if [[ "${CLOUD_PROVIDER}" == "aws" ]]; then
+
+        helm upgrade --install "${RELEASE}" \
+            percona/psmdb-db \
+            --version 1.23.2 \
+            --namespace "${NAMESPACE}" \
+            --values "${VALUES}" \
+            "$@" \
+            --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
+            --set backup.storages.minio-backup.type="${BACKUP_STORAGE_TYPE}" \
+            --set backup.storages.minio-backup.s3.bucket="${MONGODB_BACKUP_BUCKET}" \
+            --set backup.storages.minio-backup.s3.region="${BACKUP_REGION}" \
+            --set backup.storages.minio-backup.s3.credentialsSecret=mongodb-backup-s3-creds
+
+    elif [[ "${CLOUD_PROVIDER}" == "gcp" ]]; then
+
+        # Google Cloud Storage through its S3-compatible endpoint (HMAC key)
+        helm upgrade --install "${RELEASE}" \
+            percona/psmdb-db \
+            --version 1.23.2 \
+            --namespace "${NAMESPACE}" \
+            --values "${VALUES}" \
+            "$@" \
+            --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
+            --set backup.storages.minio-backup.type=s3 \
+            --set backup.storages.minio-backup.s3.bucket="${MONGODB_BACKUP_BUCKET}" \
+            --set backup.storages.minio-backup.s3.region="${BACKUP_REGION}" \
+            --set-string backup.storages.minio-backup.s3.endpointUrl="${BACKUP_ENDPOINT}" \
+            --set backup.storages.minio-backup.s3.credentialsSecret=mongodb-backup-s3-creds
+
+    elif [[ "${CLOUD_PROVIDER}" == "azure" ]]; then
+
+        helm upgrade --install "${RELEASE}" \
+            percona/psmdb-db \
+            --version 1.23.2 \
+            --namespace "${NAMESPACE}" \
+            --values "${VALUES}" \
+            "$@" \
+            --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
+            --set backup.storages.minio-backup.type=azure \
+            --set backup.storages.minio-backup.azure.container="${MONGODB_BACKUP_BUCKET}" \
+            --set backup.storages.minio-backup.azure.prefix=psmdb \
+            --set backup.storages.minio-backup.azure.credentialsSecret=mongodb-backup-azure-creds
+
+    else
+
+        helm upgrade --install "${RELEASE}" \
+            percona/psmdb-db \
+            --version 1.23.2 \
+            --namespace "${NAMESPACE}" \
+            --values "${VALUES}" \
+            "$@" \
+            --set replsets.rs0.affinity.antiAffinityTopologyKey="${MONGO_AFFINITY_KEY}" \
+            --set backup.storages.minio-backup.type="${BACKUP_STORAGE_TYPE}" \
+            --set backup.storages.minio-backup.minio.bucket="${MONGODB_BACKUP_BUCKET}" \
+            --set backup.storages.minio-backup.minio.region="${BACKUP_REGION}" \
+            --set backup.storages.minio-backup.minio.credentialsSecret=mongodb-backup-s3-creds \
+            --set-string backup.storages.minio-backup.minio.endpointUrl="${BACKUP_ENDPOINT}" \
+            --set backup.storages.minio-backup.minio.secure=false
+
+    fi
+}
+
+helm_release ${PROFILE_NOW[@]+"${PROFILE_NOW[@]}"}
 
 echo
 echo "[STEP 6] Discover MongoDB custom resource"
@@ -510,6 +533,58 @@ echo
 echo "[STEP 10] Validate cluster"
 
 bash "${ROOT_DIR}/db-platform/mongodb/deploy/kubernetes/validate.sh"
+
+echo
+echo "[STEP 11] Profiler for PMM Query Analytics (only after FCV exists on every member)"
+# runshore-fcv-safe-profiling
+CA_SECRET="${MONGODB_CLUSTER_SECRET_NAME:-${PSMDB_NAME}-secrets}"
+CA_USER="$(kubectl get secret "${CA_SECRET}" -n "${NAMESPACE}" -o jsonpath='{.data.MONGODB_CLUSTER_ADMIN_USER}' | base64 --decode)"
+CA_PASS="$(kubectl get secret "${CA_SECRET}" -n "${NAMESPACE}" -o jsonpath='{.data.MONGODB_CLUSTER_ADMIN_PASSWORD}' | base64 --decode)"
+[[ -n "${CA_USER}" && -n "${CA_PASS}" ]] || { echo "[ERROR] clusterAdmin login not found in Secret ${CA_SECRET}"; exit 1; }
+mongo_member() {
+    kubectl exec -n "${NAMESPACE}" "$1" -c mongod -- mongosh --quiet \
+        --username "${CA_USER}" --password "${CA_PASS}" --authenticationDatabase admin \
+        --eval "$2" 2>/dev/null | tail -1 | tr -d '\r'
+}
+MONGOD_PODS="$(kubectl get pods -n "${NAMESPACE}" -l app.kubernetes.io/component=mongod -o name | sed 's#.*/##' | sort)"
+FCV_JS='const r=db.adminCommand({getParameter:1,featureCompatibilityVersion:1}); print((r.featureCompatibilityVersion||{}).version||"none")'
+PROF_JS='const o=db.adminCommand({getCmdLineOpts:1}).parsed; print((o.operationProfiling||{}).mode||"off")'
+check_fcv() {
+    local pod v bad=0
+    for pod in ${MONGOD_PODS}; do
+        v="$(mongo_member "${pod}" "${FCV_JS}")"
+        echo "  ${pod}: featureCompatibilityVersion=${v:-no answer}"
+        [[ "${v}" =~ ^[0-9]+\.[0-9]+$ ]] || bad=1
+    done
+    return "${bad}"
+}
+echo "[INFO] Checking featureCompatibilityVersion on every member (clusterAdmin from Secret ${CA_SECRET}, not shown)"
+check_fcv || { echo "[ERROR] A member has no FCV yet: profiler NOT enabled (it would risk fassert 40652). Re-run the deploy once the replica set is healthy."; exit 1; }
+if (( ${#PROFILE_NOW[@]} == 0 )); then
+    echo "+ helm upgrade --install ${RELEASE} ... --values ${PROFILING_VALUES}   (operator restarts members one at a time: SmartUpdate)"
+    helm_release --values "${PROFILING_VALUES}"
+fi
+START_TIME="${SECONDS}"
+while true; do
+    ON=0
+    for pod in ${MONGOD_PODS}; do
+        [[ "$(mongo_member "${pod}" "${PROF_JS}")" == "all" ]] && ON=$((ON + 1))
+    done
+    STATE="$(kubectl get psmdb "${PSMDB_NAME}" -n "${NAMESPACE}" -o jsonpath='{.status.state}' 2>/dev/null || true)"
+    if (( ON >= TARGET_SIZE )) && [[ "${STATE}" == "ready" ]]; then
+        echo "[OK] Profiler mode all on ${ON}/${TARGET_SIZE} members; CR ready"
+        break
+    fi
+    if (( SECONDS - START_TIME >= READY_TIMEOUT )); then
+        echo "[ERROR] Profiler on ${ON}/${TARGET_SIZE} members after ${READY_TIMEOUT}s (CR state: ${STATE:-unknown})"
+        kubectl get pods -n "${NAMESPACE}" -o wide || true
+        exit 1
+    fi
+    echo "[INFO] Profiler on ${ON}/${TARGET_SIZE} members, CR ${STATE:-unknown}: waiting for the rolling restart"
+    sleep "${POLL_INTERVAL}"
+done
+check_fcv || { echo "[ERROR] FCV missing after enabling the profiler"; exit 1; }
+echo "[OK] FCV present and profiler on for every member"
 
 echo
 echo "[OK] MongoDB PSMDB deployment complete"

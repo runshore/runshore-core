@@ -21,11 +21,9 @@ replsets:
     configuration: |
       security:
         enableEncryption: false
-      # dbplat-mongodb-qan: profiler for PMM Query Analytics, 1 in 100 operations
-      operationProfiling:
-        mode: all
-        slowOpThresholdMs: 200
-        rateLimit: 100
+      # runshore-fcv-safe-profiling: no profiler at first start. deploy_cluster.sh STEP 11 adds
+      # manifests/values-profiling.yaml once every member has its FCV document. A profiler write
+      # before FCV exists (admin.system.profile) makes mongod abort on restart: fassert 40652.
 
     affinity:
       antiAffinityTopologyKey: "none"
