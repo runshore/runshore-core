@@ -9,7 +9,8 @@ import { inProgressLabel } from "./operationProgress"; // dbplat-in-progress-lab
 // (styles/tokens.css --text-sm = 11px).
 const PANEL_TEXT = "var(--text-sm, 11px)";
 
-const OBSERVABILITY_OPTIONS = ["PMM", "NEWRELIC", "SPLUNK", "CLOUDWATCH"];
+// runshore-cloudwatch-off-v1: CloudWatch is not offered until MariaDB on Amazon RDS; its code stays in observability/cloudwatch.
+const OBSERVABILITY_OPTIONS = ["PMM", "NEWRELIC", "SPLUNK"];
 
 const OPERATION_GROUPS = [
   {
@@ -175,7 +176,7 @@ export default function ObservabilityOperationsPanel({
                   color: "#E3E7EC",
                   fontFamily: "var(--font-sans)",
                   fontSize: PANEL_TEXT,
-                  fontWeight: 600,
+                  fontWeight: 500,
                   letterSpacing: "0.055em",
                   textAlign: "left",
                   cursor: "pointer",

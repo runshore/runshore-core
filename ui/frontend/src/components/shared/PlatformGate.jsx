@@ -6,13 +6,13 @@ const SCOPE_LABEL = { kubernetes: "Kubernetes", aws: "AWS", azure: "Azure", gcp:
 export default function PlatformGate({ styles, scope, platform, busy, onDeploy }) {
   const label = SCOPE_LABEL[scope] || String(scope || "").toUpperCase();
   const panel = styles?.panel || {};
-  const btn = { height: "32px", padding: "0 14px", borderRadius: "4px", fontSize: "11px", fontWeight: 600, cursor: busy ? "not-allowed" : "pointer", fontFamily: "var(--font-sans)", opacity: busy ? 0.55 : 1 };
+  const btn = { height: "32px", padding: "0 14px", borderRadius: "4px", fontSize: "11px", fontWeight: 500, cursor: busy ? "not-allowed" : "pointer", fontFamily: "var(--font-sans)", opacity: busy ? 0.55 : 1 };
   const start = { ...btn, background: "#246B52", border: "1px solid #347D63", color: "#FFFFFF" };
   const neutral = { ...btn, background: "#272C36", border: "1px solid #484F5A", color: "#E3E7EC" };
   const checking = !platform.checked;
   return (
     <section role="status" style={{ ...panel, padding: "18px 20px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "760px" }}>
-      <div style={{ fontSize: "12px", fontWeight: 600, letterSpacing: "0.06em", color: checking ? "#C9CED5" : "#F59E0B" }}>
+      <div style={{ fontSize: "12px", fontWeight: 500, letterSpacing: "0.06em", color: checking ? "#C9CED5" : "#F59E0B" }}>
         {checking ? `CHECKING THE ${label.toUpperCase()} PLATFORM…` : `DEPLOY THE ${label.toUpperCase()} PLATFORM FIRST`}
       </div>
       <div style={{ fontSize: "12px", color: "#C9CED5", lineHeight: 1.6 }}>

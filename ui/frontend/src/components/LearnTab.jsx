@@ -134,7 +134,7 @@ function Markdown({ text, env }) {
     const h = /^(#{1,4})\s+(.*)$/.exec(t);
     if (h) {
       const size = { 1: "15px", 2: "13px", 3: "12px", 4: "11px" }[h[1].length];
-      blocks.push(<div key={k++} style={{ fontSize: size, fontWeight: 600, color: C.text, margin: h[1].length === 1 ? "0 0 8px" : "14px 0 6px" }}>{inline(h[2], `h${k}`)}</div>);
+      blocks.push(<div key={k++} style={{ fontSize: size, fontWeight: 500, color: C.text, margin: h[1].length === 1 ? "0 0 8px" : "14px 0 6px" }}>{inline(h[2], `h${k}`)}</div>);
       i++;
       continue;
     }
@@ -147,7 +147,7 @@ function Markdown({ text, env }) {
       blocks.push(
         <div key={k++} style={{ overflowX: "auto", margin: "6px 0 10px" }}>
           <table style={{ borderCollapse: "collapse", fontSize: "10.5px" }}>
-            <thead><tr>{cells(head || "").map((c, n) => <th key={n} style={{ textAlign: "left", color: C.text, borderBottom: `1px solid ${C.border}`, padding: "4px 10px 4px 0", fontWeight: 600 }}>{inline(c, `th${k}-${n}`)}</th>)}</tr></thead>
+            <thead><tr>{cells(head || "").map((c, n) => <th key={n} style={{ textAlign: "left", color: C.text, borderBottom: `1px solid ${C.border}`, padding: "4px 10px 4px 0", fontWeight: 500 }}>{inline(c, `th${k}-${n}`)}</th>)}</tr></thead>
             <tbody>{rest.map((r, rn) => <tr key={rn}>{cells(r).map((c, n) => <td key={n} style={{ borderBottom: `1px solid ${C.border}`, padding: "4px 10px 4px 0", verticalAlign: "top" }}>{inline(c, `td${k}-${rn}-${n}`)}</td>)}</tr>)}</tbody>
           </table>
         </div>,
@@ -293,7 +293,7 @@ function Exercises({ lesson, env }) {
         return (
           <div key={ex.id} style={{ marginBottom: "14px" }}>
             <div style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "4px" }}>
-              <span style={{ color: C.text, fontWeight: 600 }}>{ex.id}. {ex.title}</span>
+              <span style={{ color: C.text, fontWeight: 500 }}>{ex.id}. {ex.title}</span>
               <span style={{ ...(KIND_STYLE[ex.kind] || {}), fontSize: "10px", padding: "1px 7px", borderRadius: "10px" }}>{ex.kind}</span>
             </div>
             <Markdown text={ex.task} env={env} />
@@ -427,7 +427,7 @@ function LessonView({ id, env, progress, onProgress, onOpen }) {
   return (
     <div ref={top}>
       <div style={{ color: C.faint, fontSize: "10px", marginBottom: "4px" }}>{lesson.area_title} &rsaquo; {lesson.subject_title}</div>
-      <div style={{ fontSize: "15px", fontWeight: 600, color: C.text }}>{lesson.title}</div>
+      <div style={{ fontSize: "15px", fontWeight: 500, color: C.text }}>{lesson.title}</div>
       <div style={{ color: C.faint, fontSize: "10px", margin: "3px 0 10px" }}>
         {lesson.level} &middot; about {lesson.minutes} min
         {lesson.environments.length > 0 && <> &middot; showing {env === "compare" ? "macOS and Linux" : ENV_LABEL[env]}</>}
@@ -586,7 +586,7 @@ function LessonsView() {
             <LessonView key={selected} id={selected} env={env} progress={progress} onProgress={updateProgress} onOpen={open} />
           ) : (
             <div style={{ color: C.muted, paddingTop: "4px" }}>
-              <div style={{ fontSize: "13px", fontWeight: 600, color: C.text, marginBottom: "6px" }}>Learn the technology behind RunShore</div>
+              <div style={{ fontSize: "13px", fontWeight: 500, color: C.text, marginBottom: "6px" }}>Learn the technology behind RunShore</div>
               <p style={{ margin: "0 0 8px" }}>Lessons in seven areas, from the macOS and Linux command line to databases, observability and RunShore itself. Each lesson explains the ideas in plain words, shows original examples, links to the official documentation, and ends with a quiz and exercises that Ask AI checks for you.</p>
               <p style={{ margin: "0 0 8px" }}>Choose macOS, Linux or Compare above: command examples follow your choice. Subjects marked "planned" link to their official documentation until their lessons are written.</p>
               <button type="button" style={actionBtn} onClick={() => open("operating-systems/macos/01-terminal-and-shells")}>Start with the first lesson &rsaquo;</button>
@@ -723,7 +723,7 @@ function LibraryView() {
             {docError ? <div style={{ color: "#F59E0B" }}>{docError}</div> :
               !selected ? (
                 <div style={{ color: C.muted, paddingTop: "4px" }}>
-                  <div style={{ fontSize: "13px", fontWeight: 600, color: C.text, marginBottom: "6px" }}>What RunShore has learned</div>
+                  <div style={{ fontSize: "13px", fontWeight: 500, color: C.text, marginBottom: "6px" }}>What RunShore has learned</div>
                   Every fix, incident and guide recorded while building and testing the platform: the same material Ask AI uses to explain what happened. Pick a document on the left, or search.
                 </div>
               ) : !doc ? <div style={{ color: C.faint }}>Loading...</div> : (

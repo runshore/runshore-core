@@ -13,6 +13,7 @@ import {
   ObserveNotAvailable,
   addCustomerDatabase,
   editCustomerDatabase,
+  changeCustomerDatabasePassword,
   listCustomerDatabases,
   registerCustomerDatabase,
   createCustomerDatabaseBackup,
@@ -103,10 +104,15 @@ const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: 
 const btnStop = { ...btn, background: "#383C40", borderColor: "#C66A6A", color: "#F0B1B1" }; // runshore-consistent-demo-v1: stop-type
 // While an action runs, only the pressed button pulses and names the action ("Registering...").
 // The Status column stays as it is until the action has finished (then the list is reloaded).
-const WORKING = { Test: "Testing...", Register: "Registering...", Unregister: "Unregistering...", Remove: "Removing...", Save: "Saving...", Stop: "Stopping...", Start: "Starting...", Drop: "Dropping..." };
+const WORKING = { Test: "Testing...", Register: "Registering...", Unregister: "Unregistering...", Remove: "Removing...", Save: "Saving...", Stop: "Stopping...", Start: "Starting...", Drop: "Dropping...", Password: "Changing password..." };
 const PULSE_CSS = "@keyframes rsObservePulse{0%,100%{opacity:1}50%{opacity:.4}}";
 const pulse = { animation: "rsObservePulse 1.2s ease-in-out infinite" };
 const btnWorking = { ...btn, background: "#1F2A3A", borderColor: "#2E4A66", color: "#79B8FF", cursor: "wait", opacity: 1, ...pulse };
+// runshore-cdb-actions-dots: the row menu is a "⋯" button (the column is already headed Actions), no arrow; while an action
+// runs it widens to name it ("Testing...").
+const actionsMenu = (working) => (working
+  ? { ...btnWorking, height: "28px", padding: "0 10px", appearance: "none", WebkitAppearance: "none", textAlignLast: "center" }
+  : { ...btn, height: "28px", width: "34px", padding: 0, boxSizing: "border-box", appearance: "none", WebkitAppearance: "none", fontSize: "15px", lineHeight: 1, textAlign: "center", textAlignLast: "center" });
 const label = { display: "flex", flexDirection: "column", gap: "5px", fontSize: "11px", color: "#A4AAB3" };
 const pill = (tone) => {
   const tones = {
@@ -152,6 +158,12 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
   const [backupHistoryLoading, setBackupHistoryLoading] = useState(false);
   const [backupHistoryError, setBackupHistoryError] = useState("");
   const [confirmRemove, setConfirmRemove] = useState(null);
+  // runshore-cdb-password-v1: Change password (the customer's account is the source of truth; RunShore keeps a copy)
+  const [pwTarget, setPwTarget] = useState(null);
+  const [pwValue, setPwValue] = useState("");
+  const [pwError, setPwError] = useState("");
+  const [pwAlso, setPwAlso] = useState([]);
+  const [pwRetool, setPwRetool] = useState(true);
   const [confirmDrop, setConfirmDrop] = useState(""); // runshore-inhouse-import-v2: Drop asks once
   const [nameTouched, setNameTouched] = useState(false);
   const [editing, setEditing] = useState("");
@@ -358,7 +370,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
   const toolRunning = (id) => (typeof isToolRunning === "function" ? Boolean(isToolRunning(id)) : null);
   const toolInUse = (id) => rows.some((db) => statesFor(db)?.[id]?.status === "registered");
   // runshore-obs-left: the Actions column only when some row has actions (customer rows; LIVE always).
-  const showActions = live || rows.some((db) => !isDemoRow(db));
+  const showActions = true; // runshore-reg-apps-v1: every workspace has the row menu (Register... lives there)
   const executeToolAction = async (tool, action) => {
     if (typeof onToolAction !== "function") return { ok: false, message: "Starting and stopping tools is not available on this screen." };
     const status = await onToolAction({ tool: tool.id, action });
@@ -399,6 +411,73 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
     }
   };
 
+  // runshore-cdb-password-v1: databases that log in to the same server with the same account (so the same password)
+  const sameAccount = (db) => rows.filter((r) => r.name !== db.name && !isDemoRow(r) && !r.deployed && !r.importId && !r.copy
+    && r.direction === "pull" && db.direction === "pull" && r.engine === db.engine && r.location === db.location
+    && String(r.host || "").toLowerCase() === String(db.host || "").toLowerCase() && Number(r.port) === Number(db.port) && r.user === db.user);
+  const toolLabels = { pmm: "PMM", newrelic: "New Relic", splunk: "Splunk" };
+  const registeredTools = (db) => [...(db.registered ? ["pmm"] : []), ...["newrelic", "splunk"].filter((t) => db.tools?.[t])];
+  // runshore-reg-apps-v1: Customer and Inhouse open registration from the row menu (Register...)
+  const openRegistration = (db) => { setDrawer([db.name]); setDrawerCollapsed(false); setAdminCollapsed(true); };
+  const openPasswordChange = (db) => {
+    setPwTarget(db); setPwValue(""); setPwError(""); setPwRetool(true);
+    setPwAlso(sameAccount(db).map((r) => r.name));
+  };
+  const closePasswordChange = () => { setPwTarget(null); setPwValue(""); setPwError(""); };
+  const submitPasswordChange = (event) => {
+    event.preventDefault();
+    const target = pwTarget;
+    if (!target) return;
+    if (!pwValue) { setPwError("Enter the new password. RunShore keeps the current one until you do."); return; }
+    // runshore-cdb-ui-fixes-v1: a pasted log used to be cut silently to 200 characters and stored
+    if (pwValue.length > 200 || /[\r\n]/.test(pwValue)) { setPwError(`That is ${pwValue.length} characters: longer than 200 or more than one line. Did you paste something else (a log)? Copy the password again.`); return; }
+    const value = pwValue;
+    const names = [target.name, ...pwAlso];
+    const retool = pwRetool;
+    closePasswordChange();
+    run(`Password ${target.name}`, async () => {
+      const lines = [];
+      let failed = 0;
+      for (const n of names) {
+        await changeCustomerDatabasePassword(n, value);
+        lines.push({ status: "PASS", text: `${n}: new password stored in RunShore only (the customer's own systems are not changed)` });
+        let tested = false;
+        try {
+          const t = await testCustomerDatabase(n);
+          lines.push(...(t.checks || []));
+          tested = true;
+        } catch (error) {
+          failed += 1;
+          lines.push(...(error?.checks || []));
+          lines.push({ status: "FAIL", text: `${n}: Test with the new password did not pass (${error instanceof Error ? error.message : String(error)})` });
+        }
+        const row = rows.find((r) => r.name === n);
+        const tools = row ? registeredTools(row) : [];
+        if (!tools.length) continue;
+        const names2 = tools.map((t) => toolLabels[t]).join(", ");
+        if (!tested) { lines.push({ status: "WARN", text: `${n}: ${names2} not updated because Test did not pass; they keep the old password.` }); continue; }
+        if (!retool) { lines.push({ status: "WARN", text: `${n}: ${names2} still use the old password. Register again from the Observability column to update them.` }); continue; }
+        for (const t of tools) {
+          try {
+            await unregisterCustomerDatabase(n, t);
+            await registerCustomerDatabase(n, t);
+            lines.push({ status: "PASS", text: `${n}: ${toolLabels[t]} registered again with the new password` });
+          } catch (error) {
+            failed += 1;
+            lines.push(...(error?.checks || []));
+            lines.push({ status: "FAIL", text: `${n}: ${toolLabels[t]} could not be registered again (${error instanceof Error ? error.message : String(error)}). Register it from the Observability column.` });
+          }
+        }
+      }
+      if (failed) {
+        const err = new Error(`Password changed in RunShore for ${names.join(", ")}; ${failed} step(s) did not pass. See below.`);
+        err.checks = lines;
+        throw err;
+      }
+      return { checks: lines, message: `Password changed in RunShore for ${names.join(", ")} and tested.` };
+    });
+  };
+
   const drawerDbs = (drawer || []).map((n) => rows.find((r) => r.name === n)).filter(Boolean);
 
   const save = () => {
@@ -411,10 +490,21 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
       const data = editing
         ? await editCustomerDatabase(editing, { appUrl: form.appUrl || "", customer: form.customer, location: form.location, host: form.host, port: Number(form.port), database: form.database, user: form.user, password: form.password })
         : await addCustomerDatabase({ ...form, port: Number(form.port) });
+      // runshore-cdb-password-v1: saving tests straight away, so a wrong address or password shows now
+      const savedName = editing || data?.database?.name || form.name;
+      const pull = form.direction === "pull";
       setForm(EMPTY_FORM);
       setNameTouched(false);
       setEditing("");
-      return data;
+      if (!pull) return data;
+      try {
+        const t = await testCustomerDatabase(savedName);
+        return { ...data, checks: [{ status: "PASS", text: data?.message || `Saved ${savedName}.` }, ...(t.checks || [])], message: `Saved and tested ${savedName}.` };
+      } catch (error) {
+        const err = new Error(`Saved ${savedName}, but Test did not pass: ${error instanceof Error ? error.message : String(error)}`);
+        err.checks = error?.checks || [];
+        throw err;
+      }
     });
   };
 
@@ -495,6 +585,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
           onBusy={setRegBusy}
           onDone={() => load(true)}
           onClose={() => setDrawer(null)}
+          onResult={onResult || undefined} // runshore-reg-apps-v1: results go to the Activity feed, as Apps runs do
           fill={live}
           collapsed={live ? drawerCollapsed : undefined}
           onToggle={live ? () => { if (drawerCollapsed) setAdminCollapsed(true); setDrawerCollapsed(!drawerCollapsed); } : undefined}
@@ -565,11 +656,17 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                   <td style={{ padding: "7px 6px" }}>{((ENGINES.find((e) => e.id === db.engine) || {}).label || db.engine).replace(" (coming)", "")}</td>
                   <td style={{ padding: "7px 6px", textAlign: "center" }}>{statusPill(db)}</td>
                   <td style={{ padding: "5px 6px", textAlign: "center" }}>
-                    {db.pending ? <span style={{ color: "#A4AAB3" }} title="Not a database yet">-</span> : <RegistrationCell db={db} states={statesFor(db)} toolRunning={toolRunning} isCustomer={!isDemoRow(db)} disabled={regBusy || Boolean(busy)} onOpen={() => { setDrawer([db.name]); setDrawerCollapsed(false); setAdminCollapsed(true); }} />}
+                    {db.pending ? <span style={{ color: "#A4AAB3" }} title="Not a database yet">-</span> : <RegistrationCell db={db} states={statesFor(db)} toolRunning={toolRunning} isCustomer={!isDemoRow(db)} disabled={regBusy || Boolean(busy)} />}{/* runshore-reg-apps-v1: P N S is status only; Register... is in the row menu */}
                   </td>
                   {showActions && <td style={{ padding: "7px 6px", textAlign: "center" }}>
                     {isDemoRow(db) ? (
-                      <span style={{ color: "#A4AAB3" }}>{db.deployed ? "Deploy and destroy below" : "-"}</span>
+                      <div style={{ display: "flex", justifyContent: "center" }}>{/* runshore-reg-apps-v1 */}
+                        <select aria-label={`Actions for ${db.name}`} title="Register (deploy and destroy are in Choose database)" value="" disabled={Boolean(busy) || regBusy || !db.deployed}
+                          style={actionsMenu(false)} onChange={(e) => { if (e.target.value === "register") openRegistration(db); }}>
+                          <option value="" disabled>⋯</option>
+                          <option value="register">Register…</option>
+                        </select>
+                      </div>
                     ) : confirmDrop === db.name ? (
                     <div style={{ display: "flex", justifyContent: "center", gap: "6px" }}>
                       {/* INHOUSE Drop removes only the selected database when db.serverId is set. */}
@@ -580,16 +677,18 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                     ) : db.copy ? (
                     <div style={{ display: "flex", justifyContent: "center" }}>
                       <select aria-label={`Actions for ${db.name}`} title={db.serverId ? `Test connection or drop this database; server lifecycle is managed under Database servers (${db.serverId})` : "Test connection, Stop, Start, Drop"} value=""
-                        style={{ ...(busyOn(db.name) ? btnWorking : btn), height: "28px", padding: "0 8px" }} disabled={Boolean(busy) || regBusy}
+                        style={actionsMenu(Boolean(busyOn(db.name)))} disabled={Boolean(busy) || regBusy}
                         onChange={(e) => {
                           const a = e.target.value;
                           if (a === "test") run(`Test ${db.name}`, () => testCustomerDatabase(db.name));
                           else if (a === "stop") run(`Stop ${db.name}`, () => stopInhouseCopy(db.importId));
                           else if (a === "start") run(`Start ${db.name}`, () => startInhouseCopy(db.importId));
                           else if (a === "drop") setConfirmDrop(db.name);
+                          else if (a === "register") openRegistration(db); // runshore-reg-apps-v1
                         }}>
-                        <option value="" disabled>{busyOn(db.name) ? WORKING[busyOn(db.name)] : "Actions"}</option>
+                        <option value="" disabled>{busyOn(db.name) ? WORKING[busyOn(db.name)] : "⋯"}</option>
                         {!db.pending && db.copy === "running" && <option value="test">Test connection</option>}
+                        {!db.pending && <option value="register">Register…</option>}
                         {!db.serverId && !db.pending && db.importId && (db.copy === "running" || db.copy === "starting") && <option value="stop">Stop (data kept)</option>}
                         {!db.serverId && !db.pending && db.importId && db.copy === "stopped" && <option value="start">Start</option>}
                         {(db.pending || db.importId) && !(db.registered || Object.values(db.tools || {}).some(Boolean)) && db.copy !== "importing" && <option value="drop">Drop…</option>}
@@ -599,11 +698,13 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                     <div style={{ display: "flex", justifyContent: "center" }}>
                       {/* runshore-cdb-actions-menu: one dropdown instead of three buttons, so each row is one line */}
                       <select aria-label={`Actions for ${db.name}`} title="Test connection, Edit, Remove" value=""
-                        style={{ ...(busyOn(db.name) ? btnWorking : btn), height: "28px", padding: "0 8px" }} disabled={Boolean(busy) || regBusy}
+                        style={actionsMenu(Boolean(busyOn(db.name)))} disabled={Boolean(busy) || regBusy}
                         onChange={(e) => {
                           const a = e.target.value;
                           if (a === "test") run(`Test ${db.name}`, () => testCustomerDatabase(db.name));
                           else if (a === "edit") startEdit(db);
+                          else if (a === "password") openPasswordChange(db); // runshore-cdb-password-v1
+                          else if (a === "register") openRegistration(db); // runshore-reg-apps-v1
                           else if (a === "remove") setConfirmRemove(db);
                           else if (a === "backup") {
                             const suggestedSchema = String(db.database || db.name || "").replace(/-mysql$/i, "");
@@ -615,13 +716,52 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                           }
                           else if (a === "backups") openBackupHistory(db);
                         }}>
-                        <option value="" disabled>{busyOn(db.name) ? WORKING[busyOn(db.name)] : "Actions"}</option>
+                        <option value="" disabled>{busyOn(db.name) ? WORKING[busyOn(db.name)] : "⋯"}</option>
                         <option value="test">Test connection</option>
+                        <option value="register">Register…</option>
+                        {db.direction === "pull" && <option value="password">Change password…</option>}
                         {!db.registered && !Object.values(db.tools || {}).some(Boolean) && <option value="edit">Edit</option>}
                         {!db.registered && !Object.values(db.tools || {}).some(Boolean) && <option value="remove">Remove</option>}
                         {workspace === "customer" && ["mysql", "postgresql", "mongodb"].includes(String(db.engine).toLowerCase()) && <option value="backup">Backup database…</option>}
                         {workspace === "customer" && ["mysql", "postgresql", "mongodb"].includes(String(db.engine).toLowerCase()) && <option value="backups">View backups…</option>}
                       </select>
+                      {/* runshore-cdb-password-v1: Change password dialog */}
+                      {pwTarget?.name === db.name && (
+                        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closePasswordChange(); }} style={{ position: "fixed", inset: 0, zIndex: 10000, display: "grid", placeItems: "center", padding: "20px", background: "rgba(0,0,0,0.72)" }}>
+                          <form role="dialog" aria-modal="true" aria-labelledby="cdb-password-title" onSubmit={submitPasswordChange} style={{ width: "min(460px, 100%)", display: "flex", flexDirection: "column", gap: "12px", padding: "20px", border: "1px solid #465160", borderRadius: "8px", background: "#202631", color: "#E3E7EC", boxShadow: "0 18px 60px rgba(0,0,0,0.55)", textAlign: "left" }}>
+                            <div>
+                              <h3 id="cdb-password-title" style={{ margin: 0, fontSize: "15px" }}>Change password · {db.name}</h3>
+                              <p style={{ margin: "7px 0 0", color: "#A4AAB3", fontSize: "12px", lineHeight: 1.5 }}>The customer's account <code>{db.user}</code> on {db.location === "this" ? "this machine" : db.host}:{db.port} is the source of truth. When the customer changes its password, enter the new one here. RunShore stores it in RunShore only, never shows it again and never changes the customer's systems. Test runs straight after.</p>
+                            </div>
+                            <label style={label}>New password
+                              <input type="password" autoFocus autoComplete="new-password" value={pwValue} onChange={(event) => { setPwValue(event.target.value); setPwError(""); }} style={{ boxSizing: "border-box", width: "100%", padding: "9px 10px", border: "1px solid #465160", borderRadius: "4px", background: "#151A22", color: "#E3E7EC" }} />
+                            </label>
+                            {pwValue && <span style={{ color: pwValue.length > 200 ? "#F28B82" : "#A4AAB3", fontSize: "11px" }}>{pwValue.length} characters (the value is never shown)</span>}
+                            {sameAccount(db).length > 0 && (
+                              <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "12px" }}>
+                                <span style={{ color: "#A4AAB3" }}>Same server and account, so the same password:</span>
+                                {sameAccount(db).map((r) => (
+                                  <label key={r.name} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                    <input type="checkbox" checked={pwAlso.includes(r.name)} onChange={(event) => setPwAlso((cur) => (event.target.checked ? [...cur, r.name] : cur.filter((n) => n !== r.name)))} />
+                                    Also update {r.name}
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                            {[db, ...sameAccount(db)].some((r) => registeredTools(r).length > 0) && (
+                              <label style={{ display: "flex", alignItems: "flex-start", gap: "8px", fontSize: "12px" }}>
+                                <input type="checkbox" checked={pwRetool} onChange={(event) => setPwRetool(event.target.checked)} />
+                                <span>Register the observability tools again so they use the new password too ({[...new Set([db, ...sameAccount(db)].flatMap(registeredTools))].map((t) => toolLabels[t]).join(", ")}). Only after Test passes; monitoring pauses for a few seconds.</span>
+                              </label>
+                            )}
+                            {pwError && <span style={{ color: "#F28B82", fontSize: "12px" }}>{pwError}</span>}
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+                              <button type="button" onClick={closePasswordChange} style={{ ...btn, height: "32px" }}>Cancel</button>
+                              <button type="submit" disabled={!pwValue} style={{ ...btn, height: "32px", borderColor: "#2563EB", background: "#1D4ED8", color: "#FFFFFF" }}>Save and test</button>
+                            </div>
+                          </form>
+                        </div>
+                      )}
                       {backupTarget?.name === db.name && (
                         <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !backupSubmitting) setBackupTarget(null); }} style={{ position: "fixed", inset: 0, zIndex: 10000, display: "grid", placeItems: "center", padding: "20px", background: "rgba(0,0,0,0.72)" }}>
                           <form role="dialog" aria-modal="true" aria-labelledby="customer-backup-title" onSubmit={submitCustomerBackup} style={{ width: "min(440px, 100%)", display: "flex", flexDirection: "column", gap: "12px", padding: "20px", border: "1px solid #465160", borderRadius: "8px", background: "#202631", color: "#E3E7EC", boxShadow: "0 18px 60px rgba(0,0,0,0.55)" }}>
@@ -668,7 +808,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                                 <div key={item.id} style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "10px", border: "1px solid #3A424F", borderRadius: "6px" }}>
                                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
                                     <strong style={{ fontSize: "12px", overflowWrap: "anywhere" }}>{item.file}</strong>
-                                    <a href={customerDatabaseBackupDownloadUrl(db.name, item.id)} download style={{ color: "#79B8FF", fontSize: "12px", fontWeight: 600 }}>Download backup</a>
+                                    <a href={customerDatabaseBackupDownloadUrl(db.name, item.id)} download style={{ color: "#79B8FF", fontSize: "12px", fontWeight: 500 }}>Download backup</a>
                                   </div>
                                   <div style={{ color: "#A4AAB3", fontSize: "11px" }}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Creation time unavailable"} · {Number(item.size || 0).toLocaleString()} bytes</div>
                                   <code style={{ color: "#C9CED5", fontSize: "10px", overflowWrap: "anywhere" }}>{storagePath}</code>
@@ -791,7 +931,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                   <label style={label}>Database<input style={styles?.formSelect} value={form.database} onChange={update("database")} placeholder="the application's database, for example django" autoComplete="off" /></label>
                 )}
                 <label style={label}>Monitoring account (cannot change data)<input style={styles?.formSelect} value={form.user} onChange={update("user")} autoComplete="off" /></label>
-                <label style={label}>Password<input style={styles?.formSelect} type="password" value={form.password} onChange={update("password")} autoComplete="new-password" placeholder={editing ? "leave empty to keep the current password" : ""} /></label>
+                <label style={label}>Password<input style={styles?.formSelect} type="password" value={form.password} onChange={update("password")} autoComplete="new-password" placeholder={editing ? "leave empty to keep it (Actions > Change password also works while registered)" : ""} /></label>
                 <label style={label}>Application URL (optional: the customer's app, opened from App next to Info)<input style={styles?.formSelect} value={form.appUrl || ""} onChange={update("appUrl")} autoComplete="off" placeholder="for example http://192.0.2.10:8080" /></label>
               </div>
               <div style={{ padding: "0 12px 14px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>

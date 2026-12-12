@@ -177,7 +177,7 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
           const st = stepState[s.id];
           return (
             <div key={s.id} style={{ padding: "9px 12px", borderRadius: "6px", border: `1px solid ${st === "done" ? ACCENT.border : "#313742"}`, background: st === "done" ? ACCENT.bg : "#22252F", fontSize: "11px" }}>
-              <div style={{ fontWeight: 600, fontSize: "12px", color: st === "done" ? ACCENT.fg : "#E3E7EC" }}>
+              <div style={{ fontWeight: 500, fontSize: "12px", color: st === "done" ? ACCENT.fg : "#E3E7EC" }}>
                 {i + 1} · {s.label} {st === "done" ? "✓" : ""}
               </div>
               <div style={{ color: "#A4AAB3", marginTop: "2px" }}>{st === "skip" ? "Not needed" : s.desc}</div>
@@ -216,7 +216,7 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
                   {list.map((j) => (
                     <div key={j.id} style={{ border: "1px solid #313742", borderRadius: "6px", padding: "8px 10px", marginBottom: "6px", background: openJob === j.id ? "#1B2433" : "transparent" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                        <span style={{ fontWeight: 600, color: "#E3E7EC" }}>{j.name}</span>
+                        <span style={{ fontWeight: 500, color: "#E3E7EC" }}>{j.name}</span>
                         <span style={{ color: "#A4AAB3" }}>{(ENGINE_VERSIONS[j.engine] || {}).label || j.engine} {j.source} → {j.target} · {j.customer} · {j.file}</span>
                         <span style={{ display: "inline-flex", gap: "4px" }}>{(j.stages || []).map((s) => <span key={s.name} style={pill(STAGE_TONE[s.status])}>{s.name}</span>)}</span>
                         {j.status === "done" && <span style={pill(j.state === "stopped" || j.state === "missing" ? "warn" : "ok")} title={j.serverId ? `Shared server ${j.serverId} is ${j.state}; this database and its data remain on the server` : j.state === "stopped" ? "Stopped: its data is kept" : `Running since ${j.started || "?"}`}>{j.serverId ? `server ${j.state}` : j.state === "stopped" ? "stopped" : "running"}</span>}

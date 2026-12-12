@@ -42,7 +42,7 @@ function Btn({ children, onClick, disabled, tone, title }) {
       title={title}
       disabled={disabled}
       style={{
-        fontFamily: SANS, fontSize: "12px", fontWeight: 600, padding: "5px 10px", borderRadius: 4,
+        fontFamily: SANS, fontSize: "12px", fontWeight: 500, padding: "5px 10px", borderRadius: 4,
         cursor: disabled ? "default" : "pointer", whiteSpace: "nowrap",
         color: disabled ? C.faint : stop ? "#F0B1B1" : "#FFFFFF",
         background: disabled ? "transparent" : stop ? "#383C40" : "#246B52",
@@ -147,7 +147,7 @@ export default function ClientAppsTab({ containerList = [], domainScope = "", co
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: compact ? 8 : 10, padding: compact ? "6px 10px" : "8px 12px", borderBottom: `1px solid ${C.border}`, fontSize: "13px" }}>
         {!compact && <strong>{run.appName}</strong>}
         <span style={{ color: C.muted }}>{ACTION_LABEL[run.action] || run.action}</span>
-        <span style={{ color: runColor, fontWeight: 600, fontSize: "11px" }}>{STATUS_LABEL[run.status] || run.status}</span>
+        <span style={{ color: runColor, fontWeight: 500, fontSize: "11px" }}>{STATUS_LABEL[run.status] || run.status}</span>
         <span style={{ marginLeft: "auto", color: C.faint, fontSize: "11px" }}>started {run.startedAt.toLocaleTimeString()}</span>
         <button type="button" onClick={copyOutput} disabled={!run.output}
           style={{ fontFamily: SANS, fontSize: "11px", padding: "3px 9px", borderRadius: 4, cursor: run.output ? "pointer" : "default",

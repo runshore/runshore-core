@@ -73,7 +73,7 @@ export default function OperationsConsoleModal({ scope, onClose }) {
               style={{
                 margin: 0,
                 fontSize: "11px",
-                fontWeight: 600,
+                fontWeight: 500,
                 letterSpacing: "0.055em",
               }}
             >
@@ -95,7 +95,7 @@ export default function OperationsConsoleModal({ scope, onClose }) {
                 background: "#2B3440",
                 color: "#E3E7EC",
                 fontSize: "10px",
-                fontWeight: 600,
+                fontWeight: 500,
                 cursor: supported ? "pointer" : "not-allowed",
               }}
             >
@@ -111,7 +111,7 @@ export default function OperationsConsoleModal({ scope, onClose }) {
                 background: "#323942",
                 color: "#E7EAED",
                 fontSize: "10px",
-                fontWeight: 600,
+                fontWeight: 500,
                 cursor: "pointer",
               }}
             >

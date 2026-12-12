@@ -151,7 +151,7 @@ export default function InsightsView({ entry }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: "14px", paddingBottom: "12px", borderBottom: `1px solid ${C.border}` }}>
-        <div style={{ color: C.text, fontSize: "12px", fontWeight: 600 }}>
+        <div style={{ color: C.text, fontSize: "12px", fontWeight: 500 }}>
           {data.database} · workload {hhmmss(data.points[0][0])} to {hhmmss(data.points[data.points.length - 1][0])}
           <span style={{ color: C.muted, fontWeight: 400, marginLeft: "10px", fontSize: "10px" }}>
             <span style={{ color: C.test }}>■</span> test&nbsp;&nbsp;<span style={{ color: C.outage }}>■</span> workload stopped

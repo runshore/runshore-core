@@ -96,7 +96,7 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
                 fontFamily: "var(--font-sans)", fontSize: "11px",
               }}
             >
-              <div style={{ fontWeight: 600, fontSize: "12px" }}>{MENU[id].label}{lock ? " (locked)" : ""}</div>
+              <div style={{ fontWeight: 500, fontSize: "12px" }}>{MENU[id].label}{lock ? " (locked)" : ""}</div>
               <div style={{ color: lock ? "#6B7280" : "#A4AAB3", marginTop: "2px" }}>{inhouse ? (MENU[id].inhouse || MENU[id].live) : live ? MENU[id].live : MENU[id].demo}</div>
             </button>
           );

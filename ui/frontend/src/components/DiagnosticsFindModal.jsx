@@ -185,7 +185,7 @@ export default function DiagnosticsFindModal({
     color: disabled ? "#767E89" : "#E7EAED",
     padding: "7px 10px",
     fontSize: "10px",
-    fontWeight: 600,
+    fontWeight: 500,
     letterSpacing: "0.035em",
     cursor: disabled ? "not-allowed" : "pointer",
     opacity: disabled ? 0.5 : 1,

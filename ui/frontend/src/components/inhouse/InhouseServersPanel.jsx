@@ -134,7 +134,7 @@ export default function InhouseServersPanel({ styles }) {
         {servers.map((s) => (
           <div key={s.id} style={{ border: "1px solid #313742", borderRadius: "6px", padding: "6px 8px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <span style={{ fontWeight: 600, color: "#E3E7EC" }}>{s.id}</span>
+              <span style={{ fontWeight: 500, color: "#E3E7EC" }}>{s.id}</span>
               <span style={{ color: "#A4AAB3" }}>{(ENGINE_VERSIONS[s.engine] || {}).label || s.engine} {s.version} · {s.volumeGiB} GiB</span>
               <span style={pill(STATE_TONE[s.state])} title={s.message || ""}>{s.state}</span>
               <span style={{ flex: 1 }} />

@@ -52,7 +52,7 @@ function RunTimer({ entry }) {
         padding: "4px 0 6px",
         marginBottom: "8px",
         fontSize: "11px",
-        fontWeight: 600,
+        fontWeight: 500,
         color: running ? "#FBBF24" : failed ? "#F87171" : "#34D399",
       }}
     >
@@ -145,7 +145,7 @@ function CloudInventoryProgressView({ progress }) {
           style={{
             color: statusColor,
             fontSize: "10px",
-            fontWeight: 600,
+            fontWeight: 500,
             whiteSpace: "nowrap",
           }}
         >

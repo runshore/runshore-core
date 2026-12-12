@@ -87,7 +87,7 @@ export default function DiagnosticsView({ entry }) {
     const hits = byLine[i];
     const isHeader = HEADER.test(line);
     const style = isHeader
-      ? { color: C.header, fontWeight: 600, marginTop: "10px" }
+      ? { color: C.header, fontWeight: 500, marginTop: "10px" }
       : line.startsWith("$ ") ? { color: C.muted }
       : line.startsWith("[COMMAND FAILED]") ? { color: C.fail } : null;
     let body = line || " ";

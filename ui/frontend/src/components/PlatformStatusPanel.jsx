@@ -132,7 +132,7 @@ export default function PlatformStatusPanel({
         <div style={styles.panelBody}>
           <div style={styles.listStack}>
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 Environment
               </span>
 
@@ -142,7 +142,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 Target
               </span>
 
@@ -152,7 +152,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 Database
               </span>
 
@@ -168,7 +168,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 DB Status
               </span>
 
@@ -184,7 +184,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 Observability
               </span>
 
@@ -200,7 +200,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 OB Status
               </span>
 
@@ -216,7 +216,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 Registration
               </span>
 
@@ -230,7 +230,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 Workload
               </span>
 
@@ -240,7 +240,7 @@ export default function PlatformStatusPanel({
             </div>
 
             <div style={styles.listRow}>
-              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 600 }}>
+              <span style={{ color: "#E2E8F0", fontSize: "11px", fontWeight: 500 }}>
                 Pipeline
               </span>
 

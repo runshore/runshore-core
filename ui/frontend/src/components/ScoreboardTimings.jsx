@@ -126,7 +126,7 @@ function Panel({ title, sub, children, right }) {
     <div style={{ border: `1px solid ${C.border}`, borderRadius: "4px", padding: "10px 12px", minWidth: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "8px", marginBottom: "8px" }}>
         <div>
-          <div style={{ color: C.text, fontSize: "10px", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>{title}</div>
+          <div style={{ color: C.text, fontSize: "10px", fontWeight: 500, letterSpacing: "0.05em", textTransform: "uppercase" }}>{title}</div>
           {sub && <div style={{ color: C.dim, fontSize: "10px", marginTop: "2px" }}>{sub}</div>}
         </div>
         {right}

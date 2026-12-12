@@ -84,7 +84,7 @@ function FindingRow({ f }) {
         <span style={pill(s)}>{s.text}</span>
         <span style={{ ...pill(SEVERITY.info), color: "#C9CED5" }}>{f.label}</span>
         {f.reference && <span style={{ ...pill(SEVERITY.info), color: "#C9CED5" }}>+ reference</span>}
-        <span style={{ color: "#F3F6FA", fontWeight: 600, fontSize: "12px" }}>{f.title}</span>
+        <span style={{ color: "#F3F6FA", fontWeight: 500, fontSize: "12px" }}>{f.title}</span>
       </div>
       <div><span style={{ color: "#A4AAB3" }}>Evidence: </span><span style={mono}>{f.evidence}</span></div>
       <div><span style={{ color: "#A4AAB3" }}>Impact: </span>{f.impact}</div>
@@ -183,7 +183,7 @@ export default function AssessPanel({ styles }) {
       {report && (
         <>
           <section style={{ ...card, background: st.bg, borderColor: st.border, display: "flex", gap: "14px", alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "16px", fontWeight: 600, color: st.fg }}>{st.text}</span>
+            <span style={{ fontSize: "16px", fontWeight: 500, color: st.fg }}>{st.text}</span>
             <span style={{ color: "#C9CED5", fontSize: "12px" }}>{report.summary}</span>
           </section>
           {(report.actions || []).length > 0 && (

@@ -986,7 +986,7 @@ useEffect(() => {
     <main className="runshore-refined-ui" style={styles.consoleApp}>
       <style data-runshore-typography="v3">{`
         /* One interface font for the whole page (styles/tokens.css, which defined it, is not imported). */
-        :root { --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+        :root { --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif; }
         /* RunShore typography: one scale. 12px for all text and controls,
            18px page title, 11px for the small SCOPE / PLATFORM captions. */
         .runshore-refined-ui {
@@ -1026,7 +1026,7 @@ useEffect(() => {
         .runshore-refined-ui b,
         .runshore-refined-ui [style*="font-weight: bold"],
         .runshore-refined-ui [style*="font-weight: 700"],
-        .runshore-refined-ui [style*="font-weight: 600"] { font-weight: 500 !important; }
+        .runshore-refined-ui [style*="font-weight: 500"] { font-weight: 500 !important; }
         .runshore-refined-ui [style*="font-size: 13px"],
         .runshore-refined-ui [style*="font-size: 11px"],
         .runshore-refined-ui [style*="font-size: 10px"] { font-size: 12px !important; }
@@ -1122,7 +1122,7 @@ useEffect(() => {
         };
         const off = { opacity: 0.45, cursor: 'not-allowed' };
         // runshore-captions: WORKSPACE / SCOPE / PLATFORM -- brighter, larger, centred over their buttons.
-        const cap = { fontSize: '12px', fontWeight: 600, letterSpacing: '0.02em', color: '#E3E7EC', textAlign: 'center', marginBottom: '6px' };
+        const cap = { fontSize: '12px', fontWeight: 500, letterSpacing: '0.02em', color: '#E3E7EC', textAlign: 'center', marginBottom: '6px' };
         // runshore-header-chips: the five status chips share the space between the title and the buttons equally.
         const chip = { ...styles.badge, height: '26px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', fontSize: '11px', flex: '1 1 0', minWidth: 'max-content', whiteSpace: 'nowrap' };
         const envActions = ['deploy', ...(isCloudScope ? [] : ['verify', 'restart', 'shutdown'])];
@@ -1236,7 +1236,7 @@ useEffect(() => {
                           onClick={() => { if (!on) handleScopeChange(provider.id); }}
                           style={{
                             ...btn, minWidth: '78px',
-                            ...(on ? { background: '#2E4A66', color: '#FFFFFF', fontWeight: 600 } : {}),
+                            ...(on ? { background: '#2E4A66', color: '#FFFFFF', fontWeight: 500 } : {}),
                             ...(scopeSwitching ? off : {}),
                           }}
                         >

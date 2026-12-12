@@ -358,7 +358,7 @@ export default function DatabaseOperationsPanel({
                   color: "#E3E7EC",
                   fontFamily: "var(--font-sans)",
                   fontSize: PANEL_TEXT,
-                  fontWeight: 600,
+                  fontWeight: 500,
                   letterSpacing: "0.055em",
                   textAlign: "left",
                   cursor: groups ? "default" : "pointer",

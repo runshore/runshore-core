@@ -12,7 +12,7 @@
 // which knows how each workspace registers; this file only decides what to run.
 import { useEffect, useState } from "react";
 import { OBS_TOOLS, toolAvailability } from "./obsTools";
-import CollapsibleSection from "./CollapsibleSection"; // runshore-right-depth
+import CollapsibleSection, { CollapseButton, headerToggle } from "./CollapsibleSection"; // runshore-right-depth; runshore-reg-apps-v1
 
 const TONE = {
   registered: { bg: "#12261E", fg: "#56D364", border: "#1F5133", dot: "●", text: "Registered" },
@@ -33,6 +33,25 @@ const btn = {
 };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
 const btnStop = { ...btn, background: "#383C40", borderColor: "#C66A6A", color: "#F0B1B1" }; // runshore-consistent-demo-v1: stop-type
+
+// runshore-reg-apps-v1: the look of DEMO's Apps panel (ClientAppsTab.jsx): same colours, status dots and buttons.
+const AC = { text: "#EBEEF1", muted: "#A4AAB3", faint: "#767E89", border: "#313742", row: "#1C222C", ok: "#34D399", warn: "#F59E0B" };
+const ENGINE_CHIP = { mysql: ["MySQL", "#D95926"], postgresql: ["PostgreSQL", "#3987E5"], mongodb: ["MongoDB", "#199E70"], sybase: ["SAP ASE", "#C98500"] };
+function Dot({ on }) {
+  return <span aria-hidden="true" style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", marginRight: 6, background: on ? AC.ok : "#4A515C" }} />;
+}
+function AppBtn({ children, onClick, disabled, tone, title }) {
+  const stop = tone === "stop";
+  return (
+    <button type="button" onClick={onClick} title={title} disabled={disabled}
+      style={{ fontFamily: "var(--font-sans)", fontSize: "12px", fontWeight: 500, padding: "5px 10px", borderRadius: 4, cursor: disabled ? "default" : "pointer", whiteSpace: "nowrap",
+        color: disabled ? AC.faint : stop ? "#F0B1B1" : "#FFFFFF", background: disabled ? "transparent" : stop ? "#383C40" : "#246B52",
+        border: `1px solid ${disabled ? AC.border : stop ? "#C66A6A" : "#347D63"}` }}>
+      {children}
+    </button>
+  );
+}
+const groupLabel = { fontSize: "11px", color: AC.faint, marginRight: 2 };
 
 // stateKey maps a tool's state (from the caller) and availability to a TONE key.
 function stateKey(state, avail) {
@@ -70,10 +89,10 @@ export function RegistrationCell({ db, states, isCustomer, onOpen, disabled, too
     <button
       type="button"
       onClick={onOpen}
-      disabled={disabled}
-      title={title}
-      style={{ display: "inline-flex", alignItems: "center", gap: "8px", margin: 0, background: "transparent", border: "1px solid transparent", borderRadius: "6px", padding: "3px 6px", cursor: disabled ? "default" : "pointer", whiteSpace: "nowrap" }}
-      onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.borderColor = "#484F5A"; }}
+      disabled={disabled || !onOpen}
+      title={onOpen ? title : title.replace("Select to manage.", "Manage: row menu > Register...")}
+      style={{ display: "inline-flex", alignItems: "center", gap: "8px", margin: 0, background: "transparent", border: "1px solid transparent", borderRadius: "6px", padding: "3px 6px", cursor: disabled || !onOpen ? "default" : "pointer", whiteSpace: "nowrap", color: "inherit", opacity: 1 }}
+      onMouseEnter={(e) => { if (!disabled && onOpen) e.currentTarget.style.borderColor = "#484F5A"; }}
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = "transparent"; }}
     >
       <span style={{ display: "inline-flex", gap: "3px" }}>
@@ -84,7 +103,7 @@ export function RegistrationCell({ db, states, isCustomer, onOpen, disabled, too
           </span>
         ))}
       </span>
-      <span aria-hidden="true" style={{ color: "#79B8FF", fontSize: "12px" }}>›</span>
+      {onOpen && <span aria-hidden="true" style={{ color: "#79B8FF", fontSize: "12px" }}>›</span>} {/* runshore-reg-apps-v1: no > when the row menu opens registration */}
     </button>
   );
 }
@@ -187,6 +206,83 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
     onDone && (await onDone());
   };
 
+  // runshore-reg-apps-v1: one database -- a card per tool, like DEMO's Apps panel; one open at a time (remembered).
+  const [openTool, setOpenTool] = useState(() => {
+    try { const k = localStorage.getItem("runshore.registration.open"); if (k !== null && (k === "" || OBS_TOOLS.some((t) => t.id === k))) return k; } catch { /* storage unavailable */ }
+    return OBS_TOOLS[0].id;
+  });
+  const toggleTool = (id) => setOpenTool((cur) => { const n = cur === id ? "" : id; try { localStorage.setItem("runshore.registration.open", n); } catch { /* storage unavailable */ } return n; });
+  const stepRunning = (tool, action) => results.some((r) => r.tool.id === tool.id && r.action === action && r.state === "running");
+  const singleCards = single ? (() => {
+    const db = dbs[0];
+    const eng = String(db.engine || "").toLowerCase();
+    const [engName, engColour] = ENGINE_CHIP[eng] || [db.engine || "", AC.faint];
+    const tested = db.deployed ? String(db.status || "").toLowerCase() === "running" : db.lastResult === "OK";
+    const testedText = db.deployed ? (tested ? "Database running" : "Database stopped") : !db.lastResult ? "Not tested yet" : tested ? "Connection tested" : "Last test failed";
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {OBS_TOOLS.map((tool) => {
+          const st = statesFor(db)?.[tool.id];
+          const avail = toolAvailability(tool, db, isCustomer);
+          const isReg = st?.status === "registered";
+          const isRunning = runningOf(tool.id);
+          const stopped = isRunning === false;
+          const inUse = Boolean(toolInUse && toolInUse(tool.id));
+          const busy = Boolean(running);
+          const mine = results.some((r) => r.tool.id === tool.id && (r.state === "running" || r.state === "waiting"));
+          const shut = openTool !== tool.id && !mine;
+          const summary = stopped ? [`${tool.label} stopped`, AC.warn] : isReg ? ["Registered", AC.ok] : !avail.ok ? ["Not available", AC.faint] : ["Not registered", AC.faint];
+          const asking = confirm === `Start ${tool.id}` || confirm === `Stop ${tool.id}`;
+          return (
+            <div key={tool.id} style={{ border: `1px solid ${mine ? "#4B8DCC" : AC.border}`, borderRadius: 6, background: AC.row, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <div onClick={headerToggle(() => toggleTool(tool.id))} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", cursor: "pointer", minWidth: 0 }}>
+                <span style={{ fontWeight: 700, fontSize: "12px", color: AC.text, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tool.label}</span>
+                <span title={db.name} style={{ display: "inline-flex", alignItems: "center", gap: 6, flex: "0 0 auto", whiteSpace: "nowrap", fontSize: "11px", color: AC.text, border: `1px solid ${AC.border}`, borderRadius: 4, padding: "2px 7px" }}>
+                  <span style={{ width: 9, height: 9, borderRadius: 2, background: engColour }} />{engName}
+                </span>
+                <span style={{ flex: "0 0 auto" }}><CollapseButton collapsed={shut} onToggle={() => toggleTool(tool.id)} label={tool.label} /></span>
+                {shut && <span style={{ width: "100%", fontSize: "11px", color: summary[1] }}><Dot on={summary[1] === AC.ok} />{summary[0]}</span>}
+                {!shut && (
+                  <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", width: "100%", fontSize: "11px", color: AC.muted }}>
+                    {/* in the order each depends on the one before, as in Apps */}
+                    {isRunning !== null && <span title="Is the tool itself running on local Kubernetes?"><Dot on={isRunning} />{tool.label} {isRunning ? "running" : "stopped"}</span>}
+                    <span title={db.lastChecked ? `Last checked ${db.lastChecked}` : ""}><Dot on={tested} />{testedText}</span>
+                    <span title={st?.reason || ""}><Dot on={isReg} />{isReg ? "Registered" : "Not registered"}</span>
+                  </span>
+                )}
+              </div>
+              {!shut && !avail.ok && !isReg && <div style={{ fontSize: "11px", color: AC.warn }}>{avail.reason}</div>}
+              {!shut && asking && (
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: "11px", color: AC.muted }}>
+                  <span style={{ flexBasis: "100%" }}>{confirm.startsWith("Stop") ? `Stop removes the ${tool.label} deployment (DESTROY). No database is registered with it.` : `Start ${tool.label} on local Kubernetes? Output appears in the Activity log.`}</span>
+                  <AppBtn tone={confirm.startsWith("Stop") ? "stop" : undefined} onClick={() => runTool(tool, confirm.split(" ")[0])} disabled={busy}>Yes, {confirm.split(" ")[0].toLowerCase()}</AppBtn>
+                  <AppBtn tone="stop" onClick={() => setConfirm("")} disabled={busy}>Cancel</AppBtn>
+                </div>
+              )}
+              {!shut && !asking && (
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  {onToolAction && isRunning !== null && (
+                    <>
+                      <span style={groupLabel}>Tool</span>
+                      <AppBtn onClick={() => setConfirm(`Start ${tool.id}`)} disabled={busy || isRunning !== false}>{running === `Start ${tool.id}` ? "Starting…" : "Start"}</AppBtn>
+                      <AppBtn tone="stop" onClick={() => setConfirm(`Stop ${tool.id}`)} disabled={busy || isRunning !== true || inUse} title={inUse ? `A database is still registered with ${tool.label}: unregister it first.` : undefined}>{running === `Stop ${tool.id}` ? "Stopping…" : "Stop"}</AppBtn>
+                      <span style={{ flexBasis: "100%", height: 0 }} />
+                    </>
+                  )}
+                  <span style={groupLabel}>Registration</span>
+                  <AppBtn onClick={() => runSteps([{ db, tool, action: "Register" }])} disabled={busy || !avail.ok || stopped || isReg} title={stopped ? `Start ${tool.label} first.` : !avail.ok ? avail.reason : undefined}>{stepRunning(tool, "Register") ? "Registering…" : "Register"}</AppBtn>
+                  <AppBtn tone="stop" onClick={() => runSteps([{ db, tool, action: "Unregister" }])} disabled={busy || !isReg}>{stepRunning(tool, "Unregister") ? "Unregistering…" : "Unregister"}</AppBtn>
+                  <AppBtn onClick={() => runSteps([{ db, tool, action: "Test" }])} disabled={busy || !avail.ok || stopped}>{running === `Test ${tool.id}` ? "Testing…" : "Test"}</AppBtn>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <div style={{ fontSize: "11px", color: AC.faint }}>{db.lastChecked ? `Status checked ${db.lastChecked}` : "Not checked yet: Test connection first"}</div>
+      </div>
+    );
+  })() : null;
+
   const heading = single ? `Registration · ${dbs[0].name}` : `Registration · ${dbs.length} databases`;
   const resultColour = { waiting: "#A4AAB3", running: "#79B8FF", ok: "#56D364", failed: "#F28B82" };
   const resultText = { waiting: "Waiting", running: "Running…", ok: "Done", failed: "Failed" };
@@ -201,8 +297,9 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
 
       <div style={{ padding: "10px 12px", display: "grid", gap: "8px", alignContent: "start", ...(fill ? { flex: "1 1 auto", minHeight: 0, overflowY: "auto" } : {}) }}>
         <span style={{ color: "#A4AAB3", fontSize: "11px" }}>
-          {single ? `${whereText(dbs[0])}. Tick the observability tools this database should report to, then Apply.` : `Tick the tools to register on: ${dbs.map((d) => d.name).join(", ")}.`}
+          {single ? `${whereText(dbs[0])}. Open a tool to test, register or unregister this database.` : `Tick the tools to register on: ${dbs.map((d) => d.name).join(", ")}.`}
         </span>
+        {single ? singleCards : (<>{/* runshore-reg-apps-v1: several databases keep tick + Apply */}
         {toolsHidden && (
           <button type="button" style={{ ...btn, justifySelf: "start" }} onClick={() => setShowTools(true)}>Show tools ({OBS_TOOLS.length})</button>
         )}
@@ -218,7 +315,7 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
           const canStop = isRunning === true && onToolAction && !(toolInUse && toolInUse(tool.id));
           return (
             <div key={tool.id} style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", background: ticks[tool.id] ? "#1B2433" : "#1B1F27" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: "150px", cursor: usable ? "pointer" : "not-allowed", color: "#E3E7EC", fontSize: "11px", fontWeight: 600, opacity: usable ? 1 : 0.6 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: "150px", cursor: usable ? "pointer" : "not-allowed", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, opacity: usable ? 1 : 0.6 }}>
                 <input
                   type="checkbox"
                   checked={Boolean(ticks[tool.id]) && usable && !stopped}
@@ -272,6 +369,8 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
               : "Nothing to change."}
           </span>
         </div>
+
+        </>)}
 
         {results.length > 0 && !onResult && (
           <div style={{ marginTop: "4px", padding: "0 10px 8px", border: "1px solid #313742", borderRadius: "6px", fontFamily: "var(--font-mono, monospace)", fontSize: "11px", lineHeight: 1.8 }}>

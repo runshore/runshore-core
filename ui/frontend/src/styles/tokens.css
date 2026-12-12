@@ -1,8 +1,8 @@
 :root {
  --console-bg:#24272B; --panel-bg:#2D3135; --panel-header-bg:#34393E; --input-bg:#272B2F;
  --border-low:#444A50; --border-mid:#697077;
- --font-monospace:"JetBrains Mono","Fira Code",monospace;
- --font-sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --font-monospace:Menlo, "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
+ --font-sans:"Helvetica Neue", Helvetica, Arial, sans-serif;
  --text-xl:13px; --text-lg:13px; --text-md:11px; --text-sm:11px;
  --color-text-primary:#F0F2F4; --color-text-muted:#B2B6BB;
  --status-idle:#32A879; --status-active:#6B9ACB; --status-warning:#D6A34D; --status-critical:#D46A6A;
