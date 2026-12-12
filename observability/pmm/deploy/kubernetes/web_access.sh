@@ -321,16 +321,22 @@ start_command() {
 
     # dbplat-keep-forwarding: restart the tunnel whenever kubectl port-forward exits
     # dbplat-forward-health: also restart it when it hangs (page stops answering)
-    KEEP_FORWARDING_CHECK_URL="https://127.0.0.1:${PMM_LOCAL_PORT}/" \
-    nohup bash "${ROOT_DIR}/platform/lib/keep_forwarding.sh" kubectl \
+    # runshore-forward-own-unit-v1: started by the RunShore service, it gets its own systemd
+    # unit (runshore-pmm-web-access), so a RunShore restart does not stop it.
+    # runshore-web-host-v1: RUNSHORE_WEB_ACCESS_ADDRESS (e.g. 0.0.0.0) lets other machines
+    # open PMM at this host's address; unset = this machine only, as before.
+    # shellcheck disable=SC1091
+    source "${ROOT_DIR}/platform/lib/forward_unit.sh"
+    new_pid="$(KEEP_FORWARDING_CHECK_URL="https://127.0.0.1:${PMM_LOCAL_PORT}/" \
+        FORWARD_UNIT_ENV="KEEP_FORWARDING_CHECK_URL KEEP_FORWARDING_CHECK_EVERY" \
+        forward_unit_start runshore-pmm-web-access "${LOG_FILE}" -- \
+        bash "${ROOT_DIR}/platform/lib/keep_forwarding.sh" kubectl \
         --context "${KUBE_CONTEXT}" \
         -n "${PMM_NAMESPACE}" \
         port-forward \
+        ${RUNSHORE_WEB_ACCESS_ADDRESS:+--address "${RUNSHORE_WEB_ACCESS_ADDRESS}"} \
         "svc/${PMM_SERVICE}" \
-        "${PMM_LOCAL_PORT}:${PMM_REMOTE_PORT}" \
-        > "${LOG_FILE}" 2>&1 < /dev/null &
-
-    new_pid="$!"
+        "${PMM_LOCAL_PORT}:${PMM_REMOTE_PORT}")"
     write_pid "${new_pid}"
 
     for i in {1..40}; do

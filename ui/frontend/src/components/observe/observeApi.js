@@ -2,7 +2,7 @@
 // Every call goes to /api/v1/observe/... so the backend can enforce the
 // BUILD / OBSERVE boundary at one prefix. Passwords are sent once, when a
 // database is added, and are never returned by the API.
-import { BACKEND_ORIGIN } from "../../services/hosts";
+import { BACKEND_ORIGIN, onRunShoreHost } from "../../services/hosts";
 import { dbContext } from "./dbContext";
 import { isLive, readAppMode } from "./observeMode";
 
@@ -120,18 +120,31 @@ export const runCustomerDatabaseAssessment = (name) => call(`/${encodeURICompone
 export const getCustomerDatabaseAssessment = (name) => call(`/${encodeURIComponent(name)}/assess`);
 export const checkCustomerDatabaseMonitoring = (name) => call(`/${encodeURIComponent(name)}/monitor`, { method: "POST" });
 
-// openPMM makes sure RunShore's PMM port forward is up, then opens a PMM page
-// (path like "/graph/d/...") in a new tab.
-export async function openPMM(path) {
+// runshore-web-open-v1 (12 Dec 2026): make sure RunShore's port forward is up, then open the page.
+// When the backend could not start the forward, the tab closes and its error is shown (it used to
+// open anyway and show "refused to connect"). runshore-web-host-v1: the link uses RunShore's host.
+async function openTunnelled(tool, endpoint, pageUrl) {
   const tab = window.open("about:blank", "_blank");
   try {
-    const response = await fetch(`${BACKEND_ORIGIN}/api/v1/pmm/web-access`, { method: "POST" });
+    const response = await fetch(`${BACKEND_ORIGIN}${endpoint}`, { method: "POST" });
     const data = await response.json().catch(() => ({}));
-    const base = String(data.url || "https://127.0.0.1:18443/graph/login").replace(/\/graph\/login$/, "");
-    if (tab) tab.location.href = `${base}${path}`;
+    if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    const url = onRunShoreHost(pageUrl(data));
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
     return data;
   } catch (error) {
     if (tab) tab.close();
-    throw new Error(`PMM could not be opened (${error instanceof Error ? error.message : String(error)}).`, { cause: error });
+    throw new Error(`${tool} could not be opened (${error instanceof Error ? error.message : String(error)}).`, { cause: error });
   }
 }
+
+// openPMM opens a PMM page (path like "/graph/d/...") in a new tab.
+export const openPMM = (path) => openTunnelled("PMM", "/api/v1/pmm/web-access",
+  (data) => `${String(data.url || "https://127.0.0.1:18443/graph/login").replace(/\/graph\/login$/, "")}${path}`);
+// openSplunkPage opens a full Splunk Web address in a new tab.
+export const openSplunkPage = (url) => openTunnelled("Splunk", "/api/v1/splunk/web-access", () => url);

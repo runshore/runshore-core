@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { PROXY_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
+import { PROXY_ORIGIN, onRunShoreHost } from "../services/hosts"; // dbplat-same-host-api, runshore-web-host-v1
 
 function Status({ deployed, status }) {
   const ready = status === "READY" || status === "RUNNING";
@@ -81,7 +81,7 @@ const WEB_ACCESS_DEFAULTS = {
 
 function WebAccessRow({ tool = "pmm", url, initialStatus }) {
   const defaults = WEB_ACCESS_DEFAULTS[tool] || WEB_ACCESS_DEFAULTS.pmm;
-  const target = url || defaults.url;
+  const target = onRunShoreHost(url || defaults.url); // runshore-web-host-v1
   const tunnelled = Boolean(defaults.endpoint);
   const [status, setStatus] = useState(initialStatus || "");
   const [busy, setBusy] = useState(false);
@@ -104,7 +104,7 @@ function WebAccessRow({ tool = "pmm", url, initialStatus }) {
         throw new Error(data.error || `HTTP ${response.status}`);
       }
       setStatus(data.status || "RUNNING");
-      const destination = data.url || target;
+      const destination = onRunShoreHost(data.url || target); // runshore-web-host-v1
       if (tab) {
         tab.opener = null;
         tab.location.href = destination;
@@ -419,7 +419,7 @@ function DashboardRows({ dashboards, styles }) {
       label={d.label}
       value={
         d.url ? (
-          <a href={d.url} target="_blank" rel="noreferrer" style={{ color: "#3B82F6" }}>
+          <a href={onRunShoreHost(d.url)} target="_blank" rel="noreferrer" style={{ color: "#3B82F6" }}>
             {d.title || d.url}
           </a>
         ) : (

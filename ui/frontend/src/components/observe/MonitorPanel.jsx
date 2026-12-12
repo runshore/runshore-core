@@ -4,7 +4,7 @@
 // to the PMM dashboards filtered to this database and customer.
 import CollapsibleSection from "../shared/CollapsibleSection"; // runshore-collapse-panels
 import { useCallback, useEffect, useState } from "react";
-import { checkCustomerDatabaseMonitoring, listCustomerDatabases, openPMM } from "./observeApi";
+import { checkCustomerDatabaseMonitoring, listCustomerDatabases, openPMM, openSplunkPage } from "./observeApi";
 import ContextBadge from "./ContextBadge";
 import { dbOptionLabel } from "./dbContext";
 import { getConnectionInfo } from "../../services/connectionService"; // runshore-monitor-links: one source for the tools' addresses
@@ -167,7 +167,8 @@ export default function MonitorPanel({ styles }) {
   const splunkIndex = `${db?.owner === "runshore" ? "demo" : db?.owner === "inhouse" ? "inhouse" : "customer"}_db_metrics`;
   const splunkBase = (splunkUI || "http://localhost:18000/").replace(/\/+$/, "");
   const dbAddress = db?.address || (db?.host && db?.port ? `${db.host}:${db.port}` : selected);
-  const openSplunk = () => window.open(`${splunkBase}/en-GB/app/search/search?earliest=-60m&latest=now&q=${encodeURIComponent(`| mstats avg(_value) as value where index=${splunkIndex} AND metric_name="*" AND runshore_database="${selected}" by metric_name span=1m`)}`, "_blank", "noopener");
+  // runshore-web-open-v1: starts Splunk's port forward first (like Open PMM); errors show here
+  const openSplunk = () => openSplunkPage(`${splunkBase}/en-GB/app/search/search?earliest=-60m&latest=now&q=${encodeURIComponent(`| mstats avg(_value) as value where index=${splunkIndex} AND metric_name="*" AND runshore_database="${selected}" by metric_name span=1m`)}`).catch((error) => setMessage(error.message));
   // New Relic names a database's entities by its address; the entity search opens filtered to it.
   const openNewRelic = () => window.open(`https://one.eu.newrelic.com/nr1-core?filters=${encodeURIComponent(`(name LIKE '${dbAddress}')`)}`, "_blank", "noopener");
   const agents = state?.agents || [];

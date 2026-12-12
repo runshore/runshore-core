@@ -199,14 +199,21 @@ splunk_web_forward_start() {
     # dbplat-keep-forwarding: restart the tunnel whenever kubectl port-forward exits
     # (it never reconnects by itself after "lost connection to pod")
     # dbplat-forward-health: also restart it when it hangs (page stops answering)
-    KEEP_FORWARDING_CHECK_URL="http://localhost:${SPLUNK_WEB_LOCAL_PORT}/" \
-    nohup bash "${ROOT_DIR}/platform/lib/keep_forwarding.sh" kubectl port-forward \
+    # runshore-forward-own-unit-v1: started by the RunShore service, it gets its own systemd
+    # unit (runshore-splunk-web-access), so a RunShore restart does not stop it.
+    # runshore-web-host-v1: RUNSHORE_WEB_ACCESS_ADDRESS (e.g. 0.0.0.0) lets other machines
+    # open Splunk at this host's address; unset = this machine only, as before.
+    # shellcheck disable=SC1091
+    source "${ROOT_DIR}/platform/lib/forward_unit.sh"
+    local pid
+    pid="$(KEEP_FORWARDING_CHECK_URL="http://localhost:${SPLUNK_WEB_LOCAL_PORT}/" \
+        FORWARD_UNIT_ENV="KEEP_FORWARDING_CHECK_URL KEEP_FORWARDING_CHECK_EVERY" \
+        forward_unit_start runshore-splunk-web-access "${SPLUNK_WEB_LOG_FILE}" -- \
+        bash "${ROOT_DIR}/platform/lib/keep_forwarding.sh" kubectl port-forward \
         -n "${SPLUNK_NAMESPACE}" \
+        ${RUNSHORE_WEB_ACCESS_ADDRESS:+--address "${RUNSHORE_WEB_ACCESS_ADDRESS}"} \
         "svc/${SPLUNK_WEB_SERVICE}" \
-        "${SPLUNK_WEB_LOCAL_PORT}:${SPLUNK_WEB_SERVICE_PORT}" \
-        > "${SPLUNK_WEB_LOG_FILE}" 2>&1 &
-
-    local pid=$!
+        "${SPLUNK_WEB_LOCAL_PORT}:${SPLUNK_WEB_SERVICE_PORT}")"
 
     printf '%s\n' "${pid}" > "${SPLUNK_WEB_PID_FILE}"
 
