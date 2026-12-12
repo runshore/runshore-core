@@ -60,14 +60,23 @@ if [ "${WHEAD}" = "${TARGET}" ]; then echo "  Windows is already on ${TARGET:0:7
   B="${MAC_REPO}/logs/ui/rs-win-${TS}.bundle"
   echo "+ git bundle create ${B##*/} ${BRANCH} ^${WHEAD:0:7}"; git bundle create -q "${B}" "${BRANCH}" "^${WHEAD}" || finish 1
   SUM=$(shasum -a 256 "${B}" | cut -d' ' -f1); echo "  bundle $(wc -c < "${B}" | tr -d ' ') bytes, sha256 ${SUM:0:12}"
-  echo "+ send it to Windows (/tmp/rs-win-${TS}.bundle)"
-  base64 < "${B}" | TO 120 "${SSH[@]}" "${WSL} -c 'base64 -d > /tmp/rs-win-${TS}.bundle'" 2>&1 | clean
-  winrun "set -e; cd ${WREPO}; F=/tmp/rs-win-${TS}.bundle
-[ \"\$(sha256sum \$F | cut -d' ' -f1)\" = '${SUM}' ] || { echo '  [FAIL] bundle damaged in transfer'; exit 7; }
-echo '  + git bundle verify'; git bundle verify -q \$F 2>&1 | sed 's/^/      /'
-echo '  + git fetch <bundle>'; git fetch -q \$F ${BRANCH}
+  # Same route as scripts/customer_site.sh: scp into the Windows profile, then WSL reads it there (wslpath).
+  # (A pipe into 'wsl.exe -c ...' does not work: cmd.exe does not treat single quotes as quotes.)
+  echo "+ powershell [Environment]::GetFolderPath('UserProfile')   (the Windows profile folder)"
+  WPROF=$(TO 30 "${SSH[@]}" "powershell.exe -NoProfile -Command \"[Environment]::GetFolderPath('UserProfile')\"" 2>&1 | clean | tail -1)
+  case "${WPROF}" in [A-Za-z]:\\*) echo "  ${WPROF}";; *) echo "[FAIL] could not read the Windows profile folder (${WPROF}). Windows unchanged."; finish 1;; esac
+  WP64=$(printf '%s' "${WPROF}" | base64 | tr -d '\n')
+  echo "+ scp ${B##*/} ${WIN}:rs-win-${TS}.bundle   (into the Windows profile folder, 120 s limit)"
+  TO 120 scp -q -o BatchMode=yes -o ConnectTimeout=15 "${B}" "${WIN}:rs-win-${TS}.bundle" 2>&1 | clean
+  [ ${PIPESTATUS[0]} -eq 0 ] || { echo "[FAIL] copy to Windows failed. Windows unchanged."; finish 1; }
+  winrun "set -e; cd ${WREPO}; F=\"\$(wslpath -u \"\$(printf %s ${WP64} | base64 -d)\")/rs-win-${TS}.bundle\"
+echo \"  + reading \$F\"
+[ \"\$(sha256sum \"\$F\" | cut -d' ' -f1)\" = '${SUM}' ] || { echo '  [FAIL] bundle damaged in transfer'; exit 7; }
+echo '  PASS bundle sha256 matches'
+echo '  + git bundle verify'; git bundle verify -q \"\$F\" 2>&1 | sed 's/^/      /'
+echo '  + git fetch <bundle>'; git fetch -q \"\$F\" ${BRANCH}
 echo '  + git merge --ff-only ${TARGET:0:7}'; git merge -q --ff-only ${TARGET}
-git update-ref refs/remotes/origin/${BRANCH} ${TARGET}; rm -f \$F
+git update-ref refs/remotes/origin/${BRANCH} ${TARGET}; rm -f \"\$F\"
 echo \"  Windows now: \$(git log -1 --oneline)\"" 120
   rc=${PIPESTATUS[0]}; [ $rc -eq 0 ] || { echo "[FAIL] Windows did not fast-forward (code ${rc}); its repo is unchanged."; finish 1; }
 fi
