@@ -90,6 +90,8 @@ export const listCustomerDatabases = async () => {
 };
 export const addCustomerDatabase = (record) => call("", { method: "POST", body: JSON.stringify(record) });
 export const editCustomerDatabase = (name, changes) => call(`/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify(changes) });
+// runshore-cdb-password-v1: store a new monitoring password in RunShore (the customer's account is the source of truth)
+export const changeCustomerDatabasePassword = (name, password) => call(`/${encodeURIComponent(name)}/password`, { method: "PUT", body: JSON.stringify({ password }) });
 export const removeCustomerDatabase = (name) => call(`/${encodeURIComponent(name)}`, { method: "DELETE" });
 export const createCustomerDatabaseBackup = (name, user, password, database = "") =>
   call(`/${encodeURIComponent(name)}/backup`, {

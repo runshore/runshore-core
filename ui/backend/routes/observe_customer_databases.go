@@ -25,6 +25,7 @@ func RegisterObserveCustomerDatabases(r *gin.Engine) {
 	g.POST("", addCustomerDatabaseHandler)
 	g.DELETE("/:name", removeCustomerDatabaseHandler)
 	g.PUT("/:name", editCustomerDatabaseHandler)
+	g.PUT("/:name/password", changeCustomerDatabasePasswordHandler) // runshore-cdb-password-v1
 	g.POST("/:name/backup", customerDatabaseBackupHandler)
 	g.GET("/:name/backups", customerDatabaseBackupsHandler)
 	g.GET("/:name/backups/:id", customerDatabaseBackupDownloadHandler)
