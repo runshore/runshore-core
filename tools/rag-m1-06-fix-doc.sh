@@ -7,9 +7,10 @@
 #        - the closing section "What is left in M1" (both items are done) -> "M1 status"
 #      The doc is backed up first; a rerun finds it already fixed and changes nothing.
 #   2. Runs gofmt, go vet, go test (ai) and go build; if any fails the doc is restored from backup.
-#   3. Commits ONLY three paths: the findings doc, tools/rag-m1-05-commit.sh and this script.
+#   3. Commits ONLY the pending ones of three paths: the findings doc, tools/rag-m1-05-commit.sh and this script.
 #      Anything else already staged (PRE_REQUISITES.md) stays staged and out of the commit.
 #      Author: RunShore <linick@runshore.co.uk> for this one commit. NO push.
+# The checks are the gate: when they pass the commit follows with no second question.
 # Every command is printed with "$ " before it runs. No secrets are printed.
 
 set -u
@@ -106,11 +107,14 @@ if [ -z "$PENDING" ]; then
   exit 0
 fi
 echo "$PENDING"
+TO_COMMIT=()
+while IFS= read -r line; do [ -n "$line" ] && TO_COMMIT+=("${line:3}"); done <<< "$PENDING"
 echo "Already staged and staying OUT of this commit:"
 run "git -C '$REPO' diff --cached --name-only"
 
 say "4. Stage ONLY these paths, then commit ONLY these paths"
 MSG="$(mktemp)"; trap 'rm -f "$MSG"' EXIT
+if printf '%s\n' "${TO_COMMIT[@]}" | grep -qx "$DOC_REL"; then
 cat > "$MSG" <<'EOF_MSG'
 RAG M1: findings doc brought up to date; add step 5 and 6 scripts
 
@@ -120,28 +124,31 @@ RAG M1: findings doc brought up to date; add step 5 and 6 scripts
   staged changes alone
 - tools/rag-m1-06-fix-doc.sh: this doc fix
 EOF_MSG
-cat "$MSG"
-run "git -C '$REPO' add -- ${FILES[*]}" || { echo "FAILED: git add. Nothing committed."; exit 1; }
-run "git -C '$REPO' diff --cached --stat -- ${FILES[*]}"
-printf 'Commit these 3 files as %s <%s>? (Type y and Enter. Do not paste other commands while this waits.) ' "$AUTHOR_NAME" "$AUTHOR_EMAIL"
-read -r ans2
-if [ "$ans2" != "y" ]; then
-  echo "Stopped. Un-staging these paths; nothing committed (the doc fix stays on disk)."
-  run "git -C '$REPO' reset -q -- ${FILES[*]}"
-  exit 0
-fi
-run "git -C '$REPO' -c user.name='$AUTHOR_NAME' -c user.email='$AUTHOR_EMAIL' commit -F '$MSG' -- ${FILES[*]}" || { echo "FAILED: git commit. Un-staging."; g reset -q -- "${FILES[@]}"; exit 1; }
+else
+cat > "$MSG" <<'EOF_MSG'
+RAG M1: step 6 script commits without a second prompt when checks pass
 
-say "5. Verify: the commit must hold exactly these 3 files"
+The checks (gofmt, vet, go test, build) are the gate; the commit check now
+compares against the files that were actually pending, so a rerun after a
+partial run no longer reports a false mismatch.
+EOF_MSG
+fi
+cat "$MSG"
+run "git -C '$REPO' add -- ${TO_COMMIT[*]}" || { echo "FAILED: git add. Nothing committed."; exit 1; }
+run "git -C '$REPO' diff --cached --stat -- ${TO_COMMIT[*]}"
+echo "Checks passed - committing ${#TO_COMMIT[@]} file(s) as $AUTHOR_NAME <$AUTHOR_EMAIL> without asking again."
+run "git -C '$REPO' -c user.name='$AUTHOR_NAME' -c user.email='$AUTHOR_EMAIL' commit -F '$MSG' -- ${TO_COMMIT[*]}" || { echo "FAILED: git commit. Un-staging."; g reset -q -- "${TO_COMMIT[@]}"; exit 1; }
+
+say "5. Verify: the commit must hold exactly the files that were pending"
 IN_COMMIT="$(g show --name-only --format= HEAD | sort)"
 echo "$IN_COMMIT"
-EXPECTED="$(printf '%s\n' "${FILES[@]}" | sort)"
+EXPECTED="$(printf '%s\n' "${TO_COMMIT[@]}" | sort)"
 if [ "$IN_COMMIT" != "$EXPECTED" ]; then
   echo "MISMATCH: undoing the commit (files stay on disk)."
   run "git -C '$REPO' reset --soft HEAD~1"
   exit 1
 fi
-echo "OK: exactly 3 files."
+echo "OK: exactly ${#TO_COMMIT[@]} file(s)."
 
 say "6. After the commit"
 run "git -C '$REPO' log -2 --format='%h %an <%ae> | %s'"
