@@ -333,8 +333,18 @@ func TestRAGIndexBuild(t *testing.T) {
 		t.Logf("previous index not usable (%v): building from scratch", err)
 		prev = nil
 	}
+	// RAG_EMBED_URL set: the real model through TEI (step 2.4). Unset: the
+	// offline fake embedder.
+	var emb ragEmbedder = &fakeEmbedder{dims: 384}
+	if u := strings.TrimSpace(os.Getenv("RAG_EMBED_URL")); u != "" {
+		tei, err := connectTEIEmbedder(u, teiDefaultModel, teiDefaultDims, 120*time.Second)
+		if err != nil {
+			t.Fatalf("embedding service: %v", err)
+		}
+		emb = tei
+	}
 	started := time.Now()
-	idx, st, err := buildRAGIndex(chunks, prev, &fakeEmbedder{dims: 384})
+	idx, st, err := buildRAGIndex(chunks, prev, emb)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -347,7 +357,10 @@ func TestRAGIndexBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, _ := (&fakeEmbedder{dims: 384}).Embed([]string{chunks[0].EmbedText()})
+	q, err := emb.Embed([]string{chunks[0].EmbedText()})
+	if err != nil {
+		t.Fatalf("embed search query: %v", err)
+	}
 	searchStart := time.Now()
 	hits, err := idx.nearest(q[0], 5)
 	searchUs := time.Since(searchStart).Microseconds()

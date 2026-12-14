@@ -6,8 +6,10 @@
 #   2. Loads the previous index if there is one and re-embeds ONLY chunks whose hash changed.
 #   3. Writes rag/index/knowledge-index.json atomically, and only if its bytes changed.
 #      rag/ is git-ignored: the index is a build output and is never committed.
-#   Embedder today: fake-sha256-384 (deterministic, offline, vectors have NO meaning).
-#   The real model (bge-small-en-v1.5 via TEI) replaces it in RAG M2 step 2.4.
+#   Embedder: RAG_EMBED_URL unset -> fake-sha256-384 (deterministic, offline, vectors have NO meaning).
+#             RAG_EMBED_URL set   -> BAAI/bge-small-en-v1.5 through the TEI service (step 2.4), e.g.
+#             RAG_EMBED_URL=http://127.0.0.1:18080 with a kubectl port-forward to svc/tei-embeddings.
+#   Switching embedder changes the model ID in the index, so every chunk is embedded again once.
 # USAGE:  bash tools/rag-index-build.sh          (asks first, logs, copies output to clipboard)
 #         bash tools/rag-index-build.sh --yes    (no prompt, no log, no clipboard: for other scripts)
 # The last line printed starts with RAG_INDEX_RESULT (counts, bytes, sha256, timings).
@@ -21,7 +23,10 @@ run() { printf '$ %s\n' "$*"; eval "$@"; }
 YES=0; [ "${1:-}" = "--yes" ] && YES=1
 
 echo "RunShore RAG - build the knowledge index. Run on: Mac."
-echo "Output: $OUT (git-ignored, not committed). Embedder: fake-sha256-384 until step 2.4."
+EMB_URL="${RAG_EMBED_URL:-}"
+if [ -n "$EMB_URL" ]; then EMB_DESC="BAAI/bge-small-en-v1.5 via TEI at $EMB_URL"; else EMB_DESC="fake-sha256-384 (offline; set RAG_EMBED_URL for the real model)"; fi
+echo "Output: $OUT (git-ignored, not committed)."
+echo "Embedder: $EMB_DESC"
 [ -d "$REPO/.git" ] || { echo "ERROR: $REPO is not a git repo. Nothing done."; exit 1; }
 command -v go >/dev/null 2>&1 || { echo "ERROR: go not found on PATH. Nothing done."; exit 1; }
 [ -f "$BACKEND/ai/index.go" ] || { echo "ERROR: ui/backend/ai/index.go missing (RAG M2 step 2.3 not applied). Nothing done."; exit 1; }
@@ -37,7 +42,7 @@ fi
 TMP="$(mktemp)"; trap 'rm -f "$TMP"' EXIT
 
 say "Build (chunk, re-embed changed chunks only, write if changed)"
-run "cd '$BACKEND' && RAG_INDEX_OUT='$OUT' go test -count=1 -v -run '^TestRAGIndexBuild\$' ./ai/ > '$TMP' 2>&1"
+run "cd '$BACKEND' && RAG_EMBED_URL='$EMB_URL' RAG_INDEX_OUT='$OUT' go test -count=1 -v -timeout 20m -run '^TestRAGIndexBuild\$' ./ai/ > '$TMP' 2>&1"
 RC=$?
 sed -e 's/^ *//' "$TMP" | grep -v -E '^(=== RUN|PASS$|ok )' | grep -v 'RAG_INDEX_RESULT'
 RESULT="$(grep -o 'RAG_INDEX_RESULT.*' "$TMP" | tail -1)"
