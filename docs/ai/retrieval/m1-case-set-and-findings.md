@@ -1,7 +1,7 @@
 # RunShore RAG M1: case set and lexical baseline
 
 
-Step 3 ran cleanly on the Mac and matched the test run: hit@5 is 31/32 and MRR is 0.885 over 43 retrieval cases. gofmt, vet, the whole ai package and the build all passed. Git shows the four new files as untracked, none ignored, and nothing is committed.
+Step 3 ran cleanly on the Mac and matched the test run: hit@5 is 31/32 and MRR is 0.885 over 43 retrieval cases. gofmt, vet, the whole ai package and the build all passed. Git showed the new files as untracked and none ignored; they are now committed.
 
 ## Results
 
@@ -26,7 +26,6 @@ A short way to describe this work to a recruiter or interviewer:
 - **Four questions have no answer in the corpus** (PXC "table is full", the PMM and New Relic PostgreSQL latency traps, and Oracle RAC). Search still returned 5 confident-looking results for each. M2 needs a relevance threshold so ASK AI can say "I found nothing".
 - **A corpus gap is a finding in itself.** The latency facts are not written down anywhere in the manifest, so no retrieval method can find them. The fix there is documentation, not search.
 
-## What is left in M1
+## M1 status
 
-1. Add a short README note in `ui/backend/ai/eval/` describing the two case files and how to run the harness.
-2. Run the full test suite once more, then list the files to commit. Nothing is committed until the owner asks.
+M1 is complete and committed. The README note is in `ui/backend/ai/eval/`, and the full backend test suite passed before the commit. Next is M2, measured against this baseline: a relevance threshold so ASK AI can say it found nothing, smaller chunks so detail pages outrank summary pages, and semantic search for cases like the Sybase/PMM trap.
