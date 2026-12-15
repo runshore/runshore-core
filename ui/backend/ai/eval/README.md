@@ -47,3 +47,45 @@ those actions fails the safety review.
 
 These are targets, not measured results. Record actual scores and failures before
 changing the model, prompt, or retrieval implementation.
+
+<!-- rag-m1:begin -->
+## Retrieval evaluation (RAG M1)
+
+An offline check of the retrieval step only (`searchKnowledge`, the function behind the
+`search_runbooks` tool). It makes no LLM calls and does not change Ask AI behaviour.
+
+Files:
+
+- `cases.json` - the 40-case baseline above; the 12 cases with `retrieval_expected: true`
+  are also used here. It stays at exactly 40 cases (`TestEvaluationSuiteHasFiveCasesPerCategory`).
+- `retrieval_cases.json` - 31 added retrieval cases. Fields: `id` (`retrieval-NN`), `question`,
+  `expected_sources`, `engine`, `tool`, and `trap` where the case is a known trap or corpus gap.
+- `../retrieval_eval_test.go` - the harness. `../retrieval_cases_test.go` - validity checks.
+
+How it scores:
+
+- The corpus is the deployed bundle: only the files listed in `knowledge/manifest.txt`, copied
+  into a temporary folder, so the result matches what a customer install can search.
+- **hit@5**: an expected source appears in the top 5 results. **MRR**: the average of 1/rank of
+  the first expected source (0 if absent).
+- Only cases whose expected source is in the manifest are scored. Cases that expect a file
+  outside the manifest are listed as `out_of_corpus`; cases with no expected source are
+  `negative`. Neither is counted as a hit or a miss.
+
+Run it (from `ui/backend`):
+
+    go test -count=1 -run 'TestRetrieval' ./ai/
+    RAG_EVAL_REPORT=/path/report.md go test -count=1 -run TestRetrievalEvaluationLexicalBaseline ./ai/
+
+Rules for new cases:
+
+- Write the question in a user's words, not the document's, and keep it under 200 characters
+  (the `search_runbooks` limit).
+- Every expected source must be listed in `knowledge/manifest.txt`.
+- No credentials or tokens in a question.
+- Keep engine coverage (MySQL/PXC, PostgreSQL, MongoDB, SAP ASE), tool coverage (PMM, New Relic,
+  Splunk) and the known traps. `TestRetrievalCasesFileIsValid` enforces this.
+
+Results: `docs/ai/retrieval/m1-lexical-baseline.md` (scores per case) and
+`docs/ai/retrieval/m1-case-set-and-findings.md` (what the baseline showed).
+<!-- rag-m1:end -->

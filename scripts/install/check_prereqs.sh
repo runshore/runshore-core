@@ -48,6 +48,14 @@ tool required kubectl kubectl kubectl version --client
 if command -v k3s >/dev/null 2>&1; then
     if systemctl is-active -q k3s 2>/dev/null; then
         row "✓" "k3s" "installed and active   $(head1 k3s --version)"
+        # runshore-k3s-context: k3s alone is not enough -- RunShore talks to it through context 'k3s'.
+        # Missing context = setup runs the installer, which writes it (fixes a WSL distro built without it).
+        if kubectl config get-contexts -o name 2>/dev/null | grep -qx k3s; then
+            row "✓" "context" "kubectl context 'k3s'"
+        else
+            row "✗" "context" "kubectl context 'k3s' MISSING -- the installer writes it (Kubernetes group)"
+            MISSING=$((MISSING+1))
+        fi
     else
         row "✗" "k3s" "installed but not active -- start with: sudo systemctl start k3s"
         MISSING=$((MISSING+1))

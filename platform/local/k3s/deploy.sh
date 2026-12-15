@@ -7,9 +7,25 @@
 set -Eeuo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 banner "DEPLOY LOCAL KUBERNETES (k3s, containerd)"
-if ! k3s_installed || ! kubectl config get-contexts -o name 2>/dev/null | grep -qx "${K3S_CONTEXT}"; then
-    echo "[INFO] k3s or its kubectl context is missing -- running the installer (Kubernetes group)"
+# runshore-k3s-context: the installer needs sudo, and the UI has no terminal to ask for a password.
+# k3s missing -> installer (needs sudo; a clear error, not a silent loop, when it cannot get it).
+# k3s present, context missing -> write the context directly (no sudo needed).
+if ! k3s_installed; then
+    echo "[INFO] k3s is not installed -- running the installer (Kubernetes group, needs sudo)"
+    if [[ "$(id -u)" -ne 0 ]] && ! sudo -n true 2>/dev/null; then
+        echo "[ERROR] installing k3s needs sudo, and this action has no terminal to ask for a password." >&2
+        echo "        Run once in a terminal: bash scripts/install/install_prereqs_linux.sh --only kubernetes" >&2
+        echo "        Then press DEPLOY again." >&2
+        exit 1
+    fi
     bash "${K3S_ROOT}/scripts/install/install_prereqs_linux.sh" --only kubernetes
+elif ! kubectl config get-contexts -o name 2>/dev/null | grep -qx "${K3S_CONTEXT}"; then
+    echo "[INFO] k3s is installed but kubectl context '${K3S_CONTEXT}' is missing -- writing it (no sudo needed)"
+    if [[ "${K3S_CONTEXT}" != k3s ]]; then
+        echo "[ERROR] context '${K3S_CONTEXT}' is not the k3s default; create it yourself or unset KUBE_CONTEXT." >&2
+        exit 1
+    fi
+    k3s_write_kubeconfig
 fi
 if ! k3s_active; then
     echo "[START] k3s service"

@@ -43,6 +43,12 @@ function Step($t) { Write-Host ''; Write-Host "==== $t" }
 function Row($s, $n, $m) { Write-Host ('  {0,-5} {1,-24} {2}' -f $s, $n, $m) }
 function Cmd($t) { Write-Host "+ $t" }
 function Wsl([string[]]$a) { $o = & wsl.exe @a 2>&1 | Out-String; return ($o -replace "`0", '').Trim() }
+# runshore-linux-user: 'id -un' through wsl.exe can carry WSL warnings (for example the systemd
+# user-session notice for root); only the last line that looks like a Linux user name counts.
+function LinuxUser([string]$d) {
+  $names = @((Wsl @('-d', $d, '--', 'id', '-un')) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[a-z_][a-z0-9_-]*[$]?$' })
+  if ($names.Count -gt 0) { return $names[-1] } else { return '' }
+}
 function Finish([int]$code) {
   Write-Host ''; Write-Host "Log: $log"; Stop-Transcript | Out-Null
   try { Get-Content $log -Raw | Set-Clipboard; Write-Host 'Log copied to the clipboard.' } catch {}
@@ -153,7 +159,7 @@ if ($list -notcontains $Distro) {
 } else { Row PASS $Distro 'installed' }
 
 Cmd "wsl.exe -d $Distro -- id -un"
-$who = Wsl @('-d', $Distro, '--', 'id', '-un')
+$who = LinuxUser $Distro
 if ($who -eq 'root' -or -not $who) {
   Row TODO 'Linux user' 'not created yet'
   Write-Host ''
@@ -223,12 +229,31 @@ if (SetKey 'wsl2' 'vmIdleTimeout' '-1' $false) { $changed = $true }
 if (SetKey 'general' 'instanceIdleTimeout' '-1' $false) { $changed = $true }
 if (-not $changed) { Row PASS '.wslconfig' 'already set' }
 elseif ($CheckOnly) { Row TODO '.wslconfig' 'would be updated as below'; $lines | ForEach-Object { "    $_" } }
+elseif (-not (Ask 'Update the global .wslconfig now? This affects every WSL 2 distribution for this Windows user. Applying it will run wsl --shutdown and immediately stop ALL currently running WSL distributions. Save work in every WSL distro first.')) {
+  Row WARN '.wslconfig' 'not changed; approval declined and no WSL shutdown was performed'
+}
 else {
-  if (Test-Path $f) { Cmd "Copy-Item $f $f.bak-$ts"; Copy-Item $f "$f.bak-$ts" }
-  Cmd "write $f"; [IO.File]::WriteAllLines($f, $lines)
+  try {
+    if (Test-Path $f) {
+      $backup = "$f.bak-$ts"
+      if (Test-Path -LiteralPath $backup) { throw "Refusing to overwrite existing backup: $backup" }
+      Cmd "Copy-Item $f $backup"
+      Copy-Item -LiteralPath $f -Destination $backup -ErrorAction Stop
+    }
+    Cmd "write $f"
+    [IO.File]::WriteAllLines($f, $lines)
+  } catch {
+    Row FAIL '.wslconfig' "could not safely save the configuration: $($_.Exception.Message)"
+    Finish 1
+  }
   Write-Host '  --- after ---'; Get-Content $f | ForEach-Object { "    $_" }
-  Cmd 'wsl.exe --shutdown   (WSL reads .wslconfig when it starts)'; Wsl @('--shutdown') | Out-Null
-  Row OK '.wslconfig' 'updated'
+  Cmd 'wsl.exe --shutdown   (stops every running WSL distribution for this user)'
+  Wsl @('--shutdown') | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Row FAIL '.wslconfig' "configuration was written, but wsl --shutdown failed (exit $LASTEXITCODE); backup retained if one existed"
+    Finish 1
+  }
+  Row OK '.wslconfig' 'updated; all WSL distributions were shut down as explicitly approved'
 }
 
 # ---- 7. Logon task: start WSL, wait for RunShore, open Chrome
@@ -255,15 +280,78 @@ if ($ok) {
 '@
 $body = $body.Replace('__DISTRO__', $Distro)
 function Code($t) { ($t -split "`r?`n" | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') }) -join "`n" }
-$same = (Test-Path $ps1) -and ((Code (Get-Content $ps1 -Raw)) -eq (Code $body))
-if ($task -and $same) { Row PASS 'logon task' "in place ($ps1)" }
-elseif ($task) { Row INFO 'logon task' 'in place (its logon script differs; kept as it is)' }
-elseif ($CheckOnly) { Row TODO 'logon task' 'missing -- would be added' }
-else {
+function Get-RunShoreAccountKey([string]$name) {
+  if (-not $name) { return '' }
+  if ($name -match '^S-\d-') { return $name.ToUpperInvariant() }
+  try {
+    return ([System.Security.Principal.NTAccount]::new($name)).Translate([System.Security.Principal.SecurityIdentifier]).Value
+  } catch {
+    return $name.ToUpperInvariant()
+  }
+}
+function Get-RunShoreTaskIssues($candidate, [string]$scriptPath, [string]$expectedUser) {
+  $issues = New-Object System.Collections.Generic.List[string]
+  if (-not $candidate) { $issues.Add('scheduled task is missing'); return $issues }
+  if (-not $candidate.Enabled) { $issues.Add('scheduled task is disabled') }
+
+  if (@($candidate.Actions).Count -ne 1) {
+    $issues.Add('expected exactly one PowerShell action')
+  } else {
+    $action = @($candidate.Actions)[0]
+    if ([IO.Path]::GetFileName([string]$action.Execute) -ine 'powershell.exe') {
+      $issues.Add("unexpected task executable: $($action.Execute)")
+    }
+    $expectedArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPath`""
+    if ([string]::Compare(([string]$action.Arguments).Trim(), $expectedArgs, $true) -ne 0) {
+      $issues.Add('task arguments do not point to the expected RunShore logon script')
+    }
+  }
+
+  if (@($candidate.Triggers).Count -ne 1) {
+    $issues.Add('expected exactly one logon trigger')
+  } else {
+    $trigger = @($candidate.Triggers)[0]
+    $triggerClass = ''
+    try { $triggerClass = [string]$trigger.CimClass.CimClassName } catch {}
+    if ($triggerClass -notmatch 'LogonTrigger$') { $issues.Add("unexpected trigger type: $triggerClass") }
+    if ((Get-RunShoreAccountKey ([string]$trigger.UserId)) -ne (Get-RunShoreAccountKey $expectedUser)) {
+      $issues.Add("logon trigger user does not match $expectedUser")
+    }
+  }
+
+  $principal = $candidate.Principal
+  if ((Get-RunShoreAccountKey ([string]$principal.UserId)) -ne (Get-RunShoreAccountKey $expectedUser)) {
+    $issues.Add("task principal does not match $expectedUser")
+  }
+  if ([string]$principal.LogonType -notmatch 'Interactive') { $issues.Add("expected Interactive logon; found $($principal.LogonType)") }
+  if ([string]$principal.RunLevel -notmatch 'Limited') { $issues.Add("expected Limited run level; found $($principal.RunLevel)") }
+  return $issues
+}
+
+$same = (Test-Path -LiteralPath $ps1) -and ((Code (Get-Content -LiteralPath $ps1 -Raw)) -eq (Code $body))
+$who2 = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$RunShoreTaskValidationFailed = $false
+if ($task -and $same) {
+  $taskIssues = @(Get-RunShoreTaskIssues $task $ps1 $who2)
+  if ($taskIssues.Count -eq 0) {
+    Row PASS 'logon task' "verified for $who2 ($ps1)"
+  } elseif ($taskIssues.Count -eq 1 -and $taskIssues[0] -eq 'scheduled task is disabled') {
+    # runshore-task-disabled: the owner switched autostart off on purpose; respect it, do not block setup.
+    Row WARN 'logon task' "disabled by you -- left off (RunShore will not start at Windows logon; enable it in Task Scheduler to change)"
+  } else {
+    Row FAIL 'logon task' 'existing task configuration does not match the required RunShore settings; left unchanged'
+    $taskIssues | ForEach-Object { Write-Host "    - $_" }
+    $RunShoreTaskValidationFailed = $true
+  }
+} elseif ($task) {
+  Row FAIL 'logon task' 'existing task or its logon script differs from the required configuration; left unchanged for review'
+  $RunShoreTaskValidationFailed = $true
+} elseif ($CheckOnly) {
+  Row TODO 'logon task' 'missing -- would be added'
+} else {
   New-Item -ItemType Directory -Force -Path (Split-Path $ps1) | Out-Null
   Cmd "write $ps1"; Set-Content -Path $ps1 -Value $body -Encoding UTF8
-  $who2 = "$env:COMPUTERNAME\$env:USERNAME"
-  $arg  = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ps1`""
+  $arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ps1`""
   Cmd "Register-ScheduledTask 'RunShore WSL autostart' (at logon of $who2)"
   try {
     Register-ScheduledTask -TaskName 'RunShore WSL autostart' -Force -ErrorAction Stop `
@@ -271,8 +359,23 @@ else {
       -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $who2) `
       -Principal (New-ScheduledTaskPrincipal -UserId $who2 -LogonType Interactive -RunLevel Limited) `
       -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)) | Out-Null
-    Row OK 'logon task' 'added'
-  } catch { Row FAIL 'logon task' $_.Exception.Message }
+    $task = Get-ScheduledTask -TaskName 'RunShore WSL autostart' -ErrorAction Stop
+    $taskIssues = @(Get-RunShoreTaskIssues $task $ps1 $who2)
+    if ($taskIssues.Count -eq 0) {
+      Row OK 'logon task' "registered and verified for $who2"
+    } else {
+      Row FAIL 'logon task' 'registered, but the resulting task does not match the required configuration'
+      $taskIssues | ForEach-Object { Write-Host "    - $_" }
+      $RunShoreTaskValidationFailed = $true
+    }
+  } catch {
+    Row FAIL 'logon task' $_.Exception.Message
+    $RunShoreTaskValidationFailed = $true
+  }
+}
+if ($RunShoreTaskValidationFailed) {
+  Row FAIL 'Windows preparation' 'logon startup is not correctly configured; not reporting the PC as ready'
+  Finish 1
 }
 
 # ---- Next
