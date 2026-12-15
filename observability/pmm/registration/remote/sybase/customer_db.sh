@@ -111,7 +111,7 @@ val() { printf '%s\n' "$OUT" | sed -n "s/.*$1=//p" | head -1 | sed 's/[[:space:]
 VER="$(val RS_VERSION)"
 if [ -z "$VER" ]; then
   case "$OUT" in
-    *[Ll]ogin\ failed*|*[Aa]uthentication*|*"Login incorrect"*) fail "Login: $CDB_USER was refused (wrong password, or the login does not exist)";;
+    *[Ll]ogin\ failed*|*[Aa]uthentication*|*"Login incorrect"*) fail "Login: $CDB_USER was refused (wrong password, or the login does not exist)"; warn "If the customer changed this account's password, enter the new one in RunShore: Actions > Change password (stored in RunShore only; the customer's systems are not changed).";; # runshore-cdb-password-v1
     *) fail "Login failed: $(cdb_reason "$OUT")";;
   esac
   finish

@@ -169,7 +169,7 @@ if [ -z "$RSJ" ]; then
 elif [ "$(jget ok)" != True ]; then
   E="$(jget error)"
   case "$E" in
-    *[Aa]uthentication*) fail "Login: $CDB_USER was refused (wrong password, or the account is not in the admin database)";;
+    *[Aa]uthentication*) fail "Login: $CDB_USER was refused (wrong password, or the account is not in the admin database)"; warn "If the customer changed this account's password, enter the new one in RunShore: Actions > Change password (stored in RunShore only; the customer's systems are not changed).";; # runshore-cdb-password-v1
     *SSL*|*TLS*|*tls*|*ssl*|*handshake*|*"Server selection timed out"*) fail "TLS: no encrypted connection to $SQL_HOST:$CDB_PORT ($E). RunShore requires TLS: set net.tls.mode requireTLS (or preferTLS) with a certificate in mongod.conf.";;
     *) fail "Login failed: $E";;
   esac
