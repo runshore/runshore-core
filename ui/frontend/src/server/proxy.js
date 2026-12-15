@@ -1845,7 +1845,7 @@ app.get("/api/workloads/monitor/procs", async (req, res) => {
 // (runtime/evidence/reports/<scope>/<db>/<run>/report.json + ai.json) and the saved workload runs
 // (runtime/evidence/workload/...). Builds the data / asks for the AI assessment by running the
 // platform's own read-only scripts. Every input is checked against a fixed list or pattern.
-const WR_SCOPES = ["kubernetes", "aws", "azure", "gcp", "docker"];
+const WR_SCOPES = ["kubernetes", "aws", "azure", "gcp"];
 const WR_DBS = ["mysql", "postgres", "mongodb", "sybase"];
 const WR_RUN = /^\d{8}_\d{6}$/;
 const WR_IMG = /\.(png|jpe?g)$/i;
