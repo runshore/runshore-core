@@ -37,15 +37,26 @@ Document recovery and rollback steps.
 `featureCompatibilityVersion: unset`, "Unable to start up mongod due to missing featureCompatibilityVersion
 document", fassert 40652.
 
-**Cause (confirmed on Lima/K3s, 12 Dec 2026).** The FCV document (`admin.system.version`,
-`{_id: "featureCompatibilityVersion", version: "8.0"}`) is written only by replSetInitiate on the first
-member, or copied by initial sync on the others. The CR set `operationProfiling.mode: all` in the mongod
-configuration, so the profiler was on from the first start and wrote `admin.system.profile` before the
-replica set was initiated. A member restarted in that window (the VM was slow) then found a non-local
-database without FCV and refused to start. Evidence: both data directories held only
-`admin.system.profile` and `local.*`; no `local.system.replset`, no `local.oplog.rs`, no
-`admin.system.version`. Same mechanism as MongoDB SERVER-31843 (data-bearing, Won't Fix) and
-SERVER-107474 (arbiters, Works as Designed). Not disk corruption, not OOM, not a version bug.
+**Leading hypothesis (unconfirmed).** The Percona custom resource
+included `operationProfiling.mode: all`. The original data-directory catalogue
+inspection found `admin.system.profile` and several `local.*` collections, but
+did not find `local.system.replset`, `local.oplog.rs`, or the FCV document in
+`admin.system.version`.
+
+These observations establish the configured profiling mode and the metadata
+state found during the investigation. They do not establish the order in which
+the collections were created. One possible explanation is that startup
+profiling created `admin.system.profile` before replica-set initiation and FCV
+establishment, followed by a member restart while FCV was still unset. The
+available evidence does not prove this event sequence or establish profiling
+as the cause of the missing FCV document.
+
+Slow VM startup or resource pressure may have contributed, but this is also
+unproven. SERVER-31843 and SERVER-107474 are related MongoDB issue references;
+they do not prove that the same mechanism caused this incident. The
+investigation found no direct evidence establishing WiredTiger corruption,
+OOM, or a MongoDB version defect as the cause, but these possibilities have
+not been conclusively excluded.
 
 **How to recognise it.** On the PV, `strings _mdb_catalog.wt` shows `admin.system.profile` but no
 `local.system.replset`. Tool: `tools/runshore-mongodb-fcv-evidence.sh` (read-only).
