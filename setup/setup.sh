@@ -144,22 +144,19 @@ DBPLAT_SETUP_RESULT="$SETUP_RESULT" "$SCRIPT_DIR/bin/setup_tui" || rc=$?
 CHOSEN_SCOPE="$(tr -d '[:space:]' < "$SETUP_RESULT" 2>/dev/null || true)"
 rm -f "$SETUP_RESULT"
 # >>> runshore-selected-environment-tools >>>
-# Install database utilities for every RunShore environment, and only the cloud
-# provider tools selected by the customer in the setup menu.
+# Install database utilities and the cloud tools (Terraform, AWS, Azure, GCP CLIs) for every
+# RunShore environment, so a cloud scope can be selected at any time.
 if [[ $rc -eq 0 && "$OS_NAME" == Linux ]]; then
-    INSTALL_GROUPS="clients"
+    INSTALL_GROUPS="clients,terraform,aws,azure,gcp"   # cloud tools are installed for every customer (all scopes stay selectable)
     PROVIDER_CLI=""
     case "$CHOSEN_SCOPE" in
         aws)
-            INSTALL_GROUPS="clients,terraform,aws"
             PROVIDER_CLI="aws"
             ;;
         azure)
-            INSTALL_GROUPS="clients,terraform,azure"
             PROVIDER_CLI="az"
             ;;
         gcp)
-            INSTALL_GROUPS="clients,terraform,gcp"
             PROVIDER_CLI="gcloud"
             ;;
     esac
@@ -183,6 +180,13 @@ if [[ $rc -eq 0 && "$OS_NAME" == Linux ]]; then
         command -v terraform >/dev/null 2>&1 \
             || fail "Terraform is missing after selected-provider installation"
     fi
+    # The other cloud tools are installed too; a gap here is reported, not fatal, for scopes not in use.
+    missing_cloud_tools=()
+    for tool in terraform aws az gcloud gke-gcloud-auth-plugin; do
+        command -v "$tool" >/dev/null 2>&1 || missing_cloud_tools+=("$tool")
+    done
+    [[ ${#missing_cloud_tools[@]} -eq 0 ]] \
+        || printf '[WARN] cloud tools still missing: %s (see ~/dbplat-install.log)\n' "${missing_cloud_tools[*]}"
 fi
 # <<< runshore-selected-environment-tools <<<
 

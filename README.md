@@ -94,8 +94,8 @@ A **release proof** copies the repository without development tooling, rebuilds 
 RunShore uses one local Kubernetes runtime across all three customer platforms:
 **K3s + containerd on Ubuntu 24.04**. macOS runs that Ubuntu guest in Lima;
 Linux runs it natively; Windows runs it in WSL 2. Docker Desktop and Minikube
-are not installed by the customer setup. Cloud tooling is installed only when
-a cloud scope is selected.
+are not installed by the customer setup. Terraform and the AWS, Azure and GCP
+CLIs are installed by default so every cloud scope is available.
 
 ### macOS
 
@@ -136,8 +136,8 @@ must end with `RESULT: PASS`:
 
 ### Optional profiles
 
-The default install does not install cloud CLIs or database clients. Selecting
-AWS, Azure or GCP in setup installs the cloud tooling profile. PostgreSQL,
+The default install includes Terraform and the AWS, Azure and GCP CLIs, so a
+cloud scope can be selected at any time. PostgreSQL,
 MySQL, MongoDB and Java clients can be installed separately with
 `bash scripts/install/install_prereqs_linux.sh --only clients`. Script
 utilities are included in the default profile. A browser is not installed on
