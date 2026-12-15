@@ -31,7 +31,7 @@ ACTION="${1:-status}"; APP="${2:-all}"
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 DEMOS="${DEMOS:-$HOME/runshore-demos}"   # old location, still searched
 APPS="$(cd "$(dirname "$0")" && pwd)"     # apps: where the apps live (moved here 5 Nov)
-CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
+CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo k3s)}"
 ST="$HOME/.runshore-apps"; mkdir -p "$ST"
 RPT="$APPS/runtime/reports"; mkdir -p "$RPT"   # reports stay in the repo (git-ignored), not ~/Downloads
 OUT="$RPT/runshore_apps_${ACTION}_$(date +%Y%m%d_%H%M%S).txt"

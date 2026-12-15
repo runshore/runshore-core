@@ -64,7 +64,7 @@ DB_RELAY="$REPO_DIR/platform/lib/db_relay.sh"
 # RunShore service settings. Keep these values together for easy maintenance.
 # ---------------------------------------------------------------------------
 
-KUBE_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo k3s)}"
 POSTGRES_NAMESPACE="postgres"
 POSTGRES_CLUSTER="platform-postgres"
 POSTGRES_PRIMARY_SELECTOR="cnpg.io/cluster=$POSTGRES_CLUSTER,role=primary"

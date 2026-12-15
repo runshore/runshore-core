@@ -33,8 +33,8 @@ if [ "$ACTION" = unregister ]; then
   nr_state_remove; finish
 fi
 nr_net_check
-show "minikube image ls | grep $IMG   (the collector image DEMO's Sybase registration builds)"
-if command -v minikube >/dev/null 2>&1 && minikube image ls 2>/dev/null | grep -Fq "$IMG"; then pass "collector image $IMG is in the cluster"
+show "sudo k3s ctr -n k8s.io images ls -q | grep $IMG   (the collector image DEMO's Sybase registration builds)"
+if sudo -n k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -Fq "$IMG"; then pass "collector image $IMG is in the cluster"
 else fail "collector image $IMG is not in the cluster. Register DEMO's Sybase with New Relic once (it builds the image), then try again."; fi
 [ "$ACTION" = test ] && finish
 [ "$FAILS" -eq 0 ] || finish

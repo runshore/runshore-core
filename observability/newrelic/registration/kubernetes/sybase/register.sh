@@ -45,10 +45,11 @@ SYBASE_HOST="${SYBASE_HOST:-${SYBASE_SERVICE}.${SYBASE_NAMESPACE}.svc.cluster.lo
 NEWRELIC_NAMESPACE="${NEWRELIC_NAMESPACE:-newrelic}"
 NRI_DB_DEPLOYMENT="${NRI_DB_DEPLOYMENT:-newrelic-sybase-nridb}"
 NRI_DB_IMAGE="${NRI_DB_IMAGE:-nri-db-sybase:local}"
+NRI_DB_REF="docker.io/library/${NRI_DB_IMAGE}"   # the name K3s containerd gives this image (pod spec keeps ${NRI_DB_IMAGE})
 NRI_DB_ENV_SECRET="${NRI_DB_ENV_SECRET:-newrelic-sybase-nridb-env}"
 NRI_DB_CONFIG_SECRET="${NRI_DB_CONFIG_SECRET:-newrelic-sybase-nridb-config}"
 
-SOURCE_BUILD_DIR="${ROOT_DIR}/observability/newrelic/registration/docker/sybase/nri-db-build"
+SOURCE_BUILD_DIR="${ROOT_DIR}/observability/newrelic/registration/kubernetes/sybase/nri-db-build"
 
 STATE_DIR="${ROOT_DIR}/runtime/state/newrelic-registration"
 
@@ -73,13 +74,20 @@ cleanup() {
     rm -f \
         "${MONITOR_PASSWORD_FILE}.tmp" \
         "${ENCRYPTION_PASSWORD_FILE}.tmp" \
-        "${PLUGIN_CONFIG_FILE}.tmp"
+        "${PLUGIN_CONFIG_FILE}.tmp" \
+        "${REG_CONF:-}"
 }
 trap cleanup EXIT
 
+# RunShore containerd edition: Podman builds and tests the image, K3s containerd runs it (no Docker, no minikube).
+REG_CONF="$(mktemp)"
+printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permissive"\n' > "${REG_CONF}"
+podman_run() { sudo -n env CONTAINERS_REGISTRIES_CONF="${REG_CONF}" podman "$@"; }
+
 require_command kubectl
-require_command docker
-require_command minikube
+require_command podman
+require_command k3s
+require_command sudo
 require_command openssl
 require_command python3
 require_command grep
@@ -311,20 +319,20 @@ PY
 
 log "Building ${NRI_DB_IMAGE}"
 
-docker build \
+podman_run build \
     --file "${DOCKERFILE}" \
-    --tag "${NRI_DB_IMAGE}" \
+    --tag "${NRI_DB_REF}" \
     "${BUILD_DIR}"
 
 log "Validating FINEST logging inside built image"
 
-docker run --rm --entrypoint /bin/sh "${NRI_DB_IMAGE}" -c '
+podman_run run --rm --entrypoint /bin/sh "${NRI_DB_REF}" -c '
     test -s /app/nri-db/config/logging.properties &&
     grep -Eq "^[[:space:]]*com\\.newrelic\\.infra\\.db\\.level[[:space:]]*=[[:space:]]*FINEST[[:space:]]*$" \
         /app/nri-db/config/logging.properties
 ' || die "Built image does not contain active FINEST logging"
 
-docker run --rm --entrypoint /bin/sh "${NRI_DB_IMAGE}" -c '
+podman_run run --rm --entrypoint /bin/sh "${NRI_DB_REF}" -c '
     test -x /app/nri-db/bin/nri-db &&
     test -x /app/nri-db/bin/encrypt-password &&
     test -s /app/nri-db/lib/jconn42.jar &&
@@ -332,11 +340,15 @@ docker run --rm --entrypoint /bin/sh "${NRI_DB_IMAGE}" -c '
     test -s /app/nri-db/config/logging.properties
 ' || die "Built image failed runtime validation"
 
-log "Loading image into Minikube"
-minikube image load "${NRI_DB_IMAGE}"
+log "Loading image into K3s containerd"
+_IMG_DIR="$(mktemp -d)"
+podman_run save -o "${_IMG_DIR}/nri-db.tar" "${NRI_DB_REF}" || die "Could not save the image with Podman"
+sudo -n k3s ctr -n k8s.io images import "${_IMG_DIR}/nri-db.tar" >/dev/null || die "Image import into K3s containerd failed"
+rm -rf "${_IMG_DIR}"
 
-minikube image ls | grep -Fq "${NRI_DB_IMAGE}" ||
-    die "Image was not loaded into Minikube"
+_IMGS="$(sudo -n k3s ctr -n k8s.io images ls -q)"
+grep -Fq "${NRI_DB_REF}" <<<"${_IMGS}" ||
+    die "Image was not loaded into K3s containerd"
 
 log "Encrypting Sybase monitoring password"
 
@@ -345,9 +357,9 @@ log "Encrypting Sybase monitoring password"
 # was being captured whole and written into plugin.json as a single
 # malformed password field. Now extracts only the ENC(...) line.
 ENCRYPTED_PASSWORD="$(
-    docker run --rm \
+    podman_run run --rm \
         -e "NRIDB_ENCRYPTION_PASSWORD=${ENCRYPTION_PASSWORD}" \
-        "${NRI_DB_IMAGE}" \
+        "${NRI_DB_REF}" \
         /app/nri-db/bin/encrypt-password \
         "${MONITOR_PASSWORD}" |
         grep -E '^ENC\(.*\)$'

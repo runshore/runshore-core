@@ -32,7 +32,7 @@ set -uo pipefail
 APPS="$(cd "$(dirname "$0")" && pwd)"            # apps (this script lives there)
 REPO="$(cd "$APPS/.." && pwd)"
 LAUNCHER="$APPS/runshore_apps.sh"
-CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
+CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo k3s)}"
 WANT="${1:-all}"
 TS="$(date +%Y%m%d_%H%M%S)"
 RPT="$APPS/runtime/reports"

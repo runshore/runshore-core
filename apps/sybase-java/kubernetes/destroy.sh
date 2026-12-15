@@ -12,7 +12,7 @@ STORAGE_MANIFEST="${SCRIPT_DIR}/sybase-app-storage.yaml"
 
 # Default to Minikube, but permit an explicit Kubernetes context/profile override.
 KUBECTL_BIN="${KUBECTL_BIN:-kubectl}"
-KUBE_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo k3s)}"
 MINIKUBE_BIN="${MINIKUBE_BIN:-minikube}"
 MINIKUBE_PROFILE="${MINIKUBE_PROFILE:-minikube}"
 # runshore-node-exec: run a command on the cluster node: minikube -> minikube ssh; k3s -> this machine is the node

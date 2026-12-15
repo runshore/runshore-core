@@ -32,7 +32,7 @@ WP_DIR="$APPS/wordpress/application"
 LAUNCHER="$APPS/runshore_apps.sh"
 KEEPER="$REPO/platform/lib/keep_forwarding.sh"
 
-CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo minikube)}"
+CTX="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo k3s)}"
 NAMESPACE="mysql"
 MYSQL_SERVICE="pxc-db-haproxy"
 MYSQL_SECRET="pxc-db-secrets"

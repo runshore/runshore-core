@@ -20,7 +20,7 @@ fi
 #   customer-order-assessment
 #
 # Supported Kubernetes scopes:
-#   kubernetes -> local Kubernetes / Minikube
+#   kubernetes -> local Kubernetes (K3s)
 #   aws        -> EKS
 #   azure      -> AKS
 #   gcp        -> GKE
@@ -336,22 +336,17 @@ echo "[INFO] Kubernetes context: ${CURRENT_CONTEXT}"
 case "${SCOPE}" in
 
     kubernetes)
-        if [[ "${CURRENT_CONTEXT}" == "minikube" ]] || \
-           [[ "${CURRENT_CONTEXT}" == minikube-* ]]
+        if [[ "${CURRENT_CONTEXT}" == "k3s" ]] || \
+           [[ "${CURRENT_CONTEXT}" == k3s-* ]]
         then
-            command -v minikube >/dev/null 2>&1 || {
-                echo "[FAIL] Minikube context detected but minikube CLI is unavailable."
+            kubectl get --raw /readyz >/dev/null 2>&1 || {
+                echo "[FAIL] The K3s Kubernetes API is not reachable (context: ${CURRENT_CONTEXT})."
                 exit 1
             }
 
-            minikube status >/dev/null 2>&1 || {
-                echo "[FAIL] Minikube is not running."
-                exit 1
-            }
-
-            echo "[PASS] Minikube is running."
+            echo "[PASS] K3s Kubernetes API is reachable."
         else
-            echo "[FAIL] SCOPE=kubernetes requires a Minikube Kubernetes context."
+            echo "[FAIL] SCOPE=kubernetes requires the K3s Kubernetes context."
             echo "[FAIL] Current context: ${CURRENT_CONTEXT}"
             exit 1
         fi

@@ -48,29 +48,16 @@ skip_validate_if_not_deployed() {
             names="${out}"
             where="region ${p}"
             ;;
-        minikube|kubernetes)
-            label="KUBERNETES"; kind="minikube cluster"
-            p="${MINIKUBE_PROFILE:-minikube}"
-            where="profile ${p}"
-            if ! command -v minikube >/dev/null 2>&1; then
-                names=""; where="this computer (minikube not installed)"
-            else
-                local mrc=0; out="$(minikube status -p "${p}" 2>&1)" || mrc=$?
-                if [[ ${mrc} -eq 0 ]]; then
-                    echo "[INFO] minikube profile ${p} is running -- validating"; return 0
-                elif grep -qiE 'not found|does not exist' <<<"${out}"; then
-                    names=""
-                elif grep -qiE 'Stopped|Nonexistent' <<<"${out}"; then
-                    echo "=================================================="
-                    echo " KUBERNETES not running -- nothing to validate"
-                    echo "=================================================="
-                    echo " Minikube profile ${p} exists but is stopped."
-                    echo " Deploy (or start) KUBERNETES first, then press VALIDATE."
-                    exit 0
-                else
-                    echo "[INFO] could not read minikube status -- running full validation"; return 0
-                fi
+        kubernetes)
+            if command -v kubectl >/dev/null 2>&1 && kubectl get --raw /readyz >/dev/null 2>&1; then
+                echo "[INFO] Kubernetes API is reachable -- validating"; return 0
             fi
+            echo "=================================================="
+            echo " KUBERNETES not running -- nothing to validate"
+            echo "=================================================="
+            echo " The Kubernetes API is not reachable (is K3s running?)."
+            echo " Deploy (or start) KUBERNETES first, then press VALIDATE."
+            exit 0
             ;;
         *)
             return 0 ;;

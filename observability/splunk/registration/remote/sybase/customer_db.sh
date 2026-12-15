@@ -12,11 +12,16 @@ ENGINE=sybase
 IMG="${ASE_COLLECTOR_IMAGE:-runshore-ase-collector:1}"
 CDIR="$R/observability/splunk/registration/remote/sybase/collector"
 sp_begin "RunShore ASE collector (tsql)"
-show "minikube image ls | grep $IMG"
-if minikube image ls 2>/dev/null | grep -Fq "$IMG"; then pass "collector image $IMG is in the cluster"
+show "sudo k3s ctr -n k8s.io images ls -q | grep $IMG"
+if sudo -n k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -Fq "$IMG"; then pass "collector image $IMG is in the cluster"
 else
-  show "minikube image build -t $IMG $CDIR   (alpine + freetds + curl; once)"
-  minikube image build -t "$IMG" "$CDIR" >/dev/null 2>&1 && pass "collector image $IMG built" || { fail "could not build the collector image $IMG"; finish; }
+  show "podman build + import into k3s containerd: $IMG   (alpine + freetds + curl; once)"
+  _T="$(mktemp -d)"
+  printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permissive"\n' > "$_T/registries.conf"
+  if sudo -n env CONTAINERS_REGISTRIES_CONF="$_T/registries.conf" podman build -q -t "docker.io/library/$IMG" "$CDIR" >/dev/null 2>&1 \
+     && sudo -n podman save -o "$_T/img.tar" "docker.io/library/$IMG" >/dev/null 2>&1 \
+     && sudo -n k3s ctr -n k8s.io images import "$_T/img.tar" >/dev/null 2>&1; then rm -rf "$_T"; pass "collector image $IMG built"
+  else rm -rf "$_T"; fail "could not build the collector image $IMG"; finish; fi
 fi
 sp_ensure_index; sp_ensure_token; sp_secret
 SCRIPT="$(sed 's/^/    /' "$CDIR/ase_collector.sh")"

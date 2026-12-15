@@ -10,7 +10,7 @@ set -Eeuo pipefail
 #   by the Sybase migration-source platform.
 #
 # Responsibilities:
-#   - Validate Kubernetes / Minikube availability
+#   - Validate Kubernetes (K3s) availability
 #   - Validate Sybase Deployment and Pod readiness
 #   - Validate required PVCs
 #   - Validate required PVC mount points
@@ -493,30 +493,6 @@ CURRENT_CONTEXT="$(
 )"
 
 echo "[INFO] Kubernetes context: ${CURRENT_CONTEXT}"
-
-if [[ "${CURRENT_CONTEXT}" == "minikube" ]] || \
-   [[ "${CURRENT_CONTEXT}" == minikube-* ]]
-then
-    command -v minikube >/dev/null 2>&1 || {
-        echo "[FAIL] Minikube context detected but minikube CLI is unavailable."
-        exit 1
-    }
-
-    MINIKUBE_STATUS="$(
-        minikube status \
-            --format='{{.Host}}' \
-            2>/dev/null || true
-    )"
-
-    if [[ "${MINIKUBE_STATUS}" != "Running" ]]
-    then
-        echo "[FAIL] Minikube is not running."
-        echo "       Current state: ${MINIKUBE_STATUS:-unknown}"
-        exit 1
-    fi
-
-    echo "[PASS] Minikube is running."
-fi
 
 echo "[PASS] Kubernetes API available."
 

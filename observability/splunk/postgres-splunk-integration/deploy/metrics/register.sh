@@ -7,7 +7,7 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../../../../.." && pwd)"
 
 cd "${ROOT_DIR}"
 
-KUBE_CONTEXT="${KUBE_CONTEXT:-minikube}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-k3s}"
 
 POSTGRES_NAMESPACE="${POSTGRES_NAMESPACE:-postgres}"
 SPLUNK_NAMESPACE="${SPLUNK_NAMESPACE:-splunk}"
