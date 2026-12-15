@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""setup-django-postgres.py -- Django demo app on the RunShore PostgreSQL (local minikube scope).
+"""setup-django-postgres.py -- Django demo app on the RunShore PostgreSQL (local k3s scope).
 
 Same steps as setup-django-postgres.sh. Safe to run again: it only creates what is missing,
 then makes sure the database link and the app are running.
@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = Path(os.environ.get("REPO", HERE.parents[2]))
-CTX = os.environ.get("KUBE_CONTEXT", "minikube")
+CTX = os.environ.get("KUBE_CONTEXT", "k3s")
 NS = "postgres"
 CLUSTER = "platform-postgres"
 DB_PORT = 5433
