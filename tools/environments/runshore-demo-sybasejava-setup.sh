@@ -5,7 +5,7 @@
 # with version 1's own scripts, unchanged.
 #
 # Version 1's apps/sybase-java/setup-sybase-java.sh needs the SAP jConnect driver at
-#   observability/newrelic/registration/docker/sybase/nri-db-build/jconn42.jar
+#   observability/newrelic/registration/kubernetes/sybase/nri-db-build/jconn42.jar
 # That file is git-ignored and is not in this repository. It ships inside SAP ASE: this script takes it
 # from version 1's saved ASE image on this Mac (software/sybase/images/sybase-ase-installed.tar,
 # opt/sap/jConnect-16_1/classes/jconn42.jar) -- the same driver the laptop's customer site uses.
@@ -22,7 +22,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 IMAGE="$REPO/software/sybase/images/sybase-ase-installed.tar"
 LAYER=blobs/sha256/c4629a248b63f8f7b43aeff5d7f73b75d16031e2284200991aa841b676606407
 JC_IN_LAYER=opt/sap/jConnect-16_1/classes/jconn42.jar; JC_SIZE=2176718
-JC_V1="$REPO/observability/newrelic/registration/docker/sybase/nri-db-build/jconn42.jar"
+JC_V1="$REPO/observability/newrelic/registration/kubernetes/sybase/nri-db-build/jconn42.jar"
 TS="$(date +%Y%m%d-%H%M%S)"; LOG="$REPO/logs/environments/demo-sybasejava-setup-$TS.log"; mkdir -p "$(dirname "$LOG")"
 exec > >(tee "$LOG") 2>&1
 step() { echo; echo "=== $* ==="; }

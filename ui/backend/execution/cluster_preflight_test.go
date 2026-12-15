@@ -21,7 +21,7 @@ func TestClusterPreflightWrapsKubernetesActions(t *testing.T) {
 
 func TestClusterPreflightLeavesOthersAlone(t *testing.T) {
 	for _, s := range []string{
-		"platform/local/minikube/deploy.sh",
+		"platform/local/k3s/deploy.sh",
 		"SCOPE=kubernetes db-platform/mysql/deploy/kubernetes/recover_cluster.sh",
 		"bash observability/pmm/deploy/docker/validate.sh",
 		"bash platform/lib/cluster_preflight.sh 'x/kubernetes/y'",

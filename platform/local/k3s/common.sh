@@ -7,7 +7,7 @@
 ###############################################################################
 K3S_CONTEXT="${KUBE_CONTEXT:-k3s}"
 K3S_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-LIFECYCLE="${K3S_ROOT}/platform/local/minikube/databases_lifecycle.sh"   # generic: works on any context
+LIFECYCLE="${K3S_ROOT}/platform/local/k3s/databases_lifecycle.sh"   # generic: works on any context
 
 # sudo without a password prompt: the platform runs these from the UI (no terminal).
 k3s_sudo() {

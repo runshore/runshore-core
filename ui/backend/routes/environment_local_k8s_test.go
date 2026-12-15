@@ -10,8 +10,8 @@ import (
 func TestLocalKubernetesDirectory(t *testing.T) {
 	cases := map[string]string{
 		"linux":   "platform/local/k3s",
-		"darwin":  "platform/local/minikube",
-		"windows": "platform/local/minikube",
+		"darwin":  "platform/local/k3s",
+		"windows": "platform/local/k3s",
 	}
 	for goos, want := range cases {
 		if got := localKubernetesDirectory(goos); got != want {

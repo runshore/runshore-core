@@ -12,13 +12,7 @@ import (
 
 // RegisterRegistration wires observability registration lifecycle endpoints.
 //
-// Docker:
-//
-//	/api/v1/registration/register/:database/:tool
-//	/api/v1/registration/unregister/:database/:tool
-//	/api/v1/registration/validate/:database/:tool
-//
-// Kubernetes:
+// Kubernetes (the Docker routes were removed with the Docker edition):
 //
 //	/api/v1/registration/register/:database/:tool/kubernetes
 //	/api/v1/registration/unregister/:database/:tool/kubernetes
@@ -33,40 +27,6 @@ import (
 // is handled outside this route.
 func RegisterRegistration(r *gin.Engine) {
 	reg := r.Group("/api/v1/registration")
-
-	///////////////////////////////////////////////////////////////////////////
-	// Docker register
-	///////////////////////////////////////////////////////////////////////////
-
-	reg.POST("/register/:database/:tool", func(c *gin.Context) {
-		dbName := platform.NormalizeDB(c.Param("database"))
-		tool := strings.ToLower(c.Param("tool"))
-
-		if !validRegistrationTarget(dbName, tool) {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "unknown database or observability tool",
-			})
-			return
-		}
-
-		scriptPath :=
-			"observability/" +
-				tool +
-				"/registration/docker/" +
-				dbName +
-				"/register.sh"
-
-		lifecycle.Execute(
-			c,
-			lifecycle.LifecycleRequest{
-				Platform:    tool,
-				Action:      "register",
-				Environment: "local",
-				Target:      "docker",
-			},
-			guardedRegisterCommand(dbName, tool, "bash "+scriptPath, dockerDatabaseAbsent), // dbplat-register-requires-db
-		)
-	})
 
 	///////////////////////////////////////////////////////////////////////////
 	// Kubernetes register
@@ -124,40 +84,6 @@ func RegisterRegistration(r *gin.Engine) {
 	})
 
 	///////////////////////////////////////////////////////////////////////////
-	// Docker unregister
-	///////////////////////////////////////////////////////////////////////////
-
-	reg.POST("/unregister/:database/:tool", func(c *gin.Context) {
-		dbName := platform.NormalizeDB(c.Param("database"))
-		tool := strings.ToLower(c.Param("tool"))
-
-		if !validRegistrationTarget(dbName, tool) {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "unknown database or observability tool",
-			})
-			return
-		}
-
-		scriptPath :=
-			"observability/" +
-				tool +
-				"/registration/docker/" +
-				dbName +
-				"/unregister.sh"
-
-		lifecycle.Execute(
-			c,
-			lifecycle.LifecycleRequest{
-				Platform:    tool,
-				Action:      "unregister",
-				Environment: "local",
-				Target:      "docker",
-			},
-			"bash "+scriptPath,
-		)
-	})
-
-	///////////////////////////////////////////////////////////////////////////
 	// Kubernetes unregister
 	///////////////////////////////////////////////////////////////////////////
 
@@ -191,40 +117,6 @@ func RegisterRegistration(r *gin.Engine) {
 				Action:      "unregister",
 				Environment: "cloud",
 				Target:      "kubernetes",
-			},
-			"bash "+scriptPath,
-		)
-	})
-
-	///////////////////////////////////////////////////////////////////////////
-	// Docker validate
-	///////////////////////////////////////////////////////////////////////////
-
-	reg.POST("/validate/:database/:tool", func(c *gin.Context) {
-		dbName := platform.NormalizeDB(c.Param("database"))
-		tool := strings.ToLower(c.Param("tool"))
-
-		if !validRegistrationTarget(dbName, tool) {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "unknown database or observability tool",
-			})
-			return
-		}
-
-		scriptPath :=
-			"observability/" +
-				tool +
-				"/registration/docker/" +
-				dbName +
-				"/validate.sh"
-
-		lifecycle.Execute(
-			c,
-			lifecycle.LifecycleRequest{
-				Platform:    tool,
-				Action:      "validate",
-				Environment: "local",
-				Target:      "docker",
 			},
 			"bash "+scriptPath,
 		)

@@ -11,13 +11,13 @@ import "strings"
 // inside the action ("MySQL namespace not found"). Other scopes pass straight
 // through (the script exits 0).
 //
-// Not wrapped: KUBERNETES DEPLOY (platform/local/minikube/ -- it starts the
+// Not wrapped: KUBERNETES DEPLOY (platform/local/k3s/ -- it starts the
 // cluster) and RECOVER (recover_cluster.sh -- it has its own "not running" check).
 func withClusterPreflight(script string) string {
 	if !strings.Contains(script, "/kubernetes/") {
 		return script
 	}
-	for _, skip := range []string{"platform/local/minikube/", "recover_cluster.sh", "cluster_preflight.sh"} {
+	for _, skip := range []string{"platform/local/k3s/", "recover_cluster.sh", "cluster_preflight.sh"} {
 		if strings.Contains(script, skip) {
 			return script
 		}

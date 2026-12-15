@@ -188,9 +188,6 @@ func environmentScript(provider model.Provider, action string) (string, error) {
 	var directory string
 
 	switch provider {
-	case model.ProviderDocker:
-		directory = "platform/local/docker"
-
 	case model.ProviderKubernetes:
 		directory = localKubernetesDirectory(runtime.GOOS)
 
@@ -266,11 +263,9 @@ func runCloudEnvironment(action, providerKey string, c *gin.Context) {
 	execution.RunScriptAsync(command, c)
 }
 
-// localKubernetesDirectory: the local Kubernetes scope is minikube on macOS and
-// k3s (containerd) on Linux / WSL 2 -- same actions, same contract.
+// localKubernetesDirectory: the local Kubernetes scope is k3s (containerd) on Linux,
+// WSL 2 and the macOS Lima guest. minikube was removed with the Docker edition,
+// so every OS maps to k3s (goos is kept so callers and tests are unchanged).
 func localKubernetesDirectory(goos string) string {
-	if goos == "linux" {
-		return "platform/local/k3s"
-	}
-	return "platform/local/minikube"
+	return "platform/local/k3s"
 }

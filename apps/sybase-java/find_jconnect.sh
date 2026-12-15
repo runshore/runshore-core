@@ -9,7 +9,7 @@
 # Client installation (jConnect-16_1/classes/jconn42.jar); the SAP Software Download Center is
 # https://support.sap.com/software.html. Looked for, in this order:
 #   1. SYBASE_JCONNECT_JAR (environment, or shared/secrets/runtime/secrets.env)
-#   2. the git-ignored copy observability/newrelic/registration/docker/sybase/nri-db-build/jconn42.jar
+#   2. the git-ignored copy observability/newrelic/registration/kubernetes/sybase/nri-db-build/jconn42.jar
 #   3. SAP Open Client / ASE installed on this machine: $SYBASE, /opt/sap, /opt/sybase
 #   4. the RunShore Sybase pod -- built from the customer's own ASE installer, so it has jConnect
 #      (skipped with FIND_JCONNECT_NO_CLUSTER=1)
@@ -18,7 +18,7 @@
 ###############################################################################
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CACHE="$ROOT/observability/newrelic/registration/docker/sybase/nri-db-build/jconn42.jar"
+CACHE="$ROOT/observability/newrelic/registration/kubernetes/sybase/nri-db-build/jconn42.jar"
 SAP_URL="https://support.sap.com/software.html"
 say() { echo "[jconnect] $*" >&2; }
 

@@ -165,14 +165,9 @@ func observabilityDestroyCommand(tool, scope, destroyCmd string) (string, string
 // guardUnregisterScript: the UNREGISTER script the REGISTRATION panel runs.
 // Replaceable in tests.
 var guardUnregisterScript = func(tool, db, scope string) (string, bool) {
-	var p string
-	if scope == "docker" {
-		p = fmt.Sprintf("observability/%s/registration/docker/%s/unregister.sh", tool, db)
-	} else {
-		var ok bool
-		if p, ok = kubernetesUnregistrationScripts[tool+":"+db]; !ok {
-			return "", false
-		}
+	p, ok := kubernetesUnregistrationScripts[tool+":"+db]
+	if !ok {
+		return "", false
 	}
 	exists, err := repositoryScriptExists(p)
 	return p, err == nil && exists

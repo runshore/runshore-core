@@ -41,7 +41,7 @@ type checklistEnv struct {
 }
 
 const (
-	jconnRepoPath  = "observability/newrelic/registration/docker/sybase/nri-db-build/jconn42.jar"
+	jconnRepoPath  = "observability/newrelic/registration/kubernetes/sybase/nri-db-build/jconn42.jar"
 	jconnMavenPath = ".m2/repository/com/sybase/jconn42/16.1/jconn42-16.1.jar"
 )
 
