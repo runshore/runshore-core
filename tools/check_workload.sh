@@ -21,14 +21,15 @@ SCOPE="$(
         "${ROOT_DIR}/runtime/state/scope.json"
 )"
 
-SCOPE="${SCOPE:-docker}"
+SCOPE="${SCOPE:-unset}"   # runshore-containerd-no-docker: no silent default
 
 case "${DATABASE}" in
 
     mongodb)
         case "${SCOPE}" in
             docker)
-                exec "${ROOT_DIR}/db-platform/mongodb/workload/docker/evidence.sh"
+                echo "[ERROR] MongoDB workload scope 'docker' is not supported in the RunShore containerd edition (supported: kubernetes, aws, azure, gcp; Docker lives in runshore-v2)."
+                exit 1
                 ;;
             kubernetes)
                 if [[ -x "${ROOT_DIR}/db-platform/mongodb/workload/kubernetes/evidence.sh" ]]; then
@@ -48,7 +49,8 @@ case "${DATABASE}" in
     postgres|postgresql)
         case "${SCOPE}" in
             docker)
-                exec "${ROOT_DIR}/db-platform/postgres/workload/docker/evidence.sh"
+                echo "[ERROR] PostgreSQL workload scope 'docker' is not supported in the RunShore containerd edition (supported: kubernetes, aws, azure, gcp; Docker lives in runshore-v2)."
+                exit 1
                 ;;
             kubernetes)
                 if [[ -x "${ROOT_DIR}/db-platform/postgres/workload/kubernetes/evidence.sh" ]]; then
@@ -68,11 +70,7 @@ case "${DATABASE}" in
     mysql)
         case "${SCOPE}" in
             docker)
-                if [[ -x "${ROOT_DIR}/db-platform/mysql/workload/docker/evidence.sh" ]]; then
-                    exec "${ROOT_DIR}/db-platform/mysql/workload/docker/evidence.sh"
-                fi
-
-                echo "[ERROR] MySQL Docker workload evidence is not implemented."
+                echo "[ERROR] MySQL workload scope 'docker' is not supported in the RunShore containerd edition (supported: kubernetes, aws, azure, gcp; Docker lives in runshore-v2)."
                 exit 1
                 ;;
             kubernetes)

@@ -3,16 +3,16 @@
 #
 # Source this from any script that needs to know which cluster it's
 # talking to. Requires the caller to have already set SCOPE (one of:
-# docker, kubernetes, aws, azure, gcp) as an environment variable
+# kubernetes, aws, azure, gcp) as an environment variable
 # BEFORE sourcing this file -- e.g.:
 #
 #   SCOPE="kubernetes" source "${ROOT_DIR}/shared/env/resolve_scope.sh"
 #
 # On success, exports:
-#   PLATFORM_TYPE   -- e.g. "kubeadm", "eks", "aks", "gke", "docker"
+#   PLATFORM_TYPE   -- e.g. "kubeadm", "eks", "aks", "gke"
 #   KUBE_CONTEXT    -- the exact --context value to pass to kubectl,
 #                      or empty string for scopes that don't use one
-#                      (currently just "docker")
+#                      (none in the containerd edition)
 #
 # Deliberately fails LOUD and immediately if SCOPE is unset or
 # unrecognized -- this is the fix for the class of bug that already
@@ -45,7 +45,13 @@ if [[ -z "${SCOPE:-}" ]]; then
     echo "        The calling script/orchestrator must set SCOPE explicitly" >&2
     echo "        before sourcing this file, e.g.:" >&2
     echo "          SCOPE=\"kubernetes\" \"\$0\" ..." >&2
-    echo "        Valid values: docker, kubernetes, aws, azure, gcp" >&2
+    echo "        Valid values: kubernetes, aws, azure, gcp" >&2
+    return 1 2>/dev/null || exit 1
+fi
+
+# runshore-containerd-no-docker: this edition has no Docker runtime (fail closed).
+if [[ "${SCOPE}" == "docker" ]]; then
+    echo "[FATAL] resolve_scope.sh: SCOPE=\"docker\" is not supported in the RunShore containerd edition (supported: kubernetes, aws, azure, gcp; Docker lives in runshore-v2)." >&2
     return 1 2>/dev/null || exit 1
 fi
 

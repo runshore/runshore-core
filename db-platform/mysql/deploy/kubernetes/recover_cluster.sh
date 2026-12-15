@@ -46,10 +46,10 @@ detect_scope() {
     fi
     local scope_file="${ROOT_DIR}/runtime/state/scope.json"
     if [[ -f "${scope_file}" ]]; then
-        python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("provider","docker"))' \
-            "${scope_file}" 2>/dev/null || echo "docker"
+        python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("provider","unset"))' \
+            "${scope_file}" 2>/dev/null || echo "unset"
     else
-        echo "docker"
+        echo "unset"
     fi
 }
 

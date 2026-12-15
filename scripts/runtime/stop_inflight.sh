@@ -39,8 +39,8 @@ while [[ $# -gt 0 ]]; do
 done
 want() { [[ -z "${ONLY}" || "${ONLY}" == "$1" ]]; }
 SCOPE="${SCOPE:-$(python3 -c 'import json,sys
-try: print(json.load(open(sys.argv[1])).get("provider","docker"))
-except Exception: print("docker")' runtime/state/scope.json 2>/dev/null)}"
+try: print(json.load(open(sys.argv[1])).get("provider","unset"))
+except Exception: print("unset")' runtime/state/scope.json 2>/dev/null)}"
 export SCOPE
 # the caller and every parent of it are never stopped
 KEEP=" $$ "
@@ -143,7 +143,8 @@ for db in mysql postgres; do
 done
 for db in mongodb sybase; do
   want "${db}" || continue
-  if [[ "${K8S}" == 1 ]]; then s="db-platform/${db}/workload/kubernetes/stop.sh"; else s="db-platform/${db}/workload/docker/stop.sh"; fi
+  # runshore-containerd-no-docker: only Kubernetes-family scopes have workloads to stop.
+  if [[ "${K8S}" == 1 ]]; then s="db-platform/${db}/workload/kubernetes/stop.sh"; else echo "  ${db}: scope ${SCOPE} has no workload in the containerd edition"; continue; fi
   [[ -f "${s}" ]] && x bash "${s}" | tail -2
 done
 fi

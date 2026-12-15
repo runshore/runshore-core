@@ -5,7 +5,7 @@
 # (MySQL binary logs, PITR uploads, PostgreSQL WAL, MongoDB oplog...).
 # Same for MySQL, PostgreSQL, MongoDB and Sybase, Docker and Kubernetes scopes.
 #
-#   workload_timer.sh arm    <db> [docker|kubernetes]   START: deadline = now + limit,
+#   workload_timer.sh arm    <db> [kubernetes]   START: deadline = now + limit,
 #                                   small watcher (the folder of the START script)
 #   workload_timer.sh disarm <db>   STOP: watcher and deadline removed
 #   workload_timer.sh check  <db>   STATUS: one line about the limit; if the
@@ -41,11 +41,11 @@ limit_minutes() {
 scope_now() {
     [[ -n "${SCOPE:-}" ]] && { printf '%s' "${SCOPE}"; return; }
     python3 -c 'import json,sys
-try: print(json.load(open(sys.argv[1])).get("provider","docker"))
-except Exception: print("docker")' "${ROOT}/runtime/state/scope.json" 2>/dev/null || printf docker
+try: print(json.load(open(sys.argv[1])).get("provider","unset"))
+except Exception: print("unset")' "${ROOT}/runtime/state/scope.json" 2>/dev/null || printf unset
 }
 script_for() {   # action scope [runtime] -> path of the script the app uses
-    local rt="${3:-docker}"
+    local rt="${3:-kubernetes}"   # runshore-containerd-no-docker
     [[ -z "${3:-}" ]] && case "$2" in kubernetes|aws|azure|gcp) rt=kubernetes ;; esac
     if [[ "${DB}" == mysql ]]; then printf '%s' "${ROOT}/db-platform/mysql/workload/$1.sh"
     else printf '%s' "${ROOT}/db-platform/${DB}/workload/${rt}/$1.sh"; fi

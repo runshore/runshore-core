@@ -197,14 +197,14 @@ EVIDENCE_SCOPE="$(
 import json
 try:
     with open('${SCOPE_FILE}') as f:
-        print(json.load(f).get('provider', 'docker'))
+        print(json.load(f).get('provider', 'unset'))
 except Exception:
-    print('docker')
+    print('unset')
 "
 )"
 
 case "${EVIDENCE_SCOPE}" in
-    docker|kubernetes|aws|azure|gcp)
+    kubernetes|aws|azure|gcp)
         ;;
     *)
         echo "[ERROR] Unsupported evidence scope: ${EVIDENCE_SCOPE}"

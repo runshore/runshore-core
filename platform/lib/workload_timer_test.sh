@@ -15,7 +15,7 @@ mk() {   # db dir
 }
 mk postgres db-platform/postgres/workload/kubernetes kubernetes
 mk mysql db-platform/mysql/workload ""
-export ROOT_DIR="$B" SCOPE=docker WORKLOAD_TIMER_EVERY=1 WORKLOAD_MAX_MINUTES=60
+export ROOT_DIR="$B" SCOPE=kubernetes WORKLOAD_TIMER_EVERY=1 WORKLOAD_MAX_MINUTES=60
 pass=0; fail=0; out=""
 ok() { if eval "$2"; then echo "  [PASS] $1"; pass=$((pass+1)); else echo "  [FAIL] $1"; printf '%s\n' "$out" | sed 's/^/     | /'; fail=$((fail+1)); fi; }
 PG="$B/db-platform/postgres/workload/kubernetes"; MY="$B/db-platform/mysql/workload"

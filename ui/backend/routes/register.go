@@ -24,7 +24,6 @@ func RegisterAll(r *gin.Engine) {
 	RegisterInhouseImports(r)           // runshore-inhouse-import: INHOUSE dump imports (/api/v1/inhouse/imports)
 	RegisterPlatform(r)
 	RegisterPlatformKubernetes(r)
-	RegisterPlatformDocker(r)
 	RegisterScoreboard(r)
 
 	// Database operations.

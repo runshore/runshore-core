@@ -38,9 +38,9 @@ recover_init() {
     local scope_file="${ROOT_DIR}/runtime/state/scope.json"
     local current="${SCOPE:-}"
     if [[ -z "${current}" && -f "${scope_file}" ]]; then
-        current="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("provider","docker"))' "${scope_file}" 2>/dev/null || echo docker)"
+        current="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("provider","unset"))' "${scope_file}" 2>/dev/null || echo unset)"
     fi
-    current="${current:-docker}"
+    current="${current:-unset}"
     case "${current}" in
         kubernetes|aws|azure|gcp) ;;
         *) recover_fail "RECOVER is only available for Kubernetes-family scopes (current: ${current})" ;;

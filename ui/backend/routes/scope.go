@@ -50,7 +50,7 @@ type scopeProvider struct {
 //
 // The selected provider is one of:
 //
-//	docker, kubernetes, aws, azure, gcp
+//	kubernetes, aws, azure, gcp
 //
 // Environment is derived:
 //
@@ -97,7 +97,7 @@ func RegisterScope(r *gin.Engine) {
 				{
 					Environment: "local",
 					Providers: []scopeProvider{
-						// Docker scope hidden from the selector (dbplat-docker-hidden); still valid for existing state.
+						// Docker scope retired in the containerd edition (runshore-containerd-no-docker).
 						{ID: string(model.ProviderKubernetes), Label: "Kubernetes"},
 					},
 				},
@@ -129,7 +129,7 @@ func RegisterScope(r *gin.Engine) {
 		if !scope.Valid(request.Provider) {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"success": false,
-				"error":   "invalid provider: expected one of docker, kubernetes, aws, azure, gcp",
+				"error":   "invalid provider: expected one of kubernetes, aws, azure, gcp (Docker is not part of the containerd edition)",
 			})
 			return
 		}

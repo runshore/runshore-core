@@ -9,7 +9,6 @@ package model
 //
 // Local targets:
 //
-//	docker      - local Docker runtime
 //	kubernetes  - local Kubernetes runtime (for example K3s)
 //
 // Cloud targets:
@@ -20,6 +19,8 @@ package model
 type Provider string
 
 const (
+	// ProviderDocker is retired in the containerd edition: never Valid.
+	// Kept only until its remaining callers are removed (Docker removal phase 2).
 	ProviderDocker     Provider = "docker"
 	ProviderKubernetes Provider = "kubernetes"
 
@@ -27,14 +28,13 @@ const (
 	ProviderAzure Provider = "azure"
 	ProviderGCP   Provider = "gcp"
 
-	DefaultProvider = ProviderDocker
+	DefaultProvider = ProviderKubernetes
 )
 
 // Valid reports whether the provider is a supported execution target.
 func (p Provider) Valid() bool {
 	switch p {
-	case ProviderDocker,
-		ProviderKubernetes,
+	case ProviderKubernetes,
 		ProviderAWS,
 		ProviderAzure,
 		ProviderGCP:
@@ -47,8 +47,7 @@ func (p Provider) Valid() bool {
 // IsLocal reports whether the provider belongs to the LOCAL environment.
 func (p Provider) IsLocal() bool {
 	switch p {
-	case ProviderDocker,
-		ProviderKubernetes:
+	case ProviderKubernetes:
 		return true
 	default:
 		return false

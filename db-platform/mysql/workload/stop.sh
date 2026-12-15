@@ -6,9 +6,6 @@ bash "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/platform/lib/worklo
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 
-CONTAINER_NAME="mysql-assessment"
-PID_FILE="/tmp/mysql_workload.pid"
-
 NAMESPACE="mysql"
 POD_NAME="mysql-sysbench-workload"
 
@@ -24,12 +21,12 @@ detect_scope() {
 import json
 try:
     with open('${scope_file}') as f:
-        print(json.load(f).get('provider', 'docker'))
+        print(json.load(f).get('provider', 'unset'))
 except Exception:
-    print('docker')
-" 2>/dev/null || echo "docker"
+    print('unset')
+" 2>/dev/null || echo "unset"
     else
-        echo "docker"
+        echo "unset"
     fi
 }
 
@@ -90,5 +87,7 @@ if is_kubernetes_family_scope "${CURRENT_SCOPE}"; then
     exit 0
 fi
 
-# Docker path: delegate to the single Docker implementation.
-exec bash "${SCRIPT_DIR}/docker/stop.sh"
+# runshore-containerd-no-docker: any other scope is rejected (fail closed).
+echo "STATUS: ERROR"
+echo "[ERROR] Scope '${CURRENT_SCOPE}' is not supported in the RunShore containerd edition (supported: kubernetes, aws, azure, gcp; Docker lives in runshore-v2)." >&2
+exit 1

@@ -8,7 +8,6 @@ import "database-assessment-platform/model"
 // Supported execution targets:
 //
 //	Local:
-//	  docker
 //	  kubernetes
 //	  vm
 //
@@ -22,9 +21,6 @@ import "database-assessment-platform/model"
 // selected provider by model.Provider.Environment().
 func Normalize(provider string) model.Provider {
 	switch provider {
-	case string(model.ProviderDocker):
-		return model.ProviderDocker
-
 	case string(model.ProviderKubernetes):
 		return model.ProviderKubernetes
 
