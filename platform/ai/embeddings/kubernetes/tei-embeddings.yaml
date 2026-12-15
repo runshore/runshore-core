@@ -9,7 +9,7 @@
 # replicas: 0 - the DEMO decision: the pod starts on first use, and lexical search is the
 # always-available fallback. Start it by hand with:
 #   kubectl --context k3s -n runshore-ai scale deployment/tei-embeddings --replicas=1
-# Step 2.5 measures real memory on both hosts and confirms the 512Mi / 768Mi sizing.
+# M2.5 remediation: measured profile is 576Mi request / 1024Mi limit.
 #
 # The model (about 130 MB) is cached on a small volume, so a restart does not download it again.
 # No credentials are needed or stored here: the model is public (no Hugging Face login).
@@ -82,10 +82,10 @@ spec:
           resources:
             requests:
               cpu: 250m
-              memory: 512Mi
+              memory: 576Mi
             limits:
               cpu: "2"
-              memory: 768Mi
+              memory: 1024Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

@@ -12,7 +12,7 @@
 # HOW IT MEASURES: the pod's own cgroup on the host (memory.current every 0.5 s and memory.peak),
 #   while every chunk of the knowledge bundle (387 texts) is embedded, sequentially and 4 at a time.
 # GATE: on each host the pod becomes Ready, every request returns 200, no restart or OOM kill, and
-#   peak memory <= 691 MiB (90% of the 768Mi limit); the real index builds and a rebuild embeds 0.
+#   peak memory <= 90% of the configured manifest memory limit; the real index builds and a rebuild embeds 0.
 # Every command is printed with "$ " before it runs. No secrets are read or printed.
 set -u -o pipefail
 REPO="${REPO:-$HOME/runshore-v2-containerd}"
@@ -25,7 +25,28 @@ RESULTS_REL="docs/ai/retrieval/m2-memory-results.md"
 LAPTOP_SSH="${LAPTOP_SSH:-runshore-laptop}"
 LAPTOP_DISTRO="${LAPTOP_DISTRO:-RunShore-Ubuntu-24.04}"
 SSHO=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=8)
-LIMIT_MIB=768; GATE_MIB=691
+# Read request/limit from the same manifest deployed by this measurement step.
+yaml_mem_mib() {
+  awk -v section="$1" '
+    /^[[:space:]]*resources:[[:space:]]*$/ { in_resources=1; next }
+    in_resources && $0 ~ "^[[:space:]]*" section ":[[:space:]]*$" { in_section=1; next }
+    in_resources && in_section && /^[[:space:]]*memory:[[:space:]]*[0-9]+Mi[[:space:]]*$/ {
+      value=$0
+      sub(/^[[:space:]]*memory:[[:space:]]*/, "", value)
+      sub(/Mi[[:space:]]*$/, "", value)
+      print value
+      exit
+    }
+    in_resources && in_section && /^[[:space:]]*[[:alnum:]_-]+:[[:space:]]*$/ { in_section=0 }
+  ' "$MANIFEST"
+}
+REQUEST_MIB="$(yaml_mem_mib requests)"
+LIMIT_MIB="$(yaml_mem_mib limits)"
+if ! [[ "$REQUEST_MIB" =~ ^[0-9]+$ && "$LIMIT_MIB" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: cannot read memory request and limit from $MANIFEST"
+  exit 1
+fi
+GATE_MIB=$((LIMIT_MIB * 90 / 100))
 AUTHOR_NAME="RunShore"; AUTHOR_EMAIL="linick@runshore.co.uk"
 say() { printf '\n=== %s ===\n' "$*"; }
 run() { printf '$ %s\n' "$*"; eval "$@"; }
@@ -370,7 +391,7 @@ MAXIDLE="$(for f in "$STAGE/lima.txt" "$STAGE/laptop.txt"; do rv "$f" idle_mb; d
 SUGGEST=""
 if [ -n "$MAXPEAK" ] && [ -n "$MAXIDLE" ]; then
   REQ=$(( (MAXIDLE * 12 / 10 + 63) / 64 * 64 )); LIM=$(( (MAXPEAK * 13 / 10 + 63) / 64 * 64 ))
-  SUGGEST="request ${REQ}Mi (idle ${MAXIDLE} MiB + 20%), limit ${LIM}Mi (peak ${MAXPEAK} MiB + 30%), rounded up to 64Mi; manifest today: 512Mi / 768Mi"
+  SUGGEST="request ${REQ}Mi (idle ${MAXIDLE} MiB + 20%), limit ${LIM}Mi (peak ${MAXPEAK} MiB + 30%), rounded up to 64Mi; manifest today: ${REQUEST_MIB}Mi / ${LIMIT_MIB}Mi"
   echo "Sizing from the measurements: $SUGGEST (not applied)."
 fi
 
@@ -385,7 +406,7 @@ row() { # name file
   echo
   echo "Measured $STARTED by \`tools/rag-m2-06-tei-measure.sh\` (Mac, reaching Lima and the laptop WSL)."
   echo "Service: \`platform/ai/embeddings/kubernetes/tei-embeddings.yaml\` - TEI cpu-1.9.4, BAAI/bge-small-en-v1.5 @ 5c38ec7,"
-  echo "memory request 512Mi / limit ${LIMIT_MIB}Mi. Load: all $(cat "$STAGE/bundle/texts.count" 2>/dev/null) chunks of the knowledge bundle in batches of 32,"
+  echo "memory request ${REQUEST_MIB}Mi / limit ${LIMIT_MIB}Mi. Load: all $(cat "$STAGE/bundle/texts.count" 2>/dev/null) chunks of the knowledge bundle in batches of 32,"
   echo "once sequentially and once 4 requests at a time. Memory is the pod's cgroup (sampled every 0.5 s, and the kernel's peak)."
   echo
   echo "## Verdict: $V_M2"
