@@ -1,4 +1,4 @@
-FROM eclipse-temurin:8-jre
+FROM docker.io/library/eclipse-temurin:8-jre
 
 COPY runtime/tools/ycsb-0.17.0 /opt/ycsb
 
