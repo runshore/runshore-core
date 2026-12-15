@@ -7,10 +7,7 @@ echo "=================================================="
 echo " UNREGISTER SYBASE FROM NEW RELIC (nri-db)"
 echo "=================================================="
 
-docker rm -f -v "${NRI_DB_CONTAINER}" >/dev/null 2>&1 || true
+# runshore-containerd-no-docker: the helper container is a rootful Podman container (see register.sh)
+sudo -n podman rm -f -v "${NRI_DB_CONTAINER}" >/dev/null 2>&1 || true
 
 echo "[OK] Container removed."
-UNREGEOF
-
-chmod +x unregister.sh
-echo "unregister.sh written."

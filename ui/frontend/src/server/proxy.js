@@ -448,7 +448,7 @@ app.post('/api/execute', async (req, res) => {
             return res.status(400).json({
                 success: false,
                 error:
-                    'INSPECT requires a target (container ID for docker, pod name for kubernetes).'
+                    'INSPECT requires a target (the pod name).'
             });
         }
 
@@ -503,36 +503,11 @@ app.post('/api/execute', async (req, res) => {
             return;
         }
 
-        exec(
-            `docker inspect "${inspectTarget}"`,
-            (err, stdout, stderr) => {
-
-                if (err) {
-                    return res.json({
-                        success: true,
-                        output:
-                            `[ERROR] docker inspect failed: ${stderr || err.message}`
-                    });
-                }
-
-                try {
-                    const parsed = JSON.parse(stdout);
-
-                    res.json({
-                        success: true,
-                        output:
-                            JSON.stringify(parsed, null, 2)
-                    });
-                } catch (_) {
-                    res.json({
-                        success: true,
-                        output: stdout
-                    });
-                }
-            }
-        );
-
-        return;
+        return res.json({
+            success: true,
+            output:
+                `[ERROR] INSPECT is not supported for scope "${domainScope}" in the RunShore containerd edition (supported: kubernetes, aws, azure, gcp).`
+        });
     }
 
     if (
@@ -659,53 +634,10 @@ app.post('/api/execute', async (req, res) => {
             return;
         }
 
-        exec(
-            'docker ps --format "{{.ID}}||{{.Status}}||{{.Names}}"',
-            (err, stdout) => {
-
-                if (err) {
-                    return res.json({
-                        success: true,
-                        containers: []
-                    });
-                }
-
-                const containers = stdout
-                    .trim()
-                    .split('\n')
-                    .filter(Boolean)
-                    .map((row) => {
-
-                        const [
-                            id,
-                            status,
-                            name
-                        ] = row.split("||");
-
-                        let key = "OTHER";
-
-                        if (name.includes("mysql")) key = "MYSQL";
-                        else if (name.includes("postgres")) key = "POSTGRESQL";
-                        else if (name.includes("mongo")) key = "MONGODB";
-                        else if (name.includes("sybase")) key = "SYBASE";
-                        else if (name.includes("pmm")) key = "PMM";
-
-                        return {
-                            id,
-                            status,
-                            name,
-                            key
-                        };
-                    });
-
-                res.json({
-                    success: true,
-                    containers
-                });
-            }
-        );
-
-        return;
+        return res.json({
+            success: true,
+            containers: []
+        });
     }
 
     let url = "";

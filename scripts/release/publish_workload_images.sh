@@ -37,9 +37,8 @@ IMAGES=(
 
 preflight() {
     [[ -n "${OWNER}" ]] || die "GitHub owner not found (git remote origin) -- set GHCR_OWNER"
-    command -v docker >/dev/null 2>&1 || die "docker is not installed"
-    docker info >/dev/null 2>&1 || die "Docker is not running -- start Docker Desktop, then run again"
-    docker buildx version >/dev/null 2>&1 || die "docker buildx is not available (Docker Desktop includes it)"
+    command -v podman >/dev/null 2>&1 || die "podman is not installed -- brew install podman, then: podman machine init && podman machine start"
+    podman info >/dev/null 2>&1 || die "Podman is not running -- run: podman machine start, then run again"
     command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is not installed -- brew install gh, then: gh auth login"
     gh auth status >/dev/null 2>&1 || die "GitHub CLI is not logged in -- run: gh auth login"
     if ! gh auth status 2>&1 | grep -qi "write:packages"; then
@@ -47,8 +46,8 @@ preflight() {
         say "[INFO] A browser window will ask you to approve it."
         gh auth refresh -h github.com -s write:packages </dev/tty || die "could not add write:packages to the GitHub login"
     fi
-    gh auth token | docker login "${REGISTRY}" -u "${OWNER}" --password-stdin >/dev/null 2>&1 \
-        || die "docker login to ${REGISTRY} failed"
+    gh auth token | podman login "${REGISTRY}" -u "${OWNER}" --password-stdin >/dev/null 2>&1 \
+        || die "podman login to ${REGISTRY} failed"
     say "[OK] logged in to ${REGISTRY} as ${OWNER} (token not shown)"
 }
 
@@ -85,14 +84,15 @@ publish_one() {
     tmp="$(mktemp -d)"
     tag="$(make_context "${tmp}/ctx" "${dockerfile}" "${copies}")" || { rm -rf "${tmp}"; return 1; }
     image="${REGISTRY}/${OWNER}/${name}:${tag}"
-    if docker manifest inspect "${image}" >/dev/null 2>&1; then
+    if podman manifest inspect "${image}" >/dev/null 2>&1; then
         say "[SKIP] ${image} already published (same content)"
     else
         say "[INFO] building ${image} for linux/amd64 (a few minutes the first time)..."
-        docker buildx build --platform linux/amd64 \
+        podman build --platform linux/amd64 \
             --label "org.opencontainers.image.source=${REPO_URL}" \
             --label "org.opencontainers.image.description=${name} for the database assessment platform" \
-            -t "${image}" --push "${tmp}/ctx" || { rm -rf "${tmp}"; die "build/push failed: ${image}"; }
+            -t "${image}" "${tmp}/ctx" || { rm -rf "${tmp}"; die "build failed: ${image}"; }
+        podman push "${image}" || { rm -rf "${tmp}"; die "push failed: ${image}"; }
         say "[OK] pushed ${image}"
     fi
     rm -rf "${tmp}"
