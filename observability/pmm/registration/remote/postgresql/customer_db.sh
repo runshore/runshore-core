@@ -174,7 +174,7 @@ else
   E="$(pgerr "$V")"
   case "$E" in
     *"SSL"*|*"ssl"*|*"no encryption"*) fail "TLS: the server did not accept an encrypted connection ($E). RunShore requires TLS: switch ssl on in PostgreSQL." ;;
-    *"password authentication failed"*|*"authentication failed"*) fail "Login: $CDB_USER was refused (wrong password or account)" ;;
+    *"password authentication failed"*|*"authentication failed"*) fail "Login: $CDB_USER was refused (wrong password or account)"; warn "If the customer changed this account's password, enter the new one in RunShore: Actions > Change password (stored in RunShore only; the customer's systems are not changed)." ;; # runshore-cdb-password-v1
     *"no pg_hba.conf entry"*) fail "Login: the server's pg_hba.conf does not allow $CDB_USER from RunShore's address ($E)" ;;
     *"does not exist"*) fail "Login: $E" ;;
     *) fail "Login failed: $E" ;;

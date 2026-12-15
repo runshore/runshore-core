@@ -32,7 +32,7 @@ die() { say "[ERROR] $*"; exit 1; }
 # image name | Dockerfile | "src=>dest-in-context" ... | image-uri file
 IMAGES=(
   "mysql-sysbench-workload|db-platform/mysql/workload/kubernetes/Dockerfile|db-platform/mysql/workload/kubernetes/vendor/sysbench-1.0.20.tar.gz=>vendor/sysbench-1.0.20.tar.gz|db-platform/mysql/workload/kubernetes/image-uri"
-  "mongodb-ycsb-workload|db-platform/mongodb/workload/kubernetes/Dockerfile|runtime/tools/ycsb-0.17.0=>runtime/tools/ycsb-0.17.0;db-platform/mongodb/workload/docker/README_YCSB/workloada.properties=>db-platform/mongodb/workload/docker/README_YCSB/workloada.properties|db-platform/mongodb/workload/kubernetes/image-uri"
+  "mongodb-ycsb-workload|db-platform/mongodb/workload/kubernetes/Dockerfile|runtime/tools/ycsb-0.17.0=>runtime/tools/ycsb-0.17.0;db-platform/mongodb/workload/kubernetes/ycsb/workloada.properties=>db-platform/mongodb/workload/kubernetes/ycsb/workloada.properties|db-platform/mongodb/workload/kubernetes/image-uri"
 )
 
 preflight() {

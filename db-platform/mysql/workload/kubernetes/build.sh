@@ -20,190 +20,207 @@ IMAGE="mysql-sysbench-workload"
 LOCAL_TAG="${MYSQL_WORKLOAD_LOCAL_TAG:-local}"
 LOCAL_IMAGE="${IMAGE}:${LOCAL_TAG}"
 LOCAL_RUNTIME_IMAGE="docker.io/library/${LOCAL_IMAGE}"
-
 CONTAINERD_NAMESPACE="k8s.io"
-NERDCTL="/usr/local/bin/nerdctl"
-
-IMAGE_URI_FILE="${SCRIPT_DIR}/image-uri"
 
 ###############################################################################
 # SCOPE
 ###############################################################################
 
 if [[ -z "${SCOPE:-}" ]]; then
-    echo "[ERROR] SCOPE is required."
-    echo
-    echo "Examples:"
-    echo "  SCOPE=kubernetes $0"
-    echo "  SCOPE=gcp        $0"
+    echo "[ERROR] SCOPE is required." >&2
+    echo "        Example: SCOPE=kubernetes $0" >&2
     exit 1
 fi
 
 source "${ROOT_DIR}/shared/env/resolve_scope.sh"
 
-echo
-echo "=================================================="
-echo " MYSQL KUBERNETES WORKLOAD IMAGE BUILD"
-echo "=================================================="
-
-echo "[INFO] Scope        : ${SCOPE}"
-echo "[INFO] Platform     : ${PLATFORM_TYPE}"
-echo "[INFO] Kubernetes   : ${KUBE_CONTEXT:-<none>}"
-echo "[INFO] Image        : ${IMAGE}"
-
 ###############################################################################
-# LOCAL DOCKER IMAGE
+# TEMPORARY ARCHIVE CLEANUP
 ###############################################################################
 
-get_local_image_id() {
-    docker image inspect \
-        "${LOCAL_IMAGE}" \
-        --format '{{.Id}}' \
-        2>/dev/null
+BUILD_TMP_DIR=""
+LOCAL_IMAGE_ARCHIVE=""
+cleanup() {
+    if [[ -n "${BUILD_TMP_DIR}" && -d "${BUILD_TMP_DIR}" ]]; then
+        rm -rf -- "${BUILD_TMP_DIR}"
+    fi
 }
+trap cleanup EXIT
+
+###############################################################################
+# PODMAN IMAGE BUILD
+###############################################################################
 
 build_local_image() {
     echo
     echo "=================================================="
-    echo " BUILD LOCAL WORKLOAD IMAGE"
+    echo " BUILD LOCAL MYSQL WORKLOAD IMAGE WITH PODMAN"
     echo "=================================================="
 
-    command -v docker >/dev/null 2>&1 || {
-        echo "[ERROR] docker is required to build the local workload image."
+    command -v podman >/dev/null 2>&1 || {
+        echo "[ERROR] Podman is required in the containerd edition to build the local workload image." >&2
+        exit 1
+    }
+    command -v sudo >/dev/null 2>&1 || {
+        echo "[ERROR] sudo is required to use the configured rootful Podman image store." >&2
+        exit 1
+    }
+    sudo -n true >/dev/null 2>&1 || {
+        echo "[ERROR] Non-interactive sudo is required for rootful Podman and K3s image import." >&2
         exit 1
     }
 
-    echo "[INFO] Building:"
-    echo "       ${LOCAL_IMAGE}"
+    sudo -n podman info >/dev/null || {
+        echo "[ERROR] Rootful Podman is not operational." >&2
+        exit 1
+    }
 
-    docker build \
-        --tag "${LOCAL_IMAGE}" \
+    echo "[INFO] Building ${LOCAL_RUNTIME_IMAGE} from ${SCRIPT_DIR}/Dockerfile"
+    sudo -n podman build \
+        --tag "${LOCAL_RUNTIME_IMAGE}" \
+        --file "${SCRIPT_DIR}/Dockerfile" \
         "${SCRIPT_DIR}"
 
-    LOCAL_IMAGE_ID="$(get_local_image_id)"
-
-    if [[ -z "${LOCAL_IMAGE_ID}" ]]; then
-        echo "[ERROR] Unable to determine local Docker image ID."
-        exit 1
-    fi
-
-    echo
-    echo "[OK] Local workload image built"
-    echo "[OK] Image ID: ${LOCAL_IMAGE_ID}"
-}
-
-###############################################################################
-# KUBERNETES NODE DISCOVERY
-###############################################################################
-
-get_kubernetes_nodes() {
-    kubectl \
-        --context "${KUBE_CONTEXT}" \
-        get nodes \
-        -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'
-}
-
-###############################################################################
-
-# MINIKUBE
-###############################################################################
-
-minikube_has_image() {
-    minikube image ls 2>/dev/null \
-        | grep -Fq "${LOCAL_IMAGE}"
-}
-
-load_image_into_minikube() {
-    echo
-    echo "=================================================="
-    echo " LOAD IMAGE INTO MINIKUBE"
-    echo "=================================================="
-
-    command -v minikube >/dev/null 2>&1 || {
-        echo "[ERROR] Minikube CLI is required for SCOPE=kubernetes."
+    local image_id
+    image_id="$(sudo -n podman image inspect "${LOCAL_RUNTIME_IMAGE}" --format '{{.Id}}')"
+    [[ -n "${image_id}" ]] || {
+        echo "[ERROR] Podman built the image but returned no image ID." >&2
         exit 1
     }
 
-    if minikube_has_image; then
-        echo "[OK] ${LOCAL_IMAGE} already available in Minikube."
-    else
-        echo "[INFO] Loading ${LOCAL_IMAGE} into Minikube..."
-
-        minikube image load "${LOCAL_IMAGE}"
-
-        echo "[OK] ${LOCAL_IMAGE} loaded into Minikube."
-    fi
-
-    if ! minikube_has_image; then
-        echo "[ERROR] Image verification failed in Minikube:"
-        echo "        ${LOCAL_IMAGE}"
-        exit 1
-    fi
-
-    echo "[OK] Minikube image verified."
+    echo "[OK] Podman image built: ${LOCAL_RUNTIME_IMAGE}"
+    echo "[OK] Image ID: ${image_id}"
 }
 
-###############################################################################
-# IMAGE REFERENCE
-###############################################################################
-
-persist_local_image_reference() {
-    printf '%s\n' "${LOCAL_IMAGE}" > "${IMAGE_URI_FILE}"
+export_local_image_archive() {
+    BUILD_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mysql-sysbench-image.XXXXXXXX")"
+    LOCAL_IMAGE_ARCHIVE="${BUILD_TMP_DIR}/mysql-sysbench-workload.oci.tar"
 
     echo
-    echo "[OK] Local image reference persisted:"
-    echo "     ${IMAGE_URI_FILE}"
-    echo "     ${LOCAL_IMAGE}"
+    echo "[INFO] Exporting OCI archive for the selected Kubernetes runtime..."
+    sudo -n podman save \
+        --format oci-archive \
+        --output "${LOCAL_IMAGE_ARCHIVE}" \
+        "${LOCAL_RUNTIME_IMAGE}"
+
+    [[ -s "${LOCAL_IMAGE_ARCHIVE}" ]] || {
+        echo "[ERROR] Podman did not create a non-empty OCI image archive." >&2
+        exit 1
+    }
+    chmod 0644 "${LOCAL_IMAGE_ARCHIVE}"
 }
 
 ###############################################################################
-# SCOPE DISPATCH
+# K3S / CONTAINERD IMPORT
 ###############################################################################
 
-build_local_image
+load_image_into_k3s() {
+    local archive="$1"
+
+    command -v k3s >/dev/null 2>&1 || {
+        echo "[ERROR] k3s is required for the selected local Kubernetes context: ${KUBE_CONTEXT}" >&2
+        exit 1
+    }
+
+    echo
+    echo "=================================================="
+    echo " IMPORT OCI IMAGE INTO K3S CONTAINERD"
+    echo "=================================================="
+    echo "[INFO] Namespace: ${CONTAINERD_NAMESPACE}"
+    echo "[INFO] Image: ${LOCAL_RUNTIME_IMAGE}"
+
+    sudo -n k3s ctr -n "${CONTAINERD_NAMESPACE}" images import "${archive}"
+
+    sudo -n k3s ctr -n "${CONTAINERD_NAMESPACE}" images ls -q \
+        | grep -Fxq "${LOCAL_RUNTIME_IMAGE}" || {
+        echo "[ERROR] K3s containerd image verification failed:" >&2
+        echo "        ${LOCAL_RUNTIME_IMAGE}" >&2
+        exit 1
+    }
+
+    echo "[OK] Image imported and verified in K3s containerd."
+}
+
+###############################################################################
+# MINIKUBE IMPORT
+###############################################################################
+
+load_image_into_minikube() {
+    local archive="$1"
+
+    command -v minikube >/dev/null 2>&1 || {
+        echo "[ERROR] Minikube CLI is required for the selected context: ${KUBE_CONTEXT}" >&2
+        exit 1
+    }
+
+    echo
+    echo "=================================================="
+    echo " LOAD OCI IMAGE ARCHIVE INTO MINIKUBE"
+    echo "=================================================="
+    minikube image load "${archive}" -p "${KUBE_CONTEXT}" --overwrite
+
+    minikube image ls -p "${KUBE_CONTEXT}" 2>/dev/null \
+        | grep -Fq "${LOCAL_IMAGE}" || {
+        echo "[ERROR] Minikube image verification failed: ${LOCAL_IMAGE}" >&2
+        exit 1
+    }
+
+    echo "[OK] Image loaded and verified in Minikube."
+}
+
+###############################################################################
+# MAIN DISPATCH
+###############################################################################
+
+echo
+echo "=================================================="
+echo " MYSQL KUBERNETES WORKLOAD IMAGE PREPARATION"
+echo "=================================================="
+echo "[INFO] Scope      : ${SCOPE}"
+echo "[INFO] Platform   : ${PLATFORM_TYPE}"
+echo "[INFO] Context    : ${KUBE_CONTEXT:-<none>}"
+echo "[INFO] Image      : ${LOCAL_RUNTIME_IMAGE}"
 
 case "${SCOPE}" in
     kubernetes)
-        if [[ "${KUBE_CONTEXT}" == "minikube" ]] || \
-           [[ "${KUBE_CONTEXT}" == minikube-* ]]
-        then
-            load_image_into_minikube
-        else
-            echo "[ERROR] SCOPE=kubernetes requires a Minikube context."
-            echo "        Resolved context: ${KUBE_CONTEXT}"
-            exit 1
-        fi
-        ;;
+        build_local_image
+        export_local_image_archive
 
-    docker)
-        echo
-        echo "=================================================="
-        echo " DOCKER SCOPE"
-        echo "=================================================="
-        echo "[OK] Local Docker image is available:"
-        echo "     ${LOCAL_IMAGE}"
+        case "${KUBE_CONTEXT}" in
+            k3s|k3s-*)
+                load_image_into_k3s "${LOCAL_IMAGE_ARCHIVE}"
+                ;;
+            minikube|minikube-*)
+                load_image_into_minikube "${LOCAL_IMAGE_ARCHIVE}"
+                ;;
+            *)
+                echo "[ERROR] Unsupported local Kubernetes context: ${KUBE_CONTEXT}" >&2
+                echo "        Supported contexts: k3s, minikube, minikube-*" >&2
+                exit 1
+                ;;
+        esac
         ;;
 
     aws|azure|gcp)
-        echo
-        echo "=================================================="
-        echo " CLOUD SCOPE"
-        echo "=================================================="
-        echo "[INFO] Scope ${SCOPE} uses the existing cloud image mechanism."
-        echo "[INFO] No local Kubernetes runtime image loading performed."
+        echo "[INFO] Cloud scope ${SCOPE} uses the configured cloud image reference."
+        echo "[INFO] Local Podman build/import is not performed for cloud scopes."
+        ;;
+
+    docker)
+        echo "[ERROR] The containerd-edition Kubernetes builder does not handle Docker scope." >&2
+        echo "        Docker workloads must use the separate Docker edition entry point." >&2
+        exit 1
         ;;
 
     *)
-        echo "[ERROR] Unsupported scope: ${SCOPE}"
+        echo "[ERROR] Unsupported scope: ${SCOPE}" >&2
         exit 1
         ;;
 esac
-
-persist_local_image_reference
 
 echo
 echo "=================================================="
 echo " MYSQL WORKLOAD IMAGE PREPARATION COMPLETE"
 echo "=================================================="
 echo "[OK] Scope : ${SCOPE}"
-echo "[OK] Image : $(cat "${IMAGE_URI_FILE}")"
+echo "[OK] Image : ${LOCAL_IMAGE}"

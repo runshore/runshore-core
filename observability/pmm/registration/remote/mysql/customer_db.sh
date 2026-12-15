@@ -192,6 +192,7 @@ else
     fail "Login: $CDB_USER was refused ($(printf '%s' "$V" | tail -1 | sed 's/^ERROR [0-9]* ([0-9A-Z]*): //'))"
     if printf '%s' "$V" | grep -q 'Access denied'; then
       warn "MySQL has no account '$CDB_USER' for the address it saw (shown after @ above), or the password differs. On the database: SELECT user, host, plugin, account_locked, password_expired FROM mysql.user WHERE user='$CDB_USER';  Through a Windows port proxy every connection arrives from the Windows host itself."
+      warn "If the customer changed this account's password, enter the new one in RunShore: Actions > Change password (stored in RunShore only; the customer's systems are not changed)." # runshore-cdb-password-v1
     fi
     finish
   fi

@@ -91,6 +91,15 @@ done
 # <<< dbplat-pg-wait-pods <<<
 
 echo "[STEP 3] Remove CloudNativePG operator"
+# runshore-barman-plugin-v1: the Barman Cloud Plugin lives next to the operator; remove it first.
+# cert-manager is a cluster-wide service other tools can use, so it is kept.
+if helm status barman-cloud -n "${CNPG_NAMESPACE}" >/dev/null 2>&1
+then
+    echo "[INFO] Uninstalling Helm release barman-cloud (namespace ${CNPG_NAMESPACE})"
+    helm uninstall barman-cloud -n "${CNPG_NAMESPACE}"
+else
+    echo "[OK] Barman Cloud Plugin Helm release not present"
+fi
 # The one real difference from destroy.sh: instead of preserving the
 # operator as shared infrastructure, actually uninstall it. Confirmed
 # release name/namespace from real deploy logs this session.

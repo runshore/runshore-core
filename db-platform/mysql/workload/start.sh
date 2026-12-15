@@ -10,8 +10,7 @@ bash "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/platform/lib/worklo
 #
 # Architecture:
 #
-#   Docker
-#     -> db-platform/mysql/workload/docker/start.sh
+#   Docker scope: rejected (fail closed) - not part of the containerd edition.
 #
 #   Kubernetes family scopes
 #     -> local/cloud Kubernetes workload implementation below
@@ -62,12 +61,12 @@ import json
 import sys
 try:
     with open(sys.argv[1], encoding="utf-8") as handle:
-        print(json.load(handle).get("provider", "docker"))
+        print(json.load(handle).get("provider", "unset"))
 except Exception:
-    print("docker")
+    print("unset")
 PY
     else
-        echo "docker"
+        echo "unset"
     fi
 }
 is_kubernetes_family_scope() {
@@ -167,144 +166,126 @@ ensure_assessment_database() {
 # LOCAL KUBERNETES IMAGE DISTRIBUTION
 ###############################################################################
 
+k3s_has_local_image() {
+    local image="$1"
+    local runtime_image="docker.io/library/${image}"
+
+    sudo -n k3s ctr -n k8s.io images ls -q 2>/dev/null \
+        | grep -Fxq "${runtime_image}"
+}
+
+minikube_has_local_image() {
+    local image="$1"
+
+    minikube image ls 2>/dev/null | grep -Fq "${image}"
+}
+
 ensure_local_image_on_workers() {
     local image="$1"
     local workers
-    local worker
-    local lima_instance
-    local minikube_profile
-    local image_name
-    local image_tag
-    command -v docker >/dev/null 2>&1 || {
-        echo "STATUS: ERROR"
-        echo "[ERROR] docker is required for local Kubernetes image distribution." >&2
-        exit 1
-    }
-    docker image inspect "${image}" >/dev/null 2>&1 || {
-        echo "[INFO] Local workload image not found, building it now:"
-        echo "       ${image}"
+    local worker_count
 
-        SCOPE="${CURRENT_SCOPE}" "${SCRIPT_DIR}/kubernetes/build.sh" || {
-            echo "STATUS: ERROR"
-            echo "[ERROR] Workload image build failed:" >&2
-            echo "        ${image}" >&2
-            exit 1
-        }
-
-        docker image inspect "${image}" >/dev/null 2>&1 || {
-            echo "STATUS: ERROR"
-            echo "[ERROR] Workload image still missing after build:" >&2
-            echo "        ${image}" >&2
-            exit 1
-        }
-    }
-    image_name="${image%%:*}"
-    image_tag="${image##*:}"
     workers="$(
         kubectl_scoped get nodes \
             --selector='kubernetes.io/os=linux' \
             -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' |
         sed '/^$/d'
     )"
+
     [[ -n "${workers}" ]] || {
         echo "STATUS: ERROR"
         echo "[ERROR] No Linux Kubernetes worker nodes discovered." >&2
         exit 1
     }
-    echo "[INFO] Ensuring local workload image on all Kubernetes workers..."
+
+    worker_count="$(grep -c . <<< "${workers}")"
+
+    echo "[INFO] Ensuring local workload image is available in the Kubernetes runtime..."
+    echo "[INFO] Kubernetes context: ${KUBE_CONTEXT}"
     echo "[INFO] Image: ${image}"
-    while IFS= read -r worker; do
-        [[ -n "${worker}" ]] || continue
 
-        lima_instance=""
-        minikube_profile=""
-
-        # FIX: previously this case statement only recognized `lima-*`
-        # worker names -- anything else (including "minikube", the exact
-        # node name confirmed live via `kubectl get nodes` for this
-        # scope) fell through to the `*)` branch and errored with
-        # "Unable to map Kubernetes worker to Lima instance". This
-        # function assumed every local Kubernetes worker was a Lima
-        # instance, with no branch for Minikube at all. Minikube ships
-        # its own built-in image loader (`minikube image load`) --
-        # simpler than replicating Lima's manual docker-save-pipe-to-
-        # nerdctl approach, and the intended mechanism for exactly this.
-        #
-        # The `limactl` prerequisite check (previously unconditional at
-        # the top of this function) is now scoped to only the Lima
-        # branch, since requiring it for every invocation would
-        # incorrectly block Minikube deployments that don't have
-        # limactl installed at all.
-        case "${worker}" in
-            lima-*)
-                lima_instance="${worker#lima-}"
-                command -v limactl >/dev/null 2>&1 || {
-                    echo "STATUS: ERROR"
-                    echo "[ERROR] limactl is required for local Kubernetes image distribution on Lima." >&2
-                    exit 1
-                }
-                ;;
-            minikube)
-                minikube_profile="${worker}"
-                command -v minikube >/dev/null 2>&1 || {
-                    echo "STATUS: ERROR"
-                    echo "[ERROR] minikube is required for local Kubernetes image distribution on Minikube." >&2
-                    exit 1
-                }
-                ;;
-            *)
+    case "${KUBE_CONTEXT}" in
+        k3s|k3s-*)
+            # This RunShore Lima deployment uses a single-node K3s cluster.
+            # The backend executes this script inside the Lima guest, so the
+            # guest's own k3s ctr imports directly into the node's containerd.
+            # Do not try to call host-side limactl from inside the guest.
+            if [[ "${worker_count}" -ne 1 ]]; then
                 echo "STATUS: ERROR"
-                echo "[ERROR] Unable to map Kubernetes worker to a known local runtime (Lima or Minikube):"
-                echo "        ${worker}" >&2
-                exit 1
-                ;;
-        esac
-
-        if [[ -n "${minikube_profile}" ]]; then
-            if minikube ssh -p "${minikube_profile}" -- \
-                bash -lc "
-                    sudo crictl images 2>/dev/null |
-                    awk -v image='${image_name}' -v tag='${image_tag}' -v slash='/' '
-                        { n = split(\$1, p, slash); base = p[n] }
-                        base == image && \$2 == tag { found=1 }
-                        END { exit(found ? 0 : 1) }
-                    '
-                " >/dev/null 2>&1
-            then
-                echo "[OK] ${worker}: ${image} already present"
-                continue
-            fi
-            echo "[INFO] ${worker}: ${image} missing; importing via 'minikube image load'..."
-            local import_attempt
-            local import_verified="false"
-            for import_attempt in 1 2 3; do
-                minikube image load "${image}" -p "${minikube_profile}" || true
-                if minikube ssh -p "${minikube_profile}" -- \
-                    bash -lc "
-                        sudo crictl images 2>/dev/null |
-                        awk -v image='${image_name}' -v tag='${image_tag}' -v slash='/' '
-                            { n = split(\$1, p, slash); base = p[n] }
-                            base == image && \$2 == tag { found=1 }
-                            END { exit(found ? 0 : 1) }
-                        '
-                    " >/dev/null 2>&1
-                then
-                    import_verified="true"
-                    break
-                fi
-                echo "[WARN] ${worker}: import attempt ${import_attempt}/3 failed verification -- retrying..."
-                sleep 3
-            done
-            if [[ "${import_verified}" != "true" ]]; then
-                echo "STATUS: ERROR"
-                echo "[ERROR] Image import verification failed after 3 attempts:"
-                echo "        worker=${worker}"
-                echo "        image=${image}" >&2
+                echo "[ERROR] Local K3s image distribution currently requires exactly one Linux node." >&2
+                echo "        Discovered ${worker_count} nodes; refusing an incomplete multi-node import." >&2
                 exit 1
             fi
-            echo "[OK] ${worker}: image imported and verified"
-        fi
-    done <<< "${workers}"
+
+            command -v k3s >/dev/null 2>&1 || {
+                echo "STATUS: ERROR"
+                echo "[ERROR] k3s is required to import the workload image into containerd." >&2
+                exit 1
+            }
+            command -v sudo >/dev/null 2>&1 || {
+                echo "STATUS: ERROR"
+                echo "[ERROR] sudo is required for the K3s containerd image import." >&2
+                exit 1
+            }
+            sudo -n true >/dev/null 2>&1 || {
+                echo "STATUS: ERROR"
+                echo "[ERROR] Non-interactive sudo is required for K3s image import." >&2
+                exit 1
+            }
+
+            if ! k3s_has_local_image "${image}"; then
+                echo "[INFO] K3s containerd image is missing; building and importing it..."
+                SCOPE="${CURRENT_SCOPE}" "${SCRIPT_DIR}/kubernetes/build.sh" || {
+                    echo "STATUS: ERROR"
+                    echo "[ERROR] Podman build or K3s containerd import failed: ${image}" >&2
+                    exit 1
+                }
+            else
+                echo "[OK] K3s containerd already contains ${image}."
+            fi
+
+            if ! k3s_has_local_image "${image}"; then
+                echo "STATUS: ERROR"
+                echo "[ERROR] Image was not found in K3s containerd after preparation:" >&2
+                echo "        docker.io/library/${image}" >&2
+                exit 1
+            fi
+            echo "[OK] K3s containerd image verified: docker.io/library/${image}"
+            ;;
+
+        minikube|minikube-*)
+            command -v minikube >/dev/null 2>&1 || {
+                echo "STATUS: ERROR"
+                echo "[ERROR] Minikube CLI is required for this Kubernetes context." >&2
+                exit 1
+            }
+
+            if ! minikube_has_local_image "${image}"; then
+                echo "[INFO] Minikube image is missing; building and loading an OCI archive..."
+                SCOPE="${CURRENT_SCOPE}" "${SCRIPT_DIR}/kubernetes/build.sh" || {
+                    echo "STATUS: ERROR"
+                    echo "[ERROR] Podman build or Minikube image load failed: ${image}" >&2
+                    exit 1
+                }
+            else
+                echo "[OK] Minikube already contains ${image}."
+            fi
+
+            if ! minikube_has_local_image "${image}"; then
+                echo "STATUS: ERROR"
+                echo "[ERROR] Image was not found in Minikube after preparation: ${image}" >&2
+                exit 1
+            fi
+            echo "[OK] Minikube image verified: ${image}"
+            ;;
+
+        *)
+            echo "STATUS: ERROR"
+            echo "[ERROR] Unsupported local Kubernetes image-import context: ${KUBE_CONTEXT}" >&2
+            echo "        Supported contexts: k3s, minikube, minikube-*" >&2
+            exit 1
+            ;;
+    esac
 }
 
 ###############################################################################
@@ -515,28 +496,12 @@ start_kubernetes_workload() {
     fi
 }
 ###############################################################################
-# DOCKER WORKLOAD
-#
-# Docker has its own complete lifecycle implementation.
-#
-# IMPORTANT:
-#   Do NOT install Sysbench into mysql-assessment here.
-#
-# The Docker implementation uses:
-#
-#   db-platform/mysql/workload/docker/start.sh
-#
-# which runs Sysbench from the dedicated mysql-sysbench-workload sidecar.
+# UNSUPPORTED SCOPE (runshore-containerd-no-docker: fail closed)
 ###############################################################################
-start_docker_workload() {
-    local docker_start="${SCRIPT_DIR}/docker/start.sh"
-    [[ -x "${docker_start}" ]] || {
-        echo "STATUS: ERROR"
-        echo "[ERROR] Docker workload implementation is missing or not executable:"
-        echo "        ${docker_start}" >&2
-        exit 1
-    }
-    exec bash "${docker_start}"
+reject_unsupported_scope() {
+    echo "STATUS: ERROR"
+    echo "[ERROR] Scope '${1}' is not supported in the RunShore containerd edition (supported: kubernetes, aws, azure, gcp; Docker lives in runshore-v2)." >&2
+    exit 1
 }
 ###############################################################################
 # MAIN DISPATCH
@@ -546,5 +511,5 @@ echo "[INFO] Selected workload scope: ${CURRENT_SCOPE}" >&2
 if is_kubernetes_family_scope "${CURRENT_SCOPE}"; then
     start_kubernetes_workload
 else
-    start_docker_workload
+    reject_unsupported_scope "${CURRENT_SCOPE}"
 fi
