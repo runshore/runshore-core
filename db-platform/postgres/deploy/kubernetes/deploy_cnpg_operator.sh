@@ -69,3 +69,7 @@ kubectl get pods -n cnpg-system
 
 echo
 echo "[PASS] CloudNativePG Operator is Ready."
+
+# runshore-barman-plugin-v1: the Barman Cloud Plugin (and cert-manager) replace the built-in
+# barmanObjectStore backups that CloudNativePG 1.32.0 removes. Same components on every scope.
+bash "${SCRIPT_DIR}/deploy_barman_cloud_plugin.sh"
