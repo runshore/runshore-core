@@ -1,1 +1,0 @@
-docker exec -u client dbplat-linux bash -lc 'kill $(cat ~/.dbplat/relay.pid 2>/dev/null) 2>/dev/null; sed -i "/dbplat\/relay-ensure.sh/d" ~/.profile; rm -rf ~/.dbplat; echo "[OK] my relay removed"' && cd ~/platforrm-db-ob-release_v1 && bash scripts/release/run_docker_frontend.sh 2>&1 | tee >(pbcopy)

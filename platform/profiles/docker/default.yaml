@@ -1,9 +1,0 @@
-name: Local Docker
-
-database: postgres
-observability: pmm
-network: assessment-net
-
-defaults:
-  workload: false
-  assessment: customer-order
