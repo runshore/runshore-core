@@ -107,7 +107,18 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'echo "Interrupted - stopping pods."; exit 130' INT TERM
-finish_clip() { command -v pbcopy >/dev/null 2>&1 && { sleep 0.3; pbcopy < "$LOG"; echo "(Output copied to clipboard - paste it into the chat.)"; }; }
+LIMA_SSH_TUNNEL_PID=""
+stop_lima_ssh_tunnel() {
+  if [ -n "${LIMA_SSH_TUNNEL_PID:-}" ]; then
+    printf '$ kill %s  # this measurement run SSH tunnel only\n' "$LIMA_SSH_TUNNEL_PID"
+    kill "$LIMA_SSH_TUNNEL_PID" 2>/dev/null || true
+    wait "$LIMA_SSH_TUNNEL_PID" 2>/dev/null || true
+    LIMA_SSH_TUNNEL_PID=""
+  fi
+}
+
+finish_clip() {
+  stop_lima_ssh_tunnel command -v pbcopy >/dev/null 2>&1 && { sleep 0.3; pbcopy < "$LOG"; echo "(Output copied to clipboard - paste it into the chat.)"; }; }
 
 say "1. Prepare the bundle sent to each host (host script, manifest, the 387 chunk texts)"
 if [ ! -f "$INDEX" ]; then
@@ -318,9 +329,35 @@ if [ "$LIMA_OK" = 1 ]; then
   if [ -z "$PORT" ]; then IDX_NOTE="no free Mac port in 18080-18089"; else
     printf '$ limactl shell %s -- bash -s   # host.sh pf-start: kubectl port-forward svc/tei-embeddings %s:80 (guest 127.0.0.1)\n' "$LIMA" "$PORT"
     host_send lima pf-start "$PORT"
-    echo "Waiting for Lima to forward guest port $PORT to the Mac (up to 45 s)..."
-    printf '$ curl -s -m 3 http://127.0.0.1:%s/info   # repeated\n' "$PORT"
-    OKF=0; for i in $(seq 1 15); do curl -s -m 3 "http://127.0.0.1:$PORT/info" 2>/dev/null | grep -q bge-small && { OKF=1; break; }; sleep 3; done
+    # Lima's generated SSH config enables ControlMaster by default. The explicit
+    # no-multiplexing options below were tested successfully on this Lima instance.
+    LIMA_SSH_CONFIG="$(limactl list --format '{{.SSHConfigFile}}' "$LIMA" 2>/dev/null || true)"
+    LIMA_SSH_HOST="lima-$LIMA"
+    LIMA_SSH_TUNNEL_LOG="$STAGE/lima-ssh-tunnel.log"
+    if [ -z "$LIMA_SSH_CONFIG" ] || [ ! -f "$LIMA_SSH_CONFIG" ]; then
+      echo "ERROR: Lima-generated SSH config not found: ${LIMA_SSH_CONFIG:-<empty>}"
+      OKF=0
+    else
+      printf '$ ssh -F %s -o ControlMaster=no -o ControlPath=none -N -L 127.0.0.1:%s:127.0.0.1:%s %s\n' "$LIMA_SSH_CONFIG" "$PORT" "$PORT" "$LIMA_SSH_HOST"
+      ssh -F "$LIMA_SSH_CONFIG" -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=8 \
+        -o ControlMaster=no -o ControlPath=none -N \
+        -L "127.0.0.1:$PORT:127.0.0.1:$PORT" "$LIMA_SSH_HOST" \
+        >"$LIMA_SSH_TUNNEL_LOG" 2>&1 </dev/null &
+      LIMA_SSH_TUNNEL_PID=$!
+      echo "SSH tunnel PID: $LIMA_SSH_TUNNEL_PID"
+      echo "Waiting for the explicit SSH tunnel to reach TEI from the Mac (up to 45 s)..."
+      printf '$ curl -s -m 3 http://127.0.0.1:%s/info   # repeated through SSH\n' "$PORT"
+      OKF=0
+      for i in $(seq 1 15); do
+        if ! kill -0 "$LIMA_SSH_TUNNEL_PID" 2>/dev/null; then break; fi
+        curl -s -m 3 "http://127.0.0.1:$PORT/info" 2>/dev/null | grep -q bge-small && { OKF=1; break; }
+        sleep 3
+      done
+      if [ "$OKF" != 1 ] && [ -s "$LIMA_SSH_TUNNEL_LOG" ]; then
+        echo "SSH tunnel diagnostic (last 30 lines):"
+        tail -30 "$LIMA_SSH_TUNNEL_LOG"
+      fi
+    fi
     if [ "$OKF" = 1 ]; then
       echo "Reachable from the Mac."
       IDXBK="$LOGDIR/backups/$(date +%Y%m%d-%H%M%S)"
@@ -336,6 +373,7 @@ if [ "$LIMA_OK" = 1 ]; then
       IDX_NOTE="Lima did not forward port $PORT to the Mac"
     fi
     printf '$ limactl shell %s -- bash -s   # host.sh pf-stop\n' "$LIMA"
+    stop_lima_ssh_tunnel
     host_send lima pf-stop
   fi
 else
