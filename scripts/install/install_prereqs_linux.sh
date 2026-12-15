@@ -6,16 +6,17 @@
 #   bash scripts/install/install_prereqs_linux.sh
 #   bash scripts/install/install_prereqs_linux.sh --only cloud
 #
-# Default customer profile: runtime + local Kubernetes + platform utilities.
+# Default customer profile: runtime + local Kubernetes + platform utilities + cloud tools
+# (terraform, aws, azure, gcp), so any cloud scope can be selected later without installing anything.
 #   required    Go and Node.js + npm (RunShore source runtime)
 #   kubernetes  k3s/containerd, kubectl, Helm, storage class 'standard'
 #   scripts     python3, jq, git, curl, lsof
-# Optional profiles, installed only when selected:
-#   terraform   Terraform (shared infrastructure-as-code tool for cloud environments)
-#   aws         AWS CLI v2
-#   azure       Azure CLI
-#   gcp         Google Cloud CLI and GKE auth plugin
+#   terraform   Terraform (shared infrastructure-as-code tool for cloud environments)   [default]
+#   aws         AWS CLI v2                                                              [default]
+#   azure       Azure CLI                                                               [default]
+#   gcp         Google Cloud CLI and GKE auth plugin                                    [default]
 #   cloud       legacy aggregate profile: all cloud tools
+# Optional profiles, installed only when selected:
 #   clients     PostgreSQL, MySQL, MongoDB clients/backup tools, Java and crictl
 #   sybase      Podman, to build the Sybase image from the customer's SAP installer -- setup asks for
 #               it only when an SAP installer is staged (scripts/install/sybase_prereqs.sh)
@@ -34,7 +35,7 @@ MONGOSH_VERSION="${MONGOSH_VERSION:-${RUNSHORE_MONGOSH_VERSION}}"
 MONGODB_TOOLS_VERSION="${MONGODB_TOOLS_VERSION:-100.20.1}"
 K3S_CHANNEL="${K3S_CHANNEL:-${RUNSHORE_K3S_CHANNEL}}"
 K3S_VERSION="${K3S_VERSION:-}"
-ONLY="${RUNSHORE_INSTALL_GROUPS:-required,kubernetes,scripts}"
+ONLY="${RUNSHORE_INSTALL_GROUPS:-required,kubernetes,scripts,terraform,aws,azure,gcp}"
 [[ "${1:-}" == "--only" ]] && ONLY="${2:-${ONLY}}"
 LOG="${HOME}/dbplat-install.log"; : > "${LOG}"
 # dbplat-manifest: every tool this installer installs is recorded here; uninstall_prereqs_linux.sh

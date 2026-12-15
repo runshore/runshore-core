@@ -34,7 +34,7 @@ Clients run Kubernetes, not minikube, and a local learning environment should no
 | `ui/backend/routes/environment.go` | platform Deploy/Verify/Restart/Shutdown/Destroy run `platform/local/k3s/*` in the Linux runtime (native Linux, WSL 2 Ubuntu or macOS Lima guest); Minikube is legacy compatibility only |
 | `platform/local/k3s/` | `deploy.sh`, `validate.sh`, `verify.sh`, `restart.sh`, `shutdown.sh`, `verify_shutdown.sh`, `destroy.sh`, `common.sh` |
 | `platform/lib/local_cluster.sh` | puts images into the local cluster: minikube = docker pull + image load; k3s = `sudo -n k3s crictl pull` (or the pod pulls) |
-| `scripts/install/install_prereqs_linux.sh` | default customer profile installs Go, Node.js/npm, K3s/containerd, kubectl, Helm and script utilities; cloud CLIs and database clients are opt-in |
+| `scripts/install/install_prereqs_linux.sh` | default customer profile installs Go, Node.js/npm, K3s/containerd, kubectl, Helm, script utilities, Terraform and the AWS, Azure and GCP CLIs; database clients are installed when needed |
 
 ## What has been proven on k3s (2026-11-18)
 

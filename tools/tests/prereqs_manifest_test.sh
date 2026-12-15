@@ -26,6 +26,7 @@ for n in $names; do
 done
 grep -q 'step Podman "have podman" i_podman' "$I" && grep -q 'want sybase' "$I" && ok "Podman is its own group (sybase), not in the defaults" || bad "Podman group"
 case ",$(sed -n 's/^ONLY="\${RUNSHORE_INSTALL_GROUPS:-\([^}]*\)}"/\1/p' "$I")," in *,sybase,*) bad "sybase is in the default groups" ;; *) ok "Podman is not installed by default" ;; esac
+for g in terraform aws azure gcp; do case ",$(sed -n 's/^ONLY="\${RUNSHORE_INSTALL_GROUPS:-\([^}]*\)}"/\1/p' "$I")," in *,$g,*) ok "$g is in the default groups" ;; *) bad "$g is missing from the default groups" ;; esac; done
 # The installer's step(): tools one install function adds together are all recorded, and nothing
 # that was already there is (so uninstall removes exactly what the installer added).
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT

@@ -25,7 +25,8 @@ on Ubuntu 24.04 in each case.
 The setup installs Go, Node.js + npm, K3s, kubectl, Helm and the platform
 utilities in the Ubuntu environment. It does **not** install Docker Desktop,
 Minikube or a Linux browser. Use the browser on your Mac, Windows host or Linux
-desktop. Cloud CLIs are installed only if you select AWS, Azure or GCP.
+desktop. Terraform and the AWS, Azure and GCP CLIs are installed by default, so any cloud scope
+can be selected later.
 Database clients are optional and can be installed with
 `bash scripts/install/install_prereqs_linux.sh --only clients`.
 
@@ -86,8 +87,8 @@ when needed).
        bash setup/setup.sh
 
    The default profile installs Go, Node.js + npm, K3s/containerd, kubectl,
-   Helm and platform utilities. It does not install cloud CLIs or database
-   clients unless they are selected/needed. Setup starts RunShore and guides
+   Helm, platform utilities, Terraform and the AWS, Azure and GCP CLIs. Database
+   clients are installed when needed. Setup starts RunShore and guides
    you through the environment, database, monitoring and credential choices.
 3. **Check:** `bash scripts/install/linux_host.sh validate` (changes nothing).
    It must end with `RESULT: PASS`.
