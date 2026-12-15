@@ -58,19 +58,12 @@ IMAGE_ARCHIVE_DIR="${ROOT_DIR}/software/sybase/images"
 IMAGE_ARCHIVE="${SYBASE_IMAGE_ARCHIVE:-${IMAGE_ARCHIVE_DIR}/sybase-ase-installed.tar}"
 IMAGE_CHECKSUM="${IMAGE_ARCHIVE}.sha256"
 
-# runshore-build-engine-v1: the build engine. Docker where its daemon answers (Mac, Docker edition);
-# otherwise rootful Podman (Linux: the containerd edition in Lima or WSL, which has no Docker).
-# Podman takes the same commands, so every "docker ..." below runs on the engine chosen here.
-# SYBASE_BUILD_ENGINE=docker|podman forces one.
-ENGINE="${SYBASE_BUILD_ENGINE:-auto}"
-if [[ "${ENGINE}" == auto ]]; then
-    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-        ENGINE=docker
-    elif command -v podman >/dev/null 2>&1; then
-        ENGINE=podman
-    else
-        ENGINE=docker   # step 1 reports what is missing
-    fi
+# runshore-build-engine-v1: the build engine is rootful Podman (the containerd edition has no Docker).
+# Podman takes the same commands; the function engine() below runs them.
+ENGINE="${SYBASE_BUILD_ENGINE:-podman}"
+if [[ "${ENGINE}" != podman ]]; then
+    echo "[FAIL] SYBASE_BUILD_ENGINE=${ENGINE}: only podman is supported in the RunShore containerd edition."
+    exit 1
 fi
 # Podman: "FROM rockylinux:9" means docker.io (no interactive prompt), and the image is named in full
 # (docker.io/library/...) so the saved tar imports into k3s under the name the Sybase manifest uses.
@@ -79,12 +72,8 @@ printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permis
 if [[ "${ENGINE}" == podman && "${FINAL_IMAGE}" != */* ]]; then
     FINAL_IMAGE="docker.io/library/${FINAL_IMAGE}"
 fi
-docker() {
-    if [[ "${ENGINE}" == podman ]]; then
-        sudo -n env CONTAINERS_REGISTRIES_CONF="${REG_CONF}" podman "$@"
-    else
-        command docker "$@"
-    fi
+engine() {
+    sudo -n env CONTAINERS_REGISTRIES_CONF="${REG_CONF}" podman "$@"
 }
 
 RUNTIME_DIR="${ROOT_DIR}/db-platform/sybase/runtime"
@@ -115,17 +104,17 @@ cleanup()
         sudo -n chown -R "$(id -u):$(id -g)" "${LOG_DIR}" "$(dirname "${IMAGE_ARCHIVE}")" 2>/dev/null || true
     fi
     # dbplat-builder-exists-check: nothing to report if the build never got as far as the container
-    docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "${BUILD_CONTAINER}" || return 0
+    engine ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "${BUILD_CONTAINER}" || return 0
     if [[ "${BUILD_SUCCESS}" == "true" ]]
     then
-        docker rm -f -v "${BUILD_CONTAINER}" >/dev/null 2>&1 || true
+        engine rm -f -v "${BUILD_CONTAINER}" >/dev/null 2>&1 || true
     else
         echo
         echo "[INFO] Failed/incomplete build container preserved:"
         echo "       ${BUILD_CONTAINER}"
         echo
         echo "[INFO] Inspect with:"
-        echo "       docker exec ${BUILD_CONTAINER} bash"
+        echo "       sudo podman exec -it ${BUILD_CONTAINER} bash"
     fi
 }
 
@@ -141,19 +130,19 @@ on_error()
     echo "[FAIL] Exit code : ${exit_code}"
     echo "[FAIL] Build log : ${LOG_FILE}"
 
-    if docker ps -a \
+    if engine ps -a \
         --format '{{.Names}}' |
         grep -qx "${BUILD_CONTAINER}"
     then
         echo
         echo "[INFO] Build container:"
-        docker ps -a \
+        engine ps -a \
             --filter "name=^/${BUILD_CONTAINER}$" || true
 
         echo
         echo "[INFO] Installed ASE artifacts:"
 
-        docker exec "${BUILD_CONTAINER}" bash -c '
+        engine exec "${BUILD_CONTAINER}" bash -c '
             ls -l /opt/sap/SYBASE.sh 2>/dev/null || true
             ls -l /opt/sap/ASE-16_1/bin/dataserver 2>/dev/null || true
             ls -l /opt/sap/OCS-16_*/bin/isql 2>/dev/null || true
@@ -189,8 +178,8 @@ echo
 
 echo "[1/10] Validating prerequisites..."
 
-command -v docker >/dev/null 2>&1 || {
-    echo "[FAIL] Docker CLI unavailable."
+command -v podman >/dev/null 2>&1 || {
+    echo "[FAIL] Podman unavailable (sudo apt-get install -y podman)."
     exit 1
 }
 
@@ -199,8 +188,8 @@ command -v shasum >/dev/null 2>&1 || {
     exit 1
 }
 
-docker info >/dev/null 2>&1 || {
-    echo "[FAIL] Docker daemon unavailable."
+engine info >/dev/null 2>&1 || {
+    echo "[FAIL] Podman is not answering (sudo -n podman info failed)."
     exit 1
 }
 
@@ -309,7 +298,7 @@ echo "[PASS] ASE installer available."
 echo
 echo "[4/10] Building ASE base image..."
 
-docker build \
+engine build \
     --tag "${BASE_IMAGE}" \
     --file "${SCRIPT_DIR}/Dockerfile" \
     "${SCRIPT_DIR}"
@@ -323,15 +312,15 @@ echo "[PASS] Base image ready."
 echo
 echo "[5/10] Creating ASE installation container..."
 
-if docker ps -a \
+if engine ps -a \
     --format '{{.Names}}' |
     grep -qx "${BUILD_CONTAINER}"
 then
     echo "[INFO] Removing previous builder: ${BUILD_CONTAINER}"
-    docker rm -f -v "${BUILD_CONTAINER}" >/dev/null
+    engine rm -f -v "${BUILD_CONTAINER}" >/dev/null
 fi
 
-docker run -d \
+engine run -d \
     --name "${BUILD_CONTAINER}" \
     --hostname sybase-image-builder \
     --volume "${ASE_MEDIA}:/media:ro" \
@@ -348,7 +337,7 @@ echo "[PASS] Installation container running."
 echo
 echo "[6/10] Installing SAP ASE..."
 
-docker exec \
+engine exec \
     --user root \
     "${BUILD_CONTAINER}" \
     bash -c '
@@ -359,7 +348,7 @@ docker exec \
 set +e
 trap - ERR   # dbplat-installer-rc-no-trap: the SAP installer may exit non-zero after a usable install; the runtime check below decides
 
-docker exec \
+engine exec \
     --user sybase \
     "${BUILD_CONTAINER}" \
     bash -c '
@@ -382,12 +371,12 @@ echo "[INFO] SAP installer exit code: ${INSTALL_RC}"
 # COPY INSTALLER EVIDENCE BEFORE MAKING ANY DECISION
 ###############################################################################
 
-docker cp \
+engine cp \
     "${BUILD_CONTAINER}:/tmp/ase_install.log" \
     "${INSTALLER_LOG}" \
     >/dev/null 2>&1 || true
 
-docker cp \
+engine cp \
     "${BUILD_CONTAINER}:/opt/sap/log/ASE_Suite.log" \
     "${ASE_SUITE_LOG}" \
     >/dev/null 2>&1 || true
@@ -410,7 +399,7 @@ echo "[7/10] Inspecting installation result..."
 echo
 echo "---------------- Installer errors ----------------"
 
-docker exec "${BUILD_CONTAINER}" bash -c '
+engine exec "${BUILD_CONTAINER}" bash -c '
     if [[ -f /opt/sap/log/ASE_Suite.log ]]
     then
         grep -niE \
@@ -423,7 +412,7 @@ docker exec "${BUILD_CONTAINER}" bash -c '
 echo
 echo "---------------- Runtime artifacts ----------------"
 
-docker exec "${BUILD_CONTAINER}" bash -c '
+engine exec "${BUILD_CONTAINER}" bash -c '
     echo
     echo "SYBASE.sh:"
     ls -l /opt/sap/SYBASE.sh 2>/dev/null || true
@@ -464,7 +453,7 @@ CONTRACT_FAILED=false
 
 for path in "${REQUIRED_PATHS[@]}"
 do
-    if docker exec "${BUILD_CONTAINER}" \
+    if engine exec "${BUILD_CONTAINER}" \
         bash -c "ls -d ${path} >/dev/null 2>&1"   # accepts version globs, e.g. OCS-16_*
     then
         echo "[PASS] ${path}"
@@ -493,10 +482,10 @@ echo
 echo "[9/10] Creating canonical ASE image..."
 
 # dbplat-sybase-locale: SAP isql does not know C.UTF-8 -- also for login shells (su - sybase)
-docker exec --user root "${BUILD_CONTAINER}" bash -c 'echo LANG=C > /etc/locale.conf' || true
-docker image rm "${FINAL_IMAGE}" >/dev/null 2>&1 || true
+engine exec --user root "${BUILD_CONTAINER}" bash -c 'echo LANG=C > /etc/locale.conf' || true
+engine image rm "${FINAL_IMAGE}" >/dev/null 2>&1 || true
 
-docker commit \
+engine commit \
     --change 'USER root' \
     --change 'ENV LANG=C' \
     --change 'ENV LC_ALL=C' \
@@ -507,7 +496,7 @@ docker commit \
     "${FINAL_IMAGE}" \
     >/dev/null
 
-docker image inspect "${FINAL_IMAGE}" >/dev/null
+engine image inspect "${FINAL_IMAGE}" >/dev/null
 
 echo "[PASS] Image created: ${FINAL_IMAGE}"
 
@@ -521,7 +510,7 @@ echo "[10/10] Preserving ASE image artifact..."
 rm -f "${IMAGE_ARCHIVE}"
 rm -f "${IMAGE_CHECKSUM}"
 
-docker save \
+engine save \
     --output "${IMAGE_ARCHIVE}" \
     "${FINAL_IMAGE}"
 
@@ -542,7 +531,7 @@ echo " SAP ASE LEGACY IMAGE BUILD COMPLETE"
 echo "=================================================="
 echo
 
-docker image inspect "${FINAL_IMAGE}" \
+engine image inspect "${FINAL_IMAGE}" \
     --format 'Image : {{index .RepoTags 0}}
 ID    : {{.Id}}
 Size  : {{.Size}}'

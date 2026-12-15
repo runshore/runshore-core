@@ -10,7 +10,7 @@ PLATFORM_ENV="${ROOT_DIR}/shared/env/platform.env"
 [ -f "${PLATFORM_ENV}" ] && source "${PLATFORM_ENV}"
 
 STATE_FILE="${ROOT_DIR}/db-platform/postgres/runtime/state.env"
-DEPLOYMENT_TARGET="docker"
+DEPLOYMENT_TARGET=""
 if [[ -f "${STATE_FILE}" ]]; then
     # shellcheck disable=SC1090
     source "${STATE_FILE}"
@@ -68,18 +68,9 @@ if [[ "${DEPLOYMENT_TARGET}" == "kubernetes" ]]; then
 
 else
 
-    # Unchanged Docker-side credential defaults — not independently
-    # confirmed right or wrong, left untouched to avoid regressing
-    # whatever the Docker path was actually already doing.
-    export PGPASSWORD="${POSTGRES_PASSWORD:-NewRelicPass123}"
-    PGHOST="${POSTGRES_HOST:-postgres-assessment}"
-    PGUSER="${POSTGRES_USER:-newrelic}"
-    PGDB="${POSTGRES_DATABASE:-assessmentdb}"
-
-    run_psql_stdin() {
-        docker exec -i -e "PGPASSWORD=${PGPASSWORD}" "${PGHOST}" \
-            psql -h localhost -U "${PGUSER}" -d "${PGDB}"
-    }
+    echo "[ERROR] PostgreSQL deployment target is '${DEPLOYMENT_TARGET:-unknown}': only the kubernetes target is supported in the RunShore containerd edition." >&2
+    echo "        Deploy PostgreSQL first (it writes db-platform/postgres/runtime/state.env)." >&2
+    exit 1
 
 fi
 

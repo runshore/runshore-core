@@ -2,7 +2,6 @@ package routes
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os/exec"
@@ -311,7 +310,7 @@ func discoverDockerDatabaseConnections() ([]dbConnectionInfo, error) {
 			Container:    name,
 			Deployed:     strings.EqualFold(container.State, "running"),
 			Scope:        "docker",
-			ShellCommand: "docker exec -it " + name + " bash",
+			ShellCommand: "", // no Docker containers in the containerd edition
 		}
 
 		inspect, inspectErr, found := platformpkg.InspectContainer(name)
@@ -343,38 +342,9 @@ func discoverDockerDatabaseConnections() ([]dbConnectionInfo, error) {
 	return results, nil
 }
 
+// listDockerContainers: the containerd edition runs no Docker containers.
 func listDockerContainers() ([]dockerContainerSummary, error) {
-	out, err := exec.Command(
-		"docker",
-		"ps",
-		"--all",
-		"--format",
-		"{{json .}}",
-	).Output()
-
-	if err != nil {
-		return nil, err
-	}
-
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	results := make([]dockerContainerSummary, 0)
-
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-
-		var item dockerContainerSummary
-
-		if err := json.Unmarshal([]byte(line), &item); err != nil {
-			return nil, err
-		}
-
-		results = append(results, item)
-	}
-
-	return results, nil
+	return []dockerContainerSummary{}, nil
 }
 
 func isDockerDatabaseAssessmentContainer(name string) bool {

@@ -72,22 +72,6 @@ skip_validate_if_not_deployed() {
                 fi
             fi
             ;;
-        docker)
-            label="DOCKER"; kind="container"
-            if ! command -v docker >/dev/null 2>&1; then
-                names=""; where="this computer (docker not installed)"
-            elif ! docker info >/dev/null 2>&1; then
-                echo "=================================================="
-                echo " DOCKER not running -- nothing to validate"
-                echo "=================================================="
-                echo " Docker Desktop is not running."
-                echo " Start Docker and deploy DOCKER first, then press VALIDATE."
-                exit 0
-            else
-                out="$(docker ps -aq 2>/dev/null)" || { echo "[INFO] could not list containers -- running full validation"; return 0; }
-                names="${out}"; where="Docker on this computer"
-            fi
-            ;;
         *)
             return 0 ;;
     esac

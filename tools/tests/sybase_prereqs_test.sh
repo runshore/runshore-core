@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tools/tests/sybase_prereqs_test.sh (runshore-sap-media-v1) -- scripts/install/sybase_prereqs.sh decides
-# when Podman is installed. Stand-in docker, podman and installer on a minimal PATH: nothing is installed.
+# when Podman is installed. Stand-in podman and installer on a minimal PATH: nothing is installed.
 # Mac or Linux.   bash tools/tests/sybase_prereqs_test.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,7 +12,7 @@ ok()  { echo "  PASS  $*"; P=$((P+1)); }
 bad() { echo "  FAIL  $*"; F=$((F+1)); }
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 mkdir -p "$T/bin" "$T/repo/shared/secrets/runtime" "$T/home"
-# Only these commands are visible, so a real docker or podman on this machine cannot affect the result.
+# Only these commands are visible, so a real podman on this machine cannot affect the result.
 for c in bash sh grep sed awk head tail tr cat dirname basename mkdir rm cp mv wc cut sort env date ls chmod mktemp printf; do
     p="$(command -v "$c" 2>/dev/null)" && [ "${p#/}" != "$p" ] && ln -sf "$p" "$T/bin/$c"
 done
@@ -36,9 +36,6 @@ echo "SYBASE_ASE_MEDIA=/no/such/place" > "$T/repo/shared/secrets/runtime/secrets
 run; has 'not needed' && ! called && ok "setting points nowhere -> no Podman" || bad "bad setting"
 : > "$T/repo/shared/secrets/runtime/secrets.env"
 media
-printf '#!/bin/sh\nexit 0\n' > "$T/bin/docker"; chmod +x "$T/bin/docker"
-run; has 'Docker is running' && ! called && ok "installer staged but Docker is running -> no Podman" || bad "docker: $(cat "$T/out")"
-printf '#!/bin/sh\nexit 1\n' > "$T/bin/docker"
 run STUB_INSTALL_FAIL=1; rc=$?
 [ $rc = 0 ] && called && has 'RS-SAP-009' && has 'sudo apt-get install -y podman' && has 'Everything else is installed' && ok "Podman install fails -> RS-SAP-009 with cause and action, setup continues (rc 0)" || bad "fail: rc $rc $(cat "$T/out")"
 run; rc=$?

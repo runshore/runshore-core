@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/tests/sap_media_build_test.sh (runshore-sap-media-v1) -- the Sybase image build and the setup
 # status check find, check and unpack the SAP installer by the one rule in scripts/install/sap_media.sh.
-# Runs build.sh steps 1-3 in a temporary copy of the repo with a stand-in "docker" that stops the
+# Runs build.sh steps 1-3 in a temporary copy of the repo with a stand-in "podman" that stops the
 # build at step 4, so nothing is built and no container engine is needed. Mac or Linux.
 #   bash tools/tests/sap_media_build_test.sh
 set -uo pipefail
@@ -16,15 +16,16 @@ R="$T/repo"; mkdir -p "$R/db-platform/sybase" "$R/scripts" "$R/shared/secrets/ru
 cp -R "$REPO/db-platform/sybase/image" "$R/db-platform/sybase/"
 cp -R "$REPO/scripts/install" "$R/scripts/"
 mkdir -p "$R/apps/sybase-java"; printf 'exit 1\n' > "$R/apps/sybase-java/find_jconnect.sh"
-cat > "$T/bin/docker" <<'STUB'
+cat > "$T/bin/podman" <<'STUB'
 #!/bin/sh
 case "$1" in build) echo "STUB: build reached"; exit 3 ;; *) exit 0 ;; esac
 STUB
-chmod +x "$T/bin/docker"
+printf '#!/bin/sh\n[ "$1" = -n ] && shift\nexec "$@"\n' > "$T/bin/sudo"   # build.sh runs podman through sudo -n
+chmod +x "$T/bin/podman" "$T/bin/sudo"
 command -v shasum >/dev/null 2>&1 || { printf '#!/bin/sh\nexec sha256sum "$@"\n' > "$T/bin/shasum"; chmod +x "$T/bin/shasum"; }
 SET="$R/shared/secrets/runtime/secrets.env"
 UNP="$R/software/sybase/media/unpacked"
-build() { (cd "$R" && env -u SYBASE_ASE_MEDIA PATH="$T/bin:$PATH" SYBASE_BUILD_ENGINE=docker bash db-platform/sybase/image/build.sh) > "$T/out" 2>&1; }
+build() { (cd "$R" && env -u SYBASE_ASE_MEDIA PATH="$T/bin:$PATH" bash db-platform/sybase/image/build.sh) > "$T/out" 2>&1; }
 status() { (cd "$R" && env -u SYBASE_ASE_MEDIA bash scripts/install/sap_status.sh) 2>&1 | grep 'ASE installer'; }
 has() { grep -q -- "$1" "$T/out"; }
 

@@ -4,8 +4,7 @@
 #   workload_feed.sh ensure | stop | status
 # Keeps one background process (workload_to_splunk.py) sending every
 # database workload's progress lines to Splunk (sourcetype dbplat:workload).
-# Started by Splunk DEPLOY, stopped by Splunk DESTROY -- Kubernetes scopes and
-# (dbplat-splunk-docker) Docker: SCOPE=docker, or Docker Splunk is the only one running.
+# Started by Splunk DEPLOY, stopped by Splunk DESTROY -- Kubernetes scopes.
 ###############################################################################
 set -uo pipefail
 ROOT_DIR="${ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
@@ -15,14 +14,7 @@ LOG_FILE="${STATE_DIR}/workload-feed.log"
 PY="${ROOT_DIR}/observability/splunk/lib/workload_to_splunk.py"
 MODE_FILE="${STATE_DIR}/workload-feed.scope"
 k8s_splunk() { kubectl --request-timeout=15s get svc splunk-s1-standalone-service -n splunk >/dev/null 2>&1; }
-docker_splunk() { [ "$(docker inspect -f '{{.State.Running}}' "${SPLUNK_CONTAINER:-splunk-assessment}" 2>/dev/null)" = true ]; }
-want_scope() {
-    case "${SCOPE:-}" in
-        docker) docker_splunk && echo docker ;;
-        "") if k8s_splunk; then echo kubernetes; elif docker_splunk; then echo docker; fi ;;
-        *) k8s_splunk && echo kubernetes ;;
-    esac
-}
+want_scope() { k8s_splunk && echo kubernetes; }
 
 feed_pid() { local p; p="$(cat "${PID_FILE}" 2>/dev/null || true)"; [[ "${p}" =~ ^[0-9]+$ ]] && kill -0 "${p}" 2>/dev/null && ps -p "${p}" -o command= 2>/dev/null | grep -q workload_to_splunk.py && echo "${p}"; }
 

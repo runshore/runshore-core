@@ -32,14 +32,10 @@ else
 fi
 
 # Something to build the image with
-if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    row "✓" "Image build engine" "Docker"
-elif command -v podman >/dev/null 2>&1; then
+if command -v podman >/dev/null 2>&1; then
     row "✓" "Image build engine" "Podman"
-elif [[ "$(uname -s)" == Linux ]]; then
-    row "-" "Image build engine" "none: setup installs Podman when you give it the SAP ASE installer"
 else
-    row "-" "Image build engine" "Docker is not running (needed once, to build the Sybase image)"
+    row "-" "Image build engine" "none: setup installs Podman when you give it the SAP ASE installer"
 fi
 
 # jConnect (this machine only: no cluster lookup during setup)

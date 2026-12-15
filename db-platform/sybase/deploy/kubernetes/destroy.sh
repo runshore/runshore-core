@@ -4,9 +4,9 @@ set -Eeuo pipefail
 # >>> dbplat-sybase-cancel-build >>>
 # DESTROY also cancels a Sybase image build still running from a first DEPLOY.
 _dbplat_builder="${SYBASE_BUILD_CONTAINER:-sybase-ase-image-builder}"
-if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "${_dbplat_builder}"; then
+if command -v podman >/dev/null 2>&1 && sudo -n podman ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "${_dbplat_builder}"; then
     echo "[INFO] Cancelling the Sybase image build that was still running..."
-    docker rm -f -v "${_dbplat_builder}" >/dev/null 2>&1 || true
+    sudo -n podman rm -f -v "${_dbplat_builder}" >/dev/null 2>&1 || true
     echo "[OK] Sybase image build cancelled (the next DEPLOY starts it again)."
 fi
 # <<< dbplat-sybase-cancel-build <<<

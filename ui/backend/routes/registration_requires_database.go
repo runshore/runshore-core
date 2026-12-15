@@ -13,10 +13,7 @@ package routes
 // blocked here (the preflight and the scripts decide). UNREGISTER is never
 // blocked: it must still clean up a record left after the database is gone.
 
-import (
-	"os/exec"
-	"strings"
-)
+import "strings"
 
 var dockerDatabaseContainers = map[string]string{
 	"mysql":    "mysql-assessment",
@@ -27,14 +24,7 @@ var dockerDatabaseContainers = map[string]string{
 
 // Replaceable in tests. (exists, known): known=false when Docker could not be asked.
 var dockerContainerExists = func(name string) (bool, bool) {
-	out, err := exec.Command("docker", "inspect", "--type", "container", "--format", "{{.Name}}", name).CombinedOutput()
-	if err == nil {
-		return true, true
-	}
-	if strings.Contains(strings.ToLower(string(out)), "no such") {
-		return false, true
-	}
-	return false, false
+	return false, false // no Docker in the containerd edition: never blocks REGISTER
 }
 
 func dockerDatabaseAbsent(database string) (bool, string) {

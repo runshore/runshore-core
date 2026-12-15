@@ -2,13 +2,13 @@
 ###############################################################################
 # observability/pmm/lib/ensure_token.sh  (dbplat-pmm-token)
 # Makes sure ADMIN holds a PMM token the PMM server accepts -- no PMM web page
-# needed. If ADMIN has no PMM_SERVER_TOKEN, or PMM rejects it (new install, new
-# Docker container), it creates an Admin service account "dbplat-platform" with
+# needed. If ADMIN has no PMM_SERVER_TOKEN, or PMM rejects it (new install),
+# it creates an Admin service account "dbplat-platform" with
 # a new token through PMM's API (using the PMM admin password the platform
 # already holds) and saves it in ADMIN (shared/secrets/runtime/secrets.env).
 # A token PMM accepts is never replaced. Never prints the token or password.
 # Never fails the caller: problems are [WARN]; the token check after it judges.
-#   SCOPE=kubernetes|docker bash ensure_token.sh
+#   SCOPE=kubernetes bash ensure_token.sh
 ###############################################################################
 set -Eeuo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,16 +19,6 @@ U="${PMM_ADMIN_USER:-admin}"; NS="${PMM_NAMESPACE:-pmm}"; SA="dbplat-platform"
 source "${ROOT_DIR}/observability/lib/credential_checks.sh"   # CRED_PMM_PROBE
 
 case "${SCOPE:-kubernetes}" in
-    docker)
-        C="${PMM_CONTAINER:-$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /pmm-server/ {print $1; exit}')}"
-        [[ -n "${C}" ]] || { echo "[WARN] PMM server container not found -- PMM token not checked"; exit 0; }
-        in_pmm() { local s="$1"; shift; docker exec -i "${C}" sh -c "${s}" _ "${U}" "$@"; }
-        PW="${PMM_ADMIN_PASSWORD:-$(docker exec "${C}" sh -c 'printf %s "${PMM_ADMIN_PASSWORD:-${GF_SECURITY_ADMIN_PASSWORD:-}}"' 2>/dev/null || true)}"
-        if [[ -z "${PW}" && -f "${ROOT_DIR}/observability/pmm/registration/client/runtime.env" ]]; then
-            PW="$(cd "${ROOT_DIR}" && bash -c 'source observability/pmm/registration/client/runtime.env >/dev/null 2>&1; printf %s "${PMM_PASSWORD:-}"' 2>/dev/null || true)"
-        fi
-        PW="${PW:-admin}"
-        ;;
     *)
         in_pmm() { local s="$1"; shift; kubectl exec -i -n "${NS}" pmm-0 -- sh -c "${s}" _ "${U}" "$@"; }
         PW="$(kubectl get secret pmm-secret -n "${NS}" -o jsonpath='{.data.PMM_ADMIN_PASSWORD}' 2>/dev/null | base64 --decode || true)"

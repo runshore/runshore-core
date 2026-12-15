@@ -25,10 +25,6 @@ if ! printf '%s\n' "$res" | grep -qx 'status=found'; then
     say "- not needed: no SAP ASE installer is staged (Sybase skipped). Nothing installed."
     exit 0
 fi
-if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    say "✓ not needed: Docker is running and builds the Sybase image."
-    exit 0
-fi
 if command -v podman >/dev/null 2>&1; then
     say "✓ Podman is already installed."
     exit 0

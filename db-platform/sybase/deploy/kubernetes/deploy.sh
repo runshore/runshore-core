@@ -496,94 +496,8 @@ CURRENT_CONTEXT="$(kubectl config current-context 2>/dev/null || true)"
 
 echo "[INFO] Kubernetes context: ${CURRENT_CONTEXT}"
 
-# Local Kubernetes (minikube) image check. VM/Lima scope was removed.
-echo "[INFO] Non-VM Kubernetes scope detected."
-
-if [[ "${CURRENT_CONTEXT}" == "minikube" ]] || \
-   [[ "${CURRENT_CONTEXT}" == minikube-* ]]
-then
-    command -v minikube >/dev/null 2>&1 || {
-        echo "[FAIL] Minikube context detected but minikube CLI is unavailable."
-        exit 1
-    }
-
-    if minikube image ls 2>/dev/null | grep -Fq "${IMAGE}"
-    then
-        echo "[PASS] ASE image available in Minikube."
-    else
-        echo "[INFO] ASE image unavailable in Minikube."
-
-
-
-        if ! docker image inspect "${IMAGE}" >/dev/null 2>&1
-        then
-            echo "[INFO] ASE image unavailable locally."
-
-            BUILDER_CONTAINER="${SYBASE_IMAGE_BUILDER_CONTAINER:-sybase-ase-image-builder}"
-
-            if docker inspect "${BUILDER_CONTAINER}" >/dev/null 2>&1
-            then
-                echo "[INFO] Preserved Sybase image-builder container found:"
-                echo "       ${BUILDER_CONTAINER}"
-                echo "[INFO] Recreating canonical Sybase image from preserved ASE installation: ${IMAGE}"
-
-                docker commit \
-                    --change 'USER root' \
-                    --change 'WORKDIR /opt/sap' \
-                    --change 'EXPOSE 5000' \
-                    --change 'EXPOSE 5001' \
-                    "${BUILDER_CONTAINER}" \
-                    "${IMAGE}" >/dev/null
-
-                if ! docker image inspect "${IMAGE}" >/dev/null 2>&1
-                then
-                    echo "[FAIL] Preserved Sybase image-builder container could not recreate:"
-                    echo "       ${IMAGE}"
-                    exit 1
-                fi
-
-                echo "[PASS] Canonical Sybase image recreated from preserved ASE installation."
-            else
-                echo "[INFO] Preserved Sybase image-builder container unavailable."
-                echo "[INFO] Building canonical Sybase image: ${IMAGE}"
-
-                [[ -f "${IMAGE_BUILDER}" ]] || {
-                    echo "[FAIL] Sybase image builder not found:"
-                    echo "       ${IMAGE_BUILDER}"
-                    exit 1
-                }
-
-                bash "${IMAGE_BUILDER}"
-
-                if ! docker image inspect "${IMAGE}" >/dev/null 2>&1
-                then
-                    echo "[FAIL] Sybase image builder completed without producing:"
-                    echo "       ${IMAGE}"
-                    exit 1
-                fi
-
-                echo "[PASS] Canonical Sybase image built locally."
-            fi
-        else
-            echo "[PASS] ASE image already available locally."
-        fi
-
-        echo "[INFO] Loading local image into Minikube: ${IMAGE}"
-        minikube image load "${IMAGE}"
-
-        if minikube image ls 2>/dev/null | grep -Fq "${IMAGE}"
-        then
-            echo "[PASS] ASE image loaded into Minikube."
-        else
-            echo "[FAIL] ASE image could not be loaded into Minikube:"
-            echo "       ${IMAGE}"
-            exit 1
-        fi
-    fi
-else
-    echo "[INFO] Kubernetes node-runtime validation is not implemented for this scope."
-    echo "[INFO] Continuing; Kubernetes will validate image availability during scheduling."
-fi
+# The local runtime is k3s: step 3 checks the image in containerd, or imports / builds it.
+echo "[INFO] Kubernetes node-runtime validation is done in step 3."
 
 ###############################################################################
 # STEP 3
@@ -595,10 +509,7 @@ echo "[3/11] Validating Kubernetes image runtime..."
 
 echo "[INFO] Kubernetes context: ${CURRENT_CONTEXT}"
 
-if [[ "${CURRENT_CONTEXT}" == "minikube" ]] ||    [[ "${CURRENT_CONTEXT}" == minikube-* ]]
-then
-    echo "[PASS] ASE image available in Minikube."
-elif [[ "${CURRENT_CONTEXT}" == "k3s" ]]; then   # runshore-k3s-image: check, import, or fail at once
+if [[ "${CURRENT_CONTEXT}" == "k3s" ]]; then   # runshore-k3s-image: check, import, or fail at once
     if sudo -n k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -q "${IMAGE%%:*}"; then
         echo "[PASS] ASE image present in k3s (containerd)."
     else

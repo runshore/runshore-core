@@ -76,19 +76,6 @@ check_newrelic_license_k8s() {   # namespace
     echo "[OK] New Relic accepts the licence key"
 }
 
-check_newrelic_license_docker() {   # container
-    local logs rc=0
-    sleep "${NEWRELIC_KEY_CHECK_DELAY:-15}"   # give a fresh agent time to report in
-    logs="$(docker logs --since 30m "$1" 2>&1 || true)"
-    cred_nr_judge "${logs}" || rc=$?
-    cred_nr_report "$1" "${rc}"
-    if [[ ${rc} -eq 1 ]]; then
-        echo "[ERROR] The licence key in ADMIN is not accepted by New Relic. Check it is an INGEST - LICENSE key for this account, save it in ADMIN, then DEPLOY New Relic again."
-        return 1
-    fi
-    echo "[OK] New Relic accepts the licence key"
-}
-
 # Shell run INSIDE the PMM server: token on stdin, prints the HTTP code.
 CRED_PMM_PROBE='read -r T
 for port in 8443 443; do
@@ -114,14 +101,6 @@ check_pmm_token_k8s() {   # namespace pod
     tok="$(cred_admin_value PMM_SERVER_TOKEN)"
     [[ -n "${tok}" ]] || { echo "[WARN] No PMM token in ADMIN -- registering databases with PMM will fail until one is saved"; return 0; }
     code="$(printf '%s\n' "${tok}" | kubectl exec -i -n "$1" "$2" -- sh -c "${CRED_PMM_PROBE}" 2>/dev/null | tail -1 || true)"
-    cred_pmm_verdict "${code}"
-}
-
-check_pmm_token_docker() {   # container
-    local tok code
-    tok="$(cred_admin_value PMM_SERVER_TOKEN)"
-    [[ -n "${tok}" ]] || { echo "[WARN] No PMM token in ADMIN -- registering databases with PMM will fail until one is saved"; return 0; }
-    code="$(printf '%s\n' "${tok}" | docker exec -i "$1" sh -c "${CRED_PMM_PROBE}" 2>/dev/null | tail -1 || true)"
     cred_pmm_verdict "${code}"
 }
 

@@ -11,15 +11,11 @@ set -uo pipefail
 ROOT_DIR="${ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 NS="${SPLUNK_NAMESPACE:-splunk}"
 POD="${SPLUNK_POD:-splunk-s1-standalone-0}"
-# dbplat-splunk-docker: Kubernetes Splunk pod, or the Docker Splunk container
-DC="${SPLUNK_CONTAINER:-splunk-assessment}"
-if [[ "${SCOPE:-}" != docker ]] && kubectl --request-timeout=15s get pod "${POD}" -n "${NS}" >/dev/null 2>&1; then
+# Kubernetes Splunk pod
+if kubectl --request-timeout=15s get pod "${POD}" -n "${NS}" >/dev/null 2>&1; then
   in_splunk() { kubectl exec -i -n "${NS}" "${POD}" -- sh -c "$@"; }
   PW="$(kubectl get secret splunk-s1-standalone-secret-v1 -n "${NS}" -o jsonpath='{.data.password}' 2>/dev/null || true)"
   [[ -n "${PW}" ]] || PW="$(kubectl get secret splunk-splunk-secret -n "${NS}" -o jsonpath='{.data.password}' 2>/dev/null || true)"
-elif [[ "$(docker inspect -f '{{.State.Running}}' "${DC}" 2>/dev/null)" == true ]]; then
-  in_splunk() { docker exec -i "${DC}" sh -c "$@"; }
-  PW="$(docker exec "${DC}" sh -c 'printf %s "${SPLUNK_PASSWORD:-}"' 2>/dev/null | base64 | tr -d '\n')"
 else
   echo "[INFO] Splunk not deployed on this scope -- dashboards skipped"; exit 0
 fi

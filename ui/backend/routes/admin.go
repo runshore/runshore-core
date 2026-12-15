@@ -17,25 +17,12 @@ func RegisterAdmin(r *gin.Engine) {
 
 	admin := r.Group("/api/v1/admin")
 
-	// Remove all assessment containers, PMM registrations and workload
-	// artefacts without requiring a graceful shutdown.
+	// Remove leftover workload pid/log files without requiring a graceful
+	// shutdown. (The containerd edition has no Docker containers to remove.)
 	admin.POST("/force-teardown", func(c *gin.Context) {
 
 		script := `
 echo "=== FORCING SYSTEM MONITORING TEARDOWN ==="
-
-docker exec -i pmm-client pmm-admin remove external postgres-assessment-metrics >/dev/null 2>&1 || true
-docker exec -i pmm-client pmm-admin remove mysql mysql-assessment >/dev/null 2>&1 || true
-docker exec -i pmm-client pmm-admin remove mongodb mongodb-assessment >/dev/null 2>&1 || true
-
-docker rm -f \
-    postgres-assessment \
-    mysql-assessment \
-    mongodb-assessment \
-    sybase-assessment \
-    pmm-client \
-    pmm-server \
-    >/dev/null 2>&1 || true
 
 rm -f /tmp/*_workload.pid /tmp/*_workload.log
 

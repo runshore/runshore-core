@@ -27,7 +27,7 @@ echo "[INFO] MinIO image         : ${MINIO_IMAGE}"
 echo "[INFO] mc image            : ${MC_IMAGE}"
 echo
 
-echo "[STEP 1] Ensure images in the local cluster (minikube: docker pull + image load; k3s: crictl pull)"
+echo "[STEP 1] Ensure images in the local cluster (k3s: crictl pull)"
 
 # shellcheck source=/dev/null
 source "${ROOT_DIR}/platform/lib/local_cluster.sh"

@@ -48,13 +48,6 @@ case "${PLATFORM_TYPE}" in
         bash "${SCRIPT_DIR}/deploy_cluster.sh"
         ;;
 
-    docker)
-        echo "[ERROR] MongoDB kubernetes deploy invoked with PLATFORM_TYPE=docker."
-        echo "        This script is for kubernetes-family scopes only --"
-        echo "        docker scope should use the docker-compose deploy path instead."
-        exit 1
-        ;;
-
     *)
         echo "[ERROR] Unsupported PLATFORM_TYPE=${PLATFORM_TYPE}"
         exit 1

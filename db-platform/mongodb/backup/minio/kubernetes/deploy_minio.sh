@@ -110,11 +110,11 @@ echo "[OK] Namespace ${NAMESPACE} is Active"
 
 ###############################################################################
 # Images: same as PostgreSQL -- pulled into the local cluster
-# (minikube: docker pull + image load; k3s: crictl pull, no Docker needed).
+# (k3s: crictl pull into containerd, no Docker needed).
 ###############################################################################
 
 echo
-echo "[STEP 2] Ensure images in the local cluster (minikube: docker pull + image load; k3s: crictl pull)"
+echo "[STEP 2] Ensure images in the local cluster (k3s: crictl pull)"
 
 # shellcheck source=/dev/null
 source "${ROOT_DIR}/platform/lib/local_cluster.sh"

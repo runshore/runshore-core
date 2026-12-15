@@ -3,13 +3,13 @@
 #
 # Run by the UI backend (ui/backend/execution/cluster_preflight.go) in front of
 # every local-Kubernetes action (paths with /kubernetes/), so a stopped or hung
-# Legacy Docker Desktop / minikube contexts are reported plainly -- instead of a misleading
+# local Kubernetes is reported plainly -- instead of a misleading
 # "namespace not found" or a long timeout from deep inside the script.
 #
 #   bash platform/lib/cluster_preflight.sh "<the command that will run>"
 #
 # Exit 0 : not the local Kubernetes scope (nothing to check), or all answering.
-# Exit 1 : Docker or Kubernetes not answering. Read-only: changes nothing.
+# Exit 1 : Kubernetes not answering. Read-only: changes nothing.
 set -uo pipefail
 
 CMD="${1:-}"
@@ -38,7 +38,7 @@ if command -v jq >/dev/null 2>&1 && [[ -f "${ROOT}/shared/config/scopes.json" ]]
 fi
 ctx="${ctx:-minikube}"
 
-# macOS has no 'timeout' (same helper as platform/local/docker/restart.sh)
+# macOS has no 'timeout'
 with_timeout() {
     local secs="$1"; shift
     if command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV' "${secs}" "$@"
@@ -48,21 +48,11 @@ with_timeout() {
 
 down() {
     echo "[ERROR] $1 Nothing was run or changed."
-    echo "        Fix: click KUBERNETES DEPLOY (it restarts Docker if needed and resumes the databases), then run this again."
+    echo "        Fix: click KUBERNETES DEPLOY (it resumes the databases), then run this again."
     exit 1
 }
 
-# Legacy minikube runs inside Docker; K3s (Linux / WSL 2 / macOS Lima guest) uses its own containerd.
-if [[ "${ctx}" == minikube* ]]; then
-    echo "[PREFLIGHT] Local Kubernetes (${ctx}): are Docker and Kubernetes answering?"
-else
-    echo "[PREFLIGHT] Local Kubernetes (${ctx}): is Kubernetes answering?"
-fi
-if [[ "${ctx}" == minikube* ]] && command -v docker >/dev/null 2>&1; then
-    echo "  \$ docker ps -q        (15 s limit)"
-    with_timeout 15 docker ps -q >/dev/null 2>&1 \
-        || down "Docker is not answering (stopped or hung) -- so Kubernetes (${ctx}) is down too."
-fi
+echo "[PREFLIGHT] Local Kubernetes (${ctx}): is Kubernetes answering?"
 echo "  \$ kubectl --context ${ctx} get --raw=/readyz        (10 s limit)"
 with_timeout 15 kubectl --context "${ctx}" --request-timeout=10s get --raw=/readyz >/dev/null 2>&1 \
     || down "Kubernetes (${ctx}) is not answering."

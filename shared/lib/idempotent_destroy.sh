@@ -2,7 +2,7 @@
 ###############################################################################
 # shared/lib/idempotent_destroy.sh
 #
-# Idempotent teardown helpers for Docker-scope database destroy scripts.
+# Idempotent teardown helpers for database destroy scripts (host directories, workload stop).
 #
 # Contract for every helper:
 #   - Resource absent           -> [INFO] ... already absent, return 0
@@ -10,73 +10,12 @@
 #   - Resource still present    -> [FAIL] ... + real error,   return 1
 #
 # Running a destroy script twice in a row must succeed both times.
-# Errors are never silenced: if removal fails, the actual Docker message is shown.
+# Errors are never silenced: if removal fails, the failure is shown.
 ###############################################################################
 
 # Guard against double-sourcing.
 [[ -n "${__IDEMPOTENT_DESTROY_LOADED:-}" ]] && return 0
 __IDEMPOTENT_DESTROY_LOADED=1
-
-###############################################################################
-# Containers
-###############################################################################
-
-container_exists()
-{
-    docker ps -a --format '{{.Names}}' | grep -qx "$1"
-}
-
-destroy_container()
-{
-    local name="${1:?destroy_container: container name required}"
-    local attempt
-
-    if ! container_exists "${name}"; then
-        echo "[INFO] Container ${name} already absent"
-        return 0
-    fi
-
-    for attempt in 1 2 3 4 5; do
-        docker rm -f -v "${name}" >/dev/null 2>&1 || true
-        container_exists "${name}" || break
-        sleep 1
-    done
-
-    if container_exists "${name}"; then
-        echo "[FAIL] Container ${name} could not be removed:"
-        docker rm -f -v "${name}" 2>&1 | tail -1
-        return 1
-    fi
-
-    echo "[PASS] Container ${name} removed"
-}
-
-###############################################################################
-# Named volumes
-###############################################################################
-
-volume_exists()
-{
-    docker volume inspect "$1" >/dev/null 2>&1
-}
-
-destroy_volume()
-{
-    local name="${1:?destroy_volume: volume name required}"
-
-    if ! volume_exists "${name}"; then
-        echo "[INFO] Volume ${name} already absent"
-        return 0
-    fi
-
-    if ! docker volume rm "${name}" >/dev/null 2>&1; then
-        echo "[FAIL] Volume ${name} could not be removed (still in use?):"
-        docker volume rm "${name}" 2>&1 | tail -1
-        return 1
-    fi
-
-    echo "[PASS] Volume ${name} removed"
-}
 
 ###############################################################################
 # Host data directories (bind mounts)
@@ -136,7 +75,7 @@ destroy_directory()
 ###############################################################################
 # Final verification
 #
-# Usage: verify_destroyed container:<name> volume:<name> dir:<path> ...
+# Usage: verify_destroyed dir:<path> ...
 # Returns 1 if anything listed still exists.
 ###############################################################################
 
@@ -148,8 +87,6 @@ verify_destroyed()
         kind="${item%%:*}"
         value="${item#*:}"
         case "${kind}" in
-            container) container_exists "${value}" && { echo "[FAIL] Still present: container ${value}"; remaining=1; } ;;
-            volume)    volume_exists "${value}"    && { echo "[FAIL] Still present: volume ${value}";    remaining=1; } ;;
             dir)       [[ -e "${value}" ]]         && { echo "[FAIL] Still present: directory ${value}"; remaining=1; } ;;
             *)         echo "[FAIL] verify_destroyed: unknown kind '${kind}'"; remaining=1 ;;
         esac

@@ -10,7 +10,7 @@ PLATFORM_ENV="${ROOT_DIR}/shared/env/platform.env"
 # Kubernetes deploy) is the source of truth for which scope this
 # actually is — same file every other script tonight defers to.
 STATE_FILE="${ROOT_DIR}/db-platform/postgres/runtime/state.env"
-DEPLOYMENT_TARGET="docker"
+DEPLOYMENT_TARGET=""
 if [[ -f "${STATE_FILE}" ]]; then
     # shellcheck disable=SC1090
     source "${STATE_FILE}"
@@ -35,9 +35,8 @@ if [[ "${DEPLOYMENT_TARGET}" == "kubernetes" ]]; then
     fi
 
     # Real credentials, fetched live from the CNPG-generated app secret —
-    # NOT the Docker-oriented "postgres"/"postgres" fallback below, which
-    # only matches the Docker container's actual superuser password, not
-    # anything CNPG generates. This is the exact same secret + fields
+    # NOT a hard-coded default password, which does not match anything CNPG
+    # generates. This is the exact same secret + fields
     # already used successfully by the New Relic telemetry script and the
     # Connection Info panel tonight — state.env already recorded the
     # secret name and key names for exactly this purpose, just never
@@ -79,23 +78,9 @@ if [[ "${DEPLOYMENT_TARGET}" == "kubernetes" ]]; then
 
 else
 
-    # Unchanged from the original, proven Docker path.
-    export PGPASSWORD="${POSTGRES_PASSWORD:-postgres}"
-    PGPORT="${POSTGRES_PORT:-5432}"
-    PGUSER="${POSTGRES_USER:-postgres}"
-    PGDB="${POSTGRES_DATABASE:-assessmentdb}"
-    PGHOST="${POSTGRES_HOST:-postgres-assessment}"
-    PSQL_HOST="localhost"
-
-    run_psql() {
-        docker exec -e "PGPASSWORD=${PGPASSWORD}" -i "${PGHOST}" \
-            psql -h "${PSQL_HOST}" -U "${PGUSER}" -d "${PGDB}" "$@"
-    }
-
-    run_pgbench() {
-        docker exec -e "PGPASSWORD=${PGPASSWORD}" -i "${PGHOST}" \
-            pgbench -h "${PSQL_HOST}" -U "${PGUSER}" -d "${PGDB}" "$@"
-    }
+    echo "[ERROR] PostgreSQL deployment target is '${DEPLOYMENT_TARGET:-unknown}': only the kubernetes target is supported in the RunShore containerd edition." >&2
+    echo "        Deploy PostgreSQL first (it writes db-platform/postgres/runtime/state.env)." >&2
+    exit 1
 
 fi
 

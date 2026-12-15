@@ -8,8 +8,7 @@ package routes
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"os/exec"
+	"errors"
 	"strings"
 	"time"
 
@@ -74,11 +73,7 @@ func parseSplunkLicenses(data []byte, now time.Time) ([]splunkLicenseView, bool)
 }
 
 func dockerOut(ctx context.Context, env []string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
-	}
-	return cmd.Output()
+	return nil, errors.New("docker is not used in the RunShore containerd edition")
 }
 
 func dockerSplunkPassword(ctx context.Context, container string) string {
@@ -99,9 +94,6 @@ func dockerSplunkPassword(ctx context.Context, container string) string {
 
 // dockerSplunkLicenseStatus: found=false when no Splunk container is running.
 func dockerSplunkLicenseStatus() (gin.H, bool) {
-	if _, err := exec.LookPath("docker"); err != nil {
-		return nil, false
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	ps, err := dockerOut(ctx, nil, "ps", "--format", "{{.Names}}\t{{.Image}}")

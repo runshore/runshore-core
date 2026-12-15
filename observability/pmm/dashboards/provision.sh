@@ -10,7 +10,7 @@
 # becomes a short "not collected by PMM" note (dbplat-dashboard-no-data).
 # Writes runtime/state/pmm/dashboards.json (links shown in CONNECTION INFO).
 # Called by PMM DEPLOY; safe to run any time (same dashboards are overwritten).
-# SCOPE=docker uses the PMM server container; kubernetes/aws/azure/gcp use pod pmm-0.
+# kubernetes/aws/azure/gcp use pod pmm-0.
 # The admin password is never printed.
 set -Eeuo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,12 +20,6 @@ U="${PMM_ADMIN_USER:-admin}"; NS="${PMM_NAMESPACE:-pmm}"
 API="https://127.0.0.1:8443/graph/api"
 
 case "${SCOPE:-kubernetes}" in
-    docker)
-        C="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /pmm-server/ {print $1; exit}')"
-        [[ -n "${C}" ]] || { echo "[WARN] PMM server container not found -- dashboards not created"; exit 0; }
-        in_pmm() { docker exec -i "${C}" sh -c "$1" _ "${U}"; }
-        PW="${PMM_ADMIN_PASSWORD:-$(docker exec "${C}" sh -c 'printf %s "${PMM_ADMIN_PASSWORD:-${GF_SECURITY_ADMIN_PASSWORD:-}}"' 2>/dev/null || true)}"
-        ;;
     *)
         in_pmm() { kubectl exec -i -n "${NS}" pmm-0 -- sh -c "$1" _ "${U}"; }
         PW="$(kubectl get secret pmm-secret -n "${NS}" -o jsonpath='{.data.PMM_ADMIN_PASSWORD}' 2>/dev/null | base64 --decode || true)"
