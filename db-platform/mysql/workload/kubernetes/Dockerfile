@@ -30,7 +30,7 @@ RUN dnf -y install dnf-plugins-core which \
     && make install \
     && sysbench --version
 
-FROM percona:8.0
+FROM docker.io/library/percona:8.0
 
 COPY --from=builder /usr/local/bin/sysbench /usr/local/bin/sysbench
 COPY --from=builder /usr/local/share/sysbench /usr/local/share/sysbench
