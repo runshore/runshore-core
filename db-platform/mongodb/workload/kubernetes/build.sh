@@ -148,7 +148,7 @@ export_local_image_archive() {
         echo "[ERROR] Podman did not create a non-empty OCI image archive." >&2
         exit 1
     }
-    chmod 0644 "${LOCAL_IMAGE_ARCHIVE}"
+    sudo -n chmod 0644 "${LOCAL_IMAGE_ARCHIVE}"
 }
 
 ###############################################################################
@@ -185,36 +185,6 @@ load_image_into_k3s() {
     echo "[OK] Image imported and verified in K3s containerd."
 }
 
-###############################################################################
-# MINIKUBE IMPORT (same as the MySQL builder; both go together when minikube
-# support is removed)
-###############################################################################
-
-load_image_into_minikube() {
-    local archive="$1"
-
-    command -v minikube >/dev/null 2>&1 || {
-        echo "STATUS: ERROR"
-        echo "[ERROR] Minikube CLI is required for the selected context: ${KUBE_CONTEXT}" >&2
-        exit 1
-    }
-
-    echo
-    echo "=================================================="
-    echo " LOAD OCI IMAGE ARCHIVE INTO MINIKUBE"
-    echo "=================================================="
-    minikube image load "${archive}" -p "${KUBE_CONTEXT}" --overwrite
-
-    local images
-    images="$(minikube image ls -p "${KUBE_CONTEXT}" 2>/dev/null || true)"
-    grep -Fq "${LOCAL_IMAGE}" <<<"${images}" || {
-        echo "STATUS: ERROR"
-        echo "[ERROR] Minikube image verification failed: ${LOCAL_IMAGE}" >&2
-        exit 1
-    }
-
-    echo "[OK] Image loaded and verified in Minikube."
-}
 
 ###############################################################################
 # SCOPE DISPATCH
@@ -234,13 +204,10 @@ case "${SCOPE}" in
             k3s|k3s-*)
                 load_image_into_k3s "${LOCAL_IMAGE_ARCHIVE}"
                 ;;
-            minikube|minikube-*)
-                load_image_into_minikube "${LOCAL_IMAGE_ARCHIVE}"
-                ;;
             *)
                 echo "STATUS: ERROR"
                 echo "[ERROR] Unsupported local Kubernetes context: ${KUBE_CONTEXT}" >&2
-                echo "        Supported contexts: k3s, minikube, minikube-*" >&2
+                echo "        Supported contexts: k3s, k3s-*" >&2
                 exit 1
                 ;;
         esac

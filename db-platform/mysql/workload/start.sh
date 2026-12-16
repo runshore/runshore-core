@@ -174,11 +174,6 @@ k3s_has_local_image() {
         | grep -Fxq "${runtime_image}"
 }
 
-minikube_has_local_image() {
-    local image="$1"
-
-    minikube image ls 2>/dev/null | grep -Fq "${image}"
-}
 
 ensure_local_image_on_workers() {
     local image="$1"
@@ -253,36 +248,11 @@ ensure_local_image_on_workers() {
             echo "[OK] K3s containerd image verified: docker.io/library/${image}"
             ;;
 
-        minikube|minikube-*)
-            command -v minikube >/dev/null 2>&1 || {
-                echo "STATUS: ERROR"
-                echo "[ERROR] Minikube CLI is required for this Kubernetes context." >&2
-                exit 1
-            }
-
-            if ! minikube_has_local_image "${image}"; then
-                echo "[INFO] Minikube image is missing; building and loading an OCI archive..."
-                SCOPE="${CURRENT_SCOPE}" "${SCRIPT_DIR}/kubernetes/build.sh" || {
-                    echo "STATUS: ERROR"
-                    echo "[ERROR] Podman build or Minikube image load failed: ${image}" >&2
-                    exit 1
-                }
-            else
-                echo "[OK] Minikube already contains ${image}."
-            fi
-
-            if ! minikube_has_local_image "${image}"; then
-                echo "STATUS: ERROR"
-                echo "[ERROR] Image was not found in Minikube after preparation: ${image}" >&2
-                exit 1
-            fi
-            echo "[OK] Minikube image verified: ${image}"
-            ;;
 
         *)
             echo "STATUS: ERROR"
             echo "[ERROR] Unsupported local Kubernetes image-import context: ${KUBE_CONTEXT}" >&2
-            echo "        Supported contexts: k3s, minikube, minikube-*" >&2
+            echo "        Supported contexts: k3s, k3s-*" >&2
             exit 1
             ;;
     esac
