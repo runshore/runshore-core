@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { runTimerLine } from "../hooks/runTimer"; // dbplat-run-timer
 import { runId, runLabel } from "../hooks/activityHistory"; // dbplat-activity-history
 import ContainersTab from "./ContainersTab";
@@ -806,6 +806,13 @@ export default function DiscoveryPanel({
 }) {
   const activeTab = tabs.includes(activeTabProp) ? activeTabProp : tabs[0]; // runshore-customer-tabs
   const [feedCollapsed, setFeedCollapsed] = useCollapsed("runshore.collapse.activity"); // runshore-collapse-panels
+  // runshore-log-follow-v1: the log box follows the newest line, unless the reader scrolled up
+  const feedRef = useRef(null);
+  useEffect(() => {
+    const el = feedRef.current;
+    if (!el || activeTab !== "ACTIVITY") return;
+    if (el.dataset.runshoreStick !== "0") el.scrollTop = el.scrollHeight;
+  }, [activeLogContext?.logStream, activeTab, feedCollapsed]);
   // Match the existing database panel pipeline guard.
   const pipelineRunning = String(pipelineStatus || "").toUpperCase() === "RUNNING";
   const handleClearLog = () => {
@@ -942,7 +949,7 @@ export default function DiscoveryPanel({
                 styles.terminalStream), never the "overflow" shorthand: when React
                 swaps a shorthand for a longhand it clears both, and Activity then
                 lost its scrolling after a visit to LEARN. */}
-            <div style={activeTab === "LEARN" || activeTab === "APPS" /* dbplat-client-apps-copy */ ? { ...styles.terminalStream, maxHeight: "none", overflowY: "visible", paddingBottom: 0, flex: 1, display: "flex", flexDirection: "column" } : activeTab === "ASK AI" /* runshore-ask-ai-fit-v1: the chat scrolls inside; the text box stays visible */ ? { ...styles.terminalStream, display: "flex", flexDirection: "column", overflowY: "hidden", paddingBottom: 0, minHeight: "320px" } : styles.terminalStream}>
+            <div ref={feedRef} onScroll={(e) => { const t = e.currentTarget; t.dataset.runshoreStick = (t.scrollHeight - t.scrollTop - t.clientHeight < 48) ? "1" : "0"; }} style={activeTab === "LEARN" || activeTab === "APPS" /* dbplat-client-apps-copy */ ? { ...styles.terminalStream, maxHeight: "none", overflowY: "visible", paddingBottom: 0, flex: 1, display: "flex", flexDirection: "column" } : activeTab === "ASK AI" /* runshore-ask-ai-fit-v1: the chat scrolls inside; the text box stays visible */ ? { ...styles.terminalStream, display: "flex", flexDirection: "column", overflowY: "hidden", paddingBottom: 0, minHeight: "320px" } : { ...styles.terminalStream, paddingBottom: "28px" }}>
               {activeTab === "ACTIVITY" &&
                 cloudInventoryProgress?.provider === domainScope && (
                   <CloudInventoryProgressView
