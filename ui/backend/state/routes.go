@@ -359,57 +359,8 @@ func loadState() map[string]interface{} {
 // classified as orchestrator infrastructure and excluded from the Docker
 // workload feed.
 func discoverDockerContainers() []map[string]string {
-	cmd := exec.Command(
-		"docker",
-		"ps",
-		"--format",
-		"{{.ID}}|{{.Image}}|{{.Status}}|{{.Names}}",
-	)
-
-	output, err := cmd.Output()
-	if err != nil {
-		return []map[string]string{}
-	}
-
-	containers := make([]map[string]string, 0)
-
-	for _, line := range strings.Split(string(output), "\n") {
-		line = strings.TrimSpace(line)
-
-		if line == "" {
-			continue
-		}
-
-		fields := strings.SplitN(line, "|", 4)
-
-		if len(fields) != 4 {
-			continue
-		}
-
-		id := strings.TrimSpace(fields[0])
-		image := strings.TrimSpace(fields[1])
-		status := strings.TrimSpace(fields[2])
-		name := strings.TrimSpace(fields[3])
-
-		if isKubernetesInfrastructureContainer(name, image) {
-			continue
-		}
-
-		containers = append(
-			containers,
-			map[string]string{
-				"id":        id,
-				"image":     image,
-				"status":    status,
-				"name":      name,
-				"namespace": "",
-				"runtime":   "docker",
-				"kind":      "container",
-			},
-		)
-	}
-
-	return containers
+	// containerd edition: no Docker runtime to query.
+	return []map[string]string{}
 }
 
 // isKubernetesInfrastructureContainer identifies Docker containers whose

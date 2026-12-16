@@ -13,11 +13,14 @@ func RegisterRoutes(router *gin.Engine) {
 
 	router.GET("/api/v1/inventory", func(c *gin.Context) {
 
+		// containerd edition: list the pods of the K3s cluster, one name per line.
 		cmd := exec.Command(
-			"docker",
-			"ps",
-			"--format",
-			"{{.Names}}",
+			"kubectl",
+			"get",
+			"pods",
+			"-A",
+			"-o",
+			"jsonpath={range .items[*]}{.metadata.name}{\"\\n\"}{end}",
 		)
 
 		output, err := cmd.Output()

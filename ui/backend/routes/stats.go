@@ -114,35 +114,13 @@ func RegisterStats(r *gin.Engine) {
 		var results []ContainerStat
 
 		if scope == "docker" {
-			out, err := exec.Command(
-				"docker", "stats", "--no-stream",
-				"--format", "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.NetIO}}|{{.BlockIO}}",
-			).Output()
-
-			if err != nil {
-				c.JSON(http.StatusOK, gin.H{
-					"success": false,
-					"error":   err.Error(),
-					"stats":   []ContainerStat{},
-				})
-				return
-			}
-
-			scanner := bufio.NewScanner(strings.NewReader(string(out)))
-			for scanner.Scan() {
-				parts := strings.Split(scanner.Text(), "|")
-				if len(parts) != 5 {
-					continue
-				}
-				results = append(results, ContainerStat{
-					Name:    strings.TrimSpace(parts[0]),
-					Scope:   "docker",
-					CPUPct:  strings.TrimSpace(parts[1]),
-					Mem:     strings.TrimSpace(parts[2]),
-					NetIO:   strings.TrimSpace(parts[3]),
-					BlockIO: strings.TrimSpace(parts[4]),
-				})
-			}
+			// containerd edition: no Docker runtime to query.
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"error":   "Docker is not supported in the containerd edition; use the Kubernetes scope",
+				"stats":   []ContainerStat{},
+			})
+			return
 		} else {
 			kubeContext, ctxErr := resolveKubeContext(scope)
 

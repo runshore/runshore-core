@@ -149,53 +149,8 @@ func discoverDockerRegistration(
 func discoverSplunkRegistration(
 	database string,
 ) (bool, string, string) {
-
-	collectorNames := map[string]string{
-		"postgres": "postgres-splunk-collector",
-		"mysql":    "mysql-splunk-collector",
-		"mongodb":  "mongodb-splunk-collector",
-		"sybase":   "sybase-splunk-collector",
-	}
-
-	collectorName, known := collectorNames[database]
-
-	if !known {
-		return false,
-			"",
-			"Splunk Docker registration is not defined for this database"
-	}
-
-	cmd := exec.Command(
-		"docker",
-		"ps",
-		"--format",
-		"{{.Names}}",
-	)
-
-	output, err := cmd.CombinedOutput()
-
-	if err != nil {
-		return false,
-			collectorName,
-			"Unable to query Docker Splunk registration state"
-	}
-
-	for _, line := range strings.Split(
-		string(output),
-		"\n",
-	) {
-
-		if strings.TrimSpace(line) == collectorName {
-
-			return true,
-				collectorName,
-				"Database Splunk collector is registered and running"
-		}
-	}
-
-	return false,
-		collectorName,
-		"Database Splunk collector is not registered or not running"
+	// containerd edition: no Docker runtime to query.
+	return false, "", "Docker is not supported in the containerd edition; use the Kubernetes scope"
 }
 
 // discoverKubernetesRegistration determines whether the SPECIFIC
@@ -401,50 +356,8 @@ func discoverSplunkRegistrationKubernetesSybase() (bool, string, string) {
 func discoverPMMRegistration(
 	database string,
 ) (bool, string, string) {
-
-	serviceNames := map[string]string{
-		"postgres": "postgres-assessment",
-		"mysql":    "mysql-assessment",
-		"mongodb":  "mongodb-assessment",
-		"sybase":   "sybase-assessment",
-	}
-
-	serviceName, known := serviceNames[database]
-
-	if !known {
-		return false,
-			"",
-			"PMM registration is not defined for this database"
-	}
-
-	cmd := exec.Command(
-		"docker",
-		"exec",
-		"pmm-client",
-		"pmm-admin",
-		"list",
-	)
-
-	output, err := cmd.CombinedOutput()
-
-	if err != nil {
-		return false,
-			serviceName,
-			"Unable to query PMM client registration state"
-	}
-
-	if pmmServiceRegistered(
-		string(output),
-		serviceName,
-	) {
-		return true,
-			serviceName,
-			"Database service is registered in PMM"
-	}
-
-	return false,
-		serviceName,
-		"Database service is not registered in PMM"
+	// containerd edition: no Docker runtime to query.
+	return false, "", "Docker is not supported in the containerd edition; use the Kubernetes scope"
 }
 
 // pmmServiceRegistered determines whether the named PMM service appears
@@ -489,81 +402,8 @@ func pmmServiceRegistered(
 func discoverNewRelicRegistration(
 	database string,
 ) (bool, string, string) {
-
-	integrationContainers := map[string]string{
-		"postgres": "newrelic-postgres-integration",
-		"mysql":    "newrelic-mysql-integration",
-		"mongodb":  "newrelic-mongodb-integration",
-	}
-
-	ref, known := integrationContainers[database]
-
-	if !known {
-		return false,
-			"",
-			"New Relic Docker registration is not defined for this database"
-	}
-
-	cmd := exec.Command(
-		"docker",
-		"ps",
-		"-a",
-		"--format",
-		"{{.Names}}",
-	)
-
-	output, err := cmd.CombinedOutput()
-
-	if err != nil {
-		return false,
-			ref,
-			"Unable to query Docker New Relic registration state"
-	}
-
-	for _, line := range strings.Split(
-		string(output),
-		"\n",
-	) {
-
-		if strings.TrimSpace(line) == ref {
-
-			runningCmd := exec.Command(
-				"docker",
-				"ps",
-				"--format",
-				"{{.Names}}",
-			)
-
-			runningOutput, runningErr :=
-				runningCmd.CombinedOutput()
-
-			if runningErr == nil {
-
-				for _, runningLine := range strings.Split(
-					string(runningOutput),
-					"\n",
-				) {
-
-					if strings.TrimSpace(
-						runningLine,
-					) == ref {
-
-						return true,
-							ref,
-							"Database New Relic integration is registered and running"
-					}
-				}
-			}
-
-			return false,
-				ref,
-				"New Relic integration resource exists but is not running"
-		}
-	}
-
-	return false,
-		ref,
-		"Database New Relic integration is not registered"
+	// containerd edition: no Docker runtime to query.
+	return false, "", "Docker is not supported in the containerd edition; use the Kubernetes scope"
 }
 
 // discoverNewRelicRegistrationKubernetesPostgres mirrors
