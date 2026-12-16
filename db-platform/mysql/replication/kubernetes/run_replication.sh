@@ -22,7 +22,7 @@ source "${ROOT_DIR}/shared/env/mysql.env"
 NAMESPACE="${MYSQL_NAMESPACE}"
 REPLICA_NAME="mysql-async-replica"
 REPLICA_SERVICE="${REPLICA_NAME}"
-REPLICA_IMAGE="percona/percona-server:8.0.35-27.1"
+REPLICA_IMAGE="percona/percona-server:8.4.7-7.1" # was 8.0.35-27.1; matches the PXC 8.4 source
 REPLICA_SERVER_ID="9001"
 
 SOURCE_HOST="${PXC_CLUSTER_NAME}-haproxy.${NAMESPACE}.svc.cluster.local"
