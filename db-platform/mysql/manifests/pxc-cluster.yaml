@@ -14,11 +14,11 @@ spec:
   pmm:
     enabled: false
     serverHost: pmm-service.pmm.svc.cluster.local
-    image: percona/pmm-client:2
+    image: percona/pmm-client:3.5.0
 
   pxc:
     size: 3
-    image: percona/percona-xtradb-cluster:8.0.35
+    image: percona/percona-xtradb-cluster:8.4.7-7.1
     autoRecovery: true
     affinity:
       antiAffinityTopologyKey: "none"
@@ -62,7 +62,7 @@ spec:
         cpu: 500m
 
   backup:
-    image: percona/percona-xtrabackup:8.0.35-36.1
+    image: percona/percona-xtrabackup:8.4.0-5.1
     pitr:
       enabled: true
       storageName: minio-backup

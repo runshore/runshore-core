@@ -58,7 +58,7 @@ spec:
         memory: 512Mi
         cpu: 500m
   backup:
-    image: percona/percona-xtrabackup:8.0.35-36.1
+    image: percona/percona-xtrabackup:8.4.0-5.1
     pitr:
       enabled: true
       storageName: minio-backup

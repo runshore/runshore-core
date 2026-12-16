@@ -74,8 +74,8 @@ TARGET_OPERATOR_VERSION="${TARGET_OPERATOR_VERSION:-1.20.0}"
 
 TARGET_OPERATOR_IMAGE="percona/percona-xtradb-cluster-operator:1.20.0"
 TARGET_INITCONTAINER_IMAGE="percona/percona-xtradb-cluster-operator:1.20.0"
-TARGET_PXC_IMAGE="percona/percona-xtradb-cluster:8.0.45-36.1"
-TARGET_BACKUP_IMAGE="percona/percona-xtrabackup:8.0.35-35.1"
+TARGET_PXC_IMAGE="percona/percona-xtradb-cluster:8.4.8-8.1"
+TARGET_BACKUP_IMAGE="percona/percona-xtrabackup:8.4.0-5.1"
 TARGET_HAPROXY_IMAGE="percona/haproxy:2.8.18-1"
 TARGET_FLUENTBIT_IMAGE="percona/fluentbit:5.0.6-1"
 

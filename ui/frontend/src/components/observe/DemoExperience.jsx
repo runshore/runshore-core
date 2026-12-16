@@ -14,7 +14,7 @@ const TOPICS = [
 ];
 
 const DBS = [
-  { name: "orders-mysql", engine: "MySQL 8.0", platform: "Kubernetes", role: "Primary", size: "18.4 GB", status: "Healthy" },
+  { name: "orders-mysql", engine: "MySQL 8.4", platform: "Kubernetes", role: "Primary", size: "18.4 GB", status: "Healthy" },
   { name: "ledger-postgres", engine: "PostgreSQL 16", platform: "On-premises", role: "Primary", size: "42.7 GB", status: "Healthy" },
   { name: "reporting-ase", engine: "SAP ASE 16.1", platform: "Virtual machine", role: "Primary", size: "96.2 GB", status: "Attention" },
 ];

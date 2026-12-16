@@ -13,10 +13,10 @@ spec:
   pmm:
     enabled: true
     serverHost: pmm-service.pmm.svc.cluster.local
-    image: percona/pmm-client:2
+    image: percona/pmm-client:3.5.0
   pxc:
     size: 3
-    image: percona/percona-xtradb-cluster:8.0
+    image: percona/percona-xtradb-cluster:8.4.7-7.1
     autoRecovery: true
     resources:
       requests:
