@@ -277,8 +277,8 @@ func TestTEIManifest(t *testing.T) {
 			t.Fatalf("args %q missing %q", args, strings.TrimSpace(want))
 		}
 	}
-	if c.Resources.Requests["memory"] != "512Mi" || c.Resources.Limits["memory"] != "768Mi" || c.Resources.Limits["cpu"] == "" {
-		t.Fatalf("resources %+v: want memory 512Mi/768Mi and a CPU limit", c.Resources)
+	if c.Resources.Requests["memory"] != "576Mi" || c.Resources.Limits["memory"] != "1024Mi" || c.Resources.Limits["cpu"] == "" {
+		t.Fatalf("resources %+v: want the M2.5-measured memory 576Mi/1024Mi and a CPU limit", c.Resources)
 	}
 	if c.StartupProbe == nil || c.ReadinessProbe == nil || c.LivenessProbe == nil {
 		t.Fatal("want startup, readiness and liveness probes")

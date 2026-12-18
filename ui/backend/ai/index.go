@@ -2,9 +2,9 @@ package ai
 
 // index.go - RunShore RAG M2 (ADR-003), step 2.3: the vector index file.
 //
-// This file is NOT used by Ask AI yet. search_runbooks and knowledge.go are
-// unchanged, so Ask AI behaviour does not change. Hybrid search (M3) will load
-// the index and call nearest().
+// rag_runtime.go loads this index for Ask AI query-time vector retrieval. The
+// index remains a generated, git-ignored artifact; a missing or invalid index
+// causes the configured retrieval path to fall back to lexical search.
 //
 // The index is one JSON file: a small header (format, version, model, vector
 // size) and one entry per chunk (ID, source, line range, hash, text, vector).

@@ -46,6 +46,7 @@ func RegisterRoutes(r *gin.Engine) {
 			provider: &engineProvider{engine: r},
 			timeout:  toolCallTimeout,
 			now:      time.Now,
+			rag:      newRAGRuntime(),
 		},
 		maxIterations: maxToolIterations,
 	}

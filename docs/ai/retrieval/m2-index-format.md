@@ -2,7 +2,7 @@
 
 Governing doc: ADR-003. Code: `ui/backend/ai/index.go` (tests and fake embedder: `index_test.go`).
 Build: `bash tools/rag-index-build.sh` (Mac). Output: `rag/index/knowledge-index.json`, git-ignored, never committed.
-Ask AI does not use the index yet; hybrid search behind a flag comes in M3.
+Ask AI query-time vector and hybrid retrieval load the generated index through `ui/backend/ai/rag_runtime.go`. The index remains git-ignored and is deployed as a generated runtime artifact.
 
 ## File
 One JSON file, no timestamps (the same chunks and vectors always give the same bytes).

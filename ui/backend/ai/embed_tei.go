@@ -4,9 +4,9 @@ package ai
 // Text Embeddings Inference (TEI) service in K3s
 // (platform/ai/embeddings/kubernetes/tei-embeddings.yaml).
 //
-// This file is NOT used by Ask AI yet. Only the index builder uses it, and only
-// when RAG_EMBED_URL is set (tools/rag-index-build.sh); otherwise the builder
-// keeps the offline fake embedder. Standard library only.
+// The index builder and rag_runtime.go use this client. At query time the
+// runtime uses RAG_QUERY_EMBED_URL, then RAG_EMBED_URL, then the local TEI
+// endpoint at 127.0.0.1:18080. Standard library only.
 //
 // What it does:
 //   - connectTEIEmbedder calls GET /info once and refuses a server that serves a
@@ -15,8 +15,9 @@ package ai
 //   - Embed sends POST /embed with normalize=true and truncate=true, in batches no
 //     bigger than the server's max_client_batch_size, and checks every reply: one
 //     vector per text, the expected size, no NaN/Inf.
-//   - Every request has a timeout and a capped response size. Retries, the
-//     circuit breaker and the lexical fallback belong to M3, not here.
+//   - Every request has a timeout and a capped response size. Lexical fallback
+//     is selected by rag_runtime.go when this service is unavailable. Retry and
+//     circuit-breaker policy remain separate runtime hardening work.
 
 import (
 	"bytes"
