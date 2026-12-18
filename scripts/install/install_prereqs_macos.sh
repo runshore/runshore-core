@@ -30,6 +30,16 @@ else
     brew install lima
 fi
 
+# RunShore diagnostic scripts use ripgrep (rg).
+if command -v rg >/dev/null 2>&1; then
+    echo "[INFO] ripgrep already installed: $(rg --version | head -1)"
+else
+    brew install ripgrep
+fi
+
+command -v rg >/dev/null 2>&1 || { echo "[FAIL] ripgrep installation did not provide rg"; exit 1; }
+echo "[OK] $(rg --version | head -1)"
+
 command -v limactl >/dev/null 2>&1 || { echo "[FAIL] limactl is still missing" >&2; exit 1; }
 echo "[OK] Lima ready: $(limactl --version)"
 echo "[INFO] Ubuntu guest series: ${UBUNTU_VERSION}"

@@ -85,6 +85,7 @@ if [ "$(uname -s)" = Linux ]; then
   if php -m 2>/dev/null | grep -qi mysqli; then row "✓" "php-mysql" "installed -- skipping"
   else row "✗" "php-mysql" "missing -- WordPress"; MISSING=$((MISSING+1)); fi
 fi
+tool required ripgrep rg rg --version
 tool required jq jq jq --version
 
 section "Database clients"

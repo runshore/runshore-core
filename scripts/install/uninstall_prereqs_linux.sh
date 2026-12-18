@@ -32,7 +32,7 @@ SOURCES_CHANGED=0
 case "${ID:-}" in ubuntu|debian) ;; *) echo "[FAIL] ${PRETTY_NAME:-this system}: supported are Ubuntu and Debian"; exit 1;; esac
 
 # ---- what to remove ----------------------------------------------------------
-ORDER="mongosh crictl k3s minikube Docker Podman Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java Java-25 maven php-mysql php pip3 python3-venv socat jq Ansible"   # runshore-sap-media-v1: + Podman and the platform script tools
+ORDER="mongosh crictl k3s minikube Docker Podman Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java Java-25 maven php-mysql php pip3 python3-venv socat jq Ansible ripgrep"   # runshore-sap-media-v1: + Podman and the platform script tools
 NEVER="python3"
 WANT=()
 if [[ -s "${MANIFEST}" ]]; then
@@ -113,6 +113,7 @@ u_sqsh() {
 }
 u_Java()     { apt_purge default-jre-headless $(pkgs 'openjdk-[0-9]*-jre-headless'); }
 u_jq()       { apt_purge jq; }
+u_ripgrep() { apt_purge ripgrep; }
 # runshore-sap-media-v1: Podman (Sybase image build) and the platform script tools (installed together by
 # i_scripts). Podman's images in /var/lib/containers are left in place.
 u_Podman()   { apt_purge podman; }
@@ -135,6 +136,7 @@ gone() { hash -r   # dbplat-hash-fix: forget remembered command paths, so a tool
     jq) ! have jq;; Ansible) ! have ansible;;
     Podman) ! have podman;; maven) ! have mvn;; php) ! have php;; pip3) ! have pip3;; socat) ! have socat;;
     Java-25) ! { java -version 2>&1 | grep -qE 'version "(2[5-9]|[3-9][0-9])'; };;
+    ripgrep) ! have rg;;
     php-mysql) ! { have php && php -m 2>/dev/null | grep -qi mysqli; };;
     python3-venv) ! python3 -c 'import ensurepip' 2>/dev/null;; esac; }
 
