@@ -138,6 +138,8 @@ type ChatRequest struct {
 	// Scope is the execution scope currently selected in the UI. It is the
 	// user's selection, not verified runtime state.
 	Scope string `json:"scope,omitempty"`
+	// Database is the selected database platform from the UI, not verified runtime state.
+	Database string `json:"database,omitempty"`
 	// Learn is set by the LEARN tab: tutor mode for one lesson (teaching.go).
 	Learn *LearnContext `json:"learn,omitempty"`
 }

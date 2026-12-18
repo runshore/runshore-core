@@ -2,9 +2,9 @@ package ai
 
 // index.go - RunShore RAG M2 (ADR-003), step 2.3: the vector index file.
 //
-// This file is NOT used by Ask AI yet. search_runbooks and knowledge.go are
-// unchanged, so Ask AI behaviour does not change. Hybrid search (M3) will load
-// the index and call nearest().
+// rag_runtime.go loads this index for Ask AI query-time vector retrieval. The
+// index remains a generated, git-ignored artifact; a missing or invalid index
+// causes the configured retrieval path to fall back to lexical search.
 //
 // The index is one JSON file: a small header (format, version, model, vector
 // size) and one entry per chunk (ID, source, line range, hash, text, vector).
@@ -288,6 +288,10 @@ func vectorNorm(v []float32) float64 {
 // nearest returns the k chunks most similar to q (cosine similarity), best
 // first; equal scores keep index order so results are deterministic.
 func (x *ragIndex) nearest(q []float32, k int) ([]ragHit, error) {
+	return x.nearestFiltered(q, k, nil)
+}
+
+func (x *ragIndex) nearestFiltered(q []float32, k int, include func(ragIndexEntry) bool) ([]ragHit, error) {
 	if len(q) != x.Dims {
 		return nil, fmt.Errorf("query has %d dimensions, index has %d", len(q), x.Dims)
 	}
@@ -297,6 +301,9 @@ func (x *ragIndex) nearest(q []float32, k int) ([]ragHit, error) {
 	}
 	hits := make([]ragHit, 0, len(x.Chunks))
 	for i, e := range x.Chunks {
+		if include != nil && !include(e) {
+			continue
+		}
 		en := vectorNorm(e.Vector)
 		if en == 0 {
 			continue

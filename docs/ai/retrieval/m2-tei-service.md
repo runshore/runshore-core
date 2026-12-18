@@ -2,8 +2,7 @@
 
 Governing doc: ADR-003. Manifest: `platform/ai/embeddings/kubernetes/tei-embeddings.yaml`.
 Client: `ui/backend/ai/embed_tei.go` (tests: `embed_tei_test.go`, fake TEI server, no network).
-Nothing is deployed by step 2.4 and Ask AI does not use the client yet. Step 2.5 deploys the pod on
-Lima and the laptop and measures real memory; that is the gate for M2.
+The client is used by the index builder and by Ask AI query-time vector/hybrid retrieval. M2.5 measured the service memory on Lima and the laptop; M3 connects it to the live retrieval path.
 
 ## Service
 | Item | Value |
@@ -25,7 +24,8 @@ model as `BAAI/bge-small-en-v1.5@<revision>`, so a new revision re-embeds every 
 - `Embed` calls `POST /embed` with `normalize` and `truncate` on, in batches of at most 32 (or the
   server's `max_client_batch_size` if smaller), and checks one vector per text, 384 values, no NaN/Inf.
 - Standard library only; every request has a timeout and a capped reply size; the URL may not carry
-  credentials. Retries, circuit breaker and fallback belong to M3.
+  credentials. Query-time configuration: `RAG_QUERY_EMBED_URL`, then `RAG_EMBED_URL`, then
+  `http://127.0.0.1:18080`. If TEI is unavailable, Ask AI reports lexical fallback.
 
 ## Building the index with the real model (step 2.5 does this)
 ```
