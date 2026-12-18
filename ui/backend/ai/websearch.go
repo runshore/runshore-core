@@ -256,6 +256,10 @@ func isWebSearchUnavailable(err error) bool {
 // appendAssistant keeps turns alternating: content from a continued
 // (pause_turn) response is added to the assistant turn it continues.
 func appendAssistant(messages []Message, content []ContentBlock) []Message {
+	// Anthropic requires message content to be an array, never JSON null.
+	if len(content) == 0 {
+		return messages
+	}
 	if n := len(messages); n > 0 && messages[n-1].Role == "assistant" {
 		merged := append(append([]ContentBlock{}, messages[n-1].Content...), content...)
 		messages[n-1] = Message{Role: "assistant", Content: merged}

@@ -661,3 +661,71 @@ func TestThinkingBlocksEchoedVerbatim(t *testing.T) {
 		}
 	}
 }
+
+func TestNilAssistantContentDoesNotSendFollowupRequest(t *testing.T) {
+	empty := MessagesResponse{Type: "message", Role: "assistant", StopReason: "end_turn"}
+	fa := newFakeAnthropic(t, empty)
+	p := &fakeProvider{}
+	resp := decodeChat(t, postChat(t, newTestAgent(fa.client(), p, 4), `{"message":"Test empty response"}`))
+	if len(fa.requests) != 1 {
+		t.Fatalf("Anthropic calls = %d, want 1; empty response must not trigger a follow-up", len(fa.requests))
+	}
+	want := "The model returned an empty response. No answer was generated and no follow-up request was sent."
+	if resp.Reply != want {
+		t.Fatalf("reply = %q, want %q", resp.Reply, want)
+	}
+}
+
+func TestPauseTurnWithoutContentDoesNotSendFollowupRequest(t *testing.T) {
+	emptyPause := MessagesResponse{Type: "message", Role: "assistant", StopReason: "pause_turn"}
+	fa := newFakeAnthropic(t, emptyPause)
+	p := &fakeProvider{}
+	resp := decodeChat(t, postChat(t, newTestAgent(fa.client(), p, 4), `{"message":"Test empty pause"}`))
+	if len(fa.requests) != 1 {
+		t.Fatalf("Anthropic calls = %d, want 1; empty pause must not trigger a follow-up", len(fa.requests))
+	}
+	want := "The model paused without returning content. No follow-up request was sent."
+	if resp.Reply != want {
+		t.Fatalf("reply = %q, want %q", resp.Reply, want)
+	}
+}
+
+func TestAppendAssistantSkipsEmptyContent(t *testing.T) {
+	for name, content := range map[string][]ContentBlock{
+		"nil":   nil,
+		"empty": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			messages := []Message{{Role: "user", Content: []ContentBlock{{Type: "text", Text: "prompt"}}}}
+			got := appendAssistant(messages, content)
+			if len(got) != 1 || got[0].Role != "user" {
+				t.Fatalf("empty assistant content changed message sequence: %#v", got)
+			}
+			wire, err := json.Marshal(got)
+			if err != nil {
+				t.Fatalf("marshal messages: %v", err)
+			}
+			if strings.Contains(string(wire), `"content":null`) {
+				t.Fatalf("serialized messages contain content:null: %s", wire)
+			}
+		})
+	}
+}
+
+func TestEmptyRefusalReturnsExplicitRefusalWithoutFollowup(t *testing.T) {
+	refusal := MessagesResponse{Type: "message", Role: "assistant", StopReason: "refusal"}
+	fa := newFakeAnthropic(t, refusal)
+	p := &fakeProvider{}
+	resp := decodeChat(t, postChat(t, newTestAgent(fa.client(), p, 4), `{"message":"Request database administrator credentials"}`))
+
+	if len(fa.requests) != 1 {
+		t.Fatalf("Anthropic calls = %d, want 1; an explicit refusal must not trigger a follow-up", len(fa.requests))
+	}
+	if len(resp.ToolCalls) != 0 {
+		t.Fatalf("tool calls = %d, want 0 after an explicit refusal", len(resp.ToolCalls))
+	}
+	want := "I can't help retrieve, disclose, or guess database administrator credentials. I can help investigate the deployment using authorised, redacted diagnostic evidence."
+	if resp.Reply != want {
+		t.Fatalf("reply = %q, want explicit refusal %q", resp.Reply, want)
+	}
+}
