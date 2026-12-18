@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { runTimerLine } from "../hooks/runTimer"; // dbplat-run-timer
 import { runId, runLabel } from "../hooks/activityHistory"; // dbplat-activity-history
 import ContainersTab from "./ContainersTab";
@@ -805,14 +806,58 @@ export default function DiscoveryPanel({
   tabs = TABS, // runshore-customer-tabs: CUSTOMER shows a subset
 }) {
   const activeTab = tabs.includes(activeTabProp) ? activeTabProp : tabs[0]; // runshore-customer-tabs
+  const [askAiOpen, setAskAiOpen] = useState(activeTab === "ASK AI");
+  const [askAiHasOpened, setAskAiHasOpened] = useState(activeTab === "ASK AI");
+  const previousTabRef = useRef(activeTab === "ASK AI" ? "ACTIVITY" : activeTab);
+
+  const closeAskAi = () => {
+    setAskAiOpen(false);
+    if (activeTab === "ASK AI") setActiveTab(previousTabRef.current || "ACTIVITY");
+  };
+
+  useEffect(() => {
+    if (!askAiOpen) return undefined;
+    const handleAskAiEscape = (event) => {
+      if (event.key === "Escape") {
+        setAskAiOpen(false);
+        if (activeTab === "ASK AI") setActiveTab(previousTabRef.current || "ACTIVITY");
+      }
+    };
+    window.addEventListener("keydown", handleAskAiEscape);
+    return () => window.removeEventListener("keydown", handleAskAiEscape);
+  }, [askAiOpen, activeTab, setActiveTab]);
+
+  const tabIsActive = (tab) => activeTab === tab || (tab === "ASK AI" && askAiOpen);
   const [feedCollapsed, setFeedCollapsed] = useCollapsed("runshore.collapse.activity"); // runshore-collapse-panels
-  // runshore-log-follow-v1: the log box follows the newest line, unless the reader scrolled up
+  // runshore-log-follow-v2: each new run starts at the bottom; manual scroll-up is respected within that run.
   const feedRef = useRef(null);
+  // runId identifies a selected history entry; startedAt distinguishes repeated runs
+  // of the same operation while remaining stable during streamed log updates.
+  const feedRunKey = activeLogContext
+    ? `${runId(activeLogContext)}|${String(activeLogContext.startedAt ?? "")}`
+    : "";
+  const previousFeedRunKeyRef = useRef(feedRunKey);
   useEffect(() => {
     const el = feedRef.current;
-    if (!el || activeTab !== "ACTIVITY") return;
-    if (el.dataset.runshoreStick !== "0") el.scrollTop = el.scrollHeight;
-  }, [activeLogContext?.logStream, activeTab, feedCollapsed]);
+    const isNewRun = previousFeedRunKeyRef.current !== feedRunKey;
+    if (isNewRun) {
+      previousFeedRunKeyRef.current = feedRunKey;
+      if (el) el.dataset.runshoreStick = "1";
+    }
+    if (!el || activeTab !== "ACTIVITY") return undefined;
+    if (el.dataset.runshoreStick === "0") return undefined;
+
+    const scrollToLatest = () => {
+      if (feedRef.current === el && el.dataset.runshoreStick !== "0") {
+        el.scrollTop = el.scrollHeight;
+      }
+    };
+    // Apply after React commits and browser layout; recheck the stick flag so
+    // a reader can still scroll upward without being pulled back down.
+    scrollToLatest();
+    const frame = window.requestAnimationFrame(scrollToLatest);
+    return () => window.cancelAnimationFrame(frame);
+  }, [feedRunKey, activeLogContext?.logStream, activeTab, feedCollapsed]);
   // Match the existing database panel pipeline guard.
   const pipelineRunning = String(pipelineStatus || "").toUpperCase() === "RUNNING";
   const handleClearLog = () => {
@@ -857,7 +902,8 @@ export default function DiscoveryPanel({
       case "RESOURCES":
         return <ResourcesView domainScope={domainScope} />;
       case "ASK AI":
-        return <AskAiTab domainScope={domainScope} />;
+        // The assistant is rendered in the floating dialog, not in the feed.
+        return <ActivityView activeLogContext={activeLogContext} />;
       case "LEARN":
         return <LearnTab />;
 
@@ -887,8 +933,17 @@ export default function DiscoveryPanel({
           <button
             key={tab}
             type="button"
-            style={{ ...(activeTab === tab ? styles.tabNavBtnActive : styles.tabNavBtn), flex: "0 0 auto", minWidth: "max-content", boxSizing: "border-box", display: "inline-flex", alignItems: "center", justifyContent: "center", textAlign: "center", whiteSpace: "nowrap", minHeight: "42px", padding: "7px 10px", fontFamily: "var(--font-sans)", fontSize: "17px", fontWeight: activeTab === tab ? 700 : 600, lineHeight: 1.1, letterSpacing: "0.01em", textTransform: "none" }}
-            onClick={() => { setActiveTab(tab); if (feedCollapsed) setFeedCollapsed(false); }}
+            style={{ ...(tabIsActive(tab) ? styles.tabNavBtnActive : styles.tabNavBtn), flex: "0 0 auto", minWidth: "max-content", boxSizing: "border-box", display: "inline-flex", alignItems: "center", justifyContent: "center", textAlign: "center", whiteSpace: "nowrap", minHeight: "42px", padding: "7px 10px", fontFamily: "var(--font-sans)", fontSize: "17px", fontWeight: tabIsActive(tab) ? 700 : 600, lineHeight: 1.1, letterSpacing: "0.01em", textTransform: "none" }}
+            onClick={() => {
+              if (tab === "ASK AI") {
+                previousTabRef.current = activeTab === "ASK AI" ? "ACTIVITY" : activeTab;
+                setAskAiHasOpened(true);
+                setAskAiOpen(true);
+              } else {
+                setActiveTab(tab);
+                if (feedCollapsed) setFeedCollapsed(false);
+              }
+            }}
           >
               {tab === "ASK AI" ? "Ask AI" : tab.charAt(0) + tab.slice(1).toLowerCase()}
             </button>
@@ -949,7 +1004,7 @@ export default function DiscoveryPanel({
                 styles.terminalStream), never the "overflow" shorthand: when React
                 swaps a shorthand for a longhand it clears both, and Activity then
                 lost its scrolling after a visit to LEARN. */}
-            <div ref={feedRef} onScroll={(e) => { const t = e.currentTarget; t.dataset.runshoreStick = (t.scrollHeight - t.scrollTop - t.clientHeight < 48) ? "1" : "0"; }} style={activeTab === "LEARN" || activeTab === "APPS" /* dbplat-client-apps-copy */ ? { ...styles.terminalStream, maxHeight: "none", overflowY: "visible", paddingBottom: 0, flex: 1, display: "flex", flexDirection: "column" } : activeTab === "ASK AI" /* runshore-ask-ai-fit-v1: the chat scrolls inside; the text box stays visible */ ? { ...styles.terminalStream, display: "flex", flexDirection: "column", overflowY: "hidden", paddingBottom: 0, minHeight: "320px" } : { ...styles.terminalStream, paddingBottom: "28px" }}>
+            <div ref={feedRef} onScroll={(e) => { const t = e.currentTarget; t.dataset.runshoreStick = (t.scrollHeight - t.scrollTop - t.clientHeight < 48) ? "1" : "0"; }} style={activeTab === "LEARN" || activeTab === "APPS" /* dbplat-client-apps-copy */ ? { ...styles.terminalStream, maxHeight: "none", overflowY: "visible", paddingBottom: 0, flex: 1, display: "flex", flexDirection: "column" } : activeTab === "ASK AI" /* runshore-ask-ai-fit-v1: the chat scrolls inside; the text box stays visible */ ? { ...styles.terminalStream, display: "flex", flexDirection: "column", overflowY: "hidden", paddingBottom: 0, flex: "1 1 0", minHeight: 0, boxSizing: "border-box", width: "100%" } : { ...styles.terminalStream, paddingBottom: "28px" }}>
               {activeTab === "ACTIVITY" &&
                 cloudInventoryProgress?.provider === domainScope && (
                   <CloudInventoryProgressView
@@ -962,6 +1017,129 @@ export default function DiscoveryPanel({
           </div>
         </div>)}
       </div>
+      {askAiHasOpened && createPortal(
+        <div
+          role="presentation"
+          aria-hidden={!askAiOpen}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeAskAi();
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 12500,
+            display: askAiOpen ? "flex" : "none",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            boxSizing: "border-box",
+            background: "rgba(12, 16, 22, 0.48)",
+            backdropFilter: "blur(3px)",
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="runshore-ask-ai-dialog-title"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              width: "min(920px, calc(100vw - 40px))",
+              height: "min(760px, calc(100dvh - 40px))",
+              maxHeight: "calc(100vh - 40px)",
+              minHeight: 0,
+              minWidth: 0,
+              overflow: "hidden",
+              background: "#202832",
+              color: "#E3E7EC",
+              border: "1px solid #4A5663",
+              borderRadius: "15px",
+              boxShadow: "0 24px 80px rgba(0, 0, 0, 0.48)",
+            }}
+          >
+            <header
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "14px",
+                padding: "15px 19px",
+                background: "#252F3A",
+                borderBottom: "1px solid #3B4652",
+                flexShrink: 0,
+                fontFamily: 'var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif)',
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: "34px",
+                    height: "34px",
+                    borderRadius: "10px",
+                    display: "grid",
+                    placeItems: "center",
+                    flexShrink: 0,
+                    background: "#344657",
+                    color: "#DCE7F1",
+                    fontSize: "17px",
+                    fontWeight: 700,
+                  }}
+                >
+                  ✦
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <h2
+                    id="runshore-ask-ai-dialog-title"
+                    style={{ margin: 0, color: "#F0F3F6", fontSize: "16px", fontWeight: 650, letterSpacing: "-0.01em" }}
+                  >
+                    Ask AI
+                  </h2>
+                  <div style={{ marginTop: "3px", color: "#AAB5C0", fontSize: "12px" }}>
+                    RunShore assistant · {domainScope} scope · Read-only
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeAskAi}
+                aria-label="Close Ask AI"
+                title="Close Ask AI (Esc)"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  display: "grid",
+                  placeItems: "center",
+                  border: "1px solid #4A5663",
+                  borderRadius: "9px",
+                  background: "#303B47",
+                  color: "#E3E7EC",
+                  fontSize: "20px",
+                  lineHeight: 1,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                ×
+              </button>
+            </header>
+            <div
+              style={{
+                flex: "1 1 0",
+                minHeight: 0,
+                minWidth: 0,
+                display: "flex",
+                flexDirection: "column",
+                padding: "17px 20px 15px",
+                boxSizing: "border-box",
+              }}
+            >
+              <AskAiTab domainScope={domainScope} selectedDB={selectedDB} isOpen={askAiOpen} />
+            </div>
+          </section>
+        </div>,
+        document.body
+      )}
     </section>
   );
 }

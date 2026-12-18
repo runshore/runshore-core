@@ -90,6 +90,14 @@ func (a *Agent) handleChat(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("unsupported scope %q", scope)})
 		return
 	}
+	database := normalizeDatabase(strings.ToLower(strings.TrimSpace(req.Database)))
+	if database == "none" {
+		database = ""
+	}
+	if database != "" && !containsString(validDatabases, database) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("unsupported database %q", database)})
+		return
+	}
 
 	// LEARN tutor mode (teaching.go): validated before any model call.
 	tutor, err := learnPromptSection(req.Learn)
@@ -116,7 +124,7 @@ func (a *Agent) handleChat(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), chatTimeout)
 	defer cancel()
 
-	resp, err := a.converse(ctx, client, buildMessages(req.History, req.Message), scope, tutor)
+	resp, err := a.converse(ctx, client, buildMessages(req.History, req.Message), scope, database, tutor)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
@@ -127,7 +135,7 @@ func (a *Agent) handleChat(c *gin.Context) {
 // converse runs: model -> (tool_use -> read-only tool -> tool_result -> model)*
 // bounded by maxIterations model calls. extraSystem (optional) is appended to
 // the system prompt, e.g. the LEARN tutor section from teaching.go.
-func (a *Agent) converse(ctx context.Context, client *Client, messages []Message, scope string, extraSystem ...string) (*ChatResponse, error) {
+func (a *Agent) converse(ctx context.Context, client *Client, messages []Message, scope, database string, extraSystem ...string) (*ChatResponse, error) {
 	extra := strings.Join(extraSystem, "")
 	resp := &ChatResponse{
 		Model:           client.Model(),
@@ -136,7 +144,7 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 		ProposedActions: []ProposedAction{},
 	}
 	web := webSearchConfig()
-	system := systemPrompt(scope) + extra + webPromptSection(web.enabled)
+	system := systemPrompt(scope, database) + extra + webPromptSection(web.enabled)
 	tools := toolDefinitions()
 	resp.WebSearch = "off"
 	if web.enabled {
@@ -157,7 +165,7 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 			// answer without it rather than failing.
 			web.enabled = false
 			resp.WebSearch = "unavailable"
-			system = systemPrompt(scope) + extra
+			system = systemPrompt(scope, database) + extra
 			tools = toolDefinitions()
 			out, err = client.CreateMessage(ctx, MessagesRequest{Model: client.Model(), MaxTokens: maxAnswerTokens, System: system, Messages: messages, Tools: tools})
 		}
@@ -226,7 +234,7 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 				continue
 			}
 
-			content, isError, trace := a.dispatcher.execute(ctx, use.Name, use.Input, scope)
+			content, isError, trace := a.dispatcher.executeWithContext(ctx, use.Name, use.Input, scope, database)
 			resp.ToolCalls = append(resp.ToolCalls, trace)
 			results = append(results, ContentBlock{
 				Type:      "tool_result",

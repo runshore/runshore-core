@@ -381,6 +381,10 @@ func sortEvidenceFiles(files []evidenceFileEntry) {
 }
 
 func listEvidenceFiles(root, filter string) ([]evidenceFileEntry, int, error) {
+	return listEvidenceFilesForDatabase(root, filter, "", "")
+}
+
+func listEvidenceFilesForDatabase(root, filter, database, sourcePath string) ([]evidenceFileEntry, int, error) {
 	needle := strings.ToLower(strings.TrimSpace(filter))
 	files := make([]evidenceFileEntry, 0, maxEvidenceEntries)
 	total := 0
@@ -415,6 +419,9 @@ func listEvidenceFiles(root, filter string) ([]evidenceFileEntry, int, error) {
 			return nil
 		}
 		relative = filepath.ToSlash(relative)
+		if !evidencePathMatchesDatabase(sourcePath, relative, database) {
+			return nil
+		}
 		if needle != "" && !strings.Contains(strings.ToLower(relative), needle) {
 			return nil
 		}
@@ -497,7 +504,7 @@ func buildEvidenceCatalogue(filter, database, scope string) (evidenceListData, e
 			continue
 		}
 		status.Available = true
-		files, total, scanErr := listEvidenceFiles(sourceRoot, filter)
+		files, total, scanErr := listEvidenceFilesForDatabase(sourceRoot, filter, database, source.Path)
 		if scanErr != nil {
 			status.Available = false
 			status.Reason = "directory could not be scanned"
@@ -711,6 +718,11 @@ func (d *dispatcher) readEvidence(res *toolResult, sourceID, requested string, o
 	if scope != "" && !containsString(source.Scopes, scope) {
 		res.Source = "shared/config/evidence_sources.json"
 		res.Reason = fmt.Sprintf("evidence source %q is not linked to scope %q", sourceID, scope)
+		return res
+	}
+	if database != "" && !evidencePathMatchesDatabase(source.Path, requested, database) {
+		res.Source = source.Path + "/" + filepath.ToSlash(requested)
+		res.Reason = fmt.Sprintf("evidence file path is not explicitly associated with selected database %q", database)
 		return res
 	}
 	data, err := readEvidenceFile(root, requested, offset)

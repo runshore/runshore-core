@@ -320,26 +320,106 @@ func searchApprovedTools(root, query string) ([]knowledgeResult, int) {
 	return searchTextFiles(root, "support", query, approvedToolExtensions)
 }
 
-func searchKnowledge(docRoot, query string) ([]knowledgeResult, int, int) {
+// knowledgeSourceFamily identifies the corpus area a result came from.
+// Approved support tools and patch scripts both use SourceType "script",
+// so their repository path distinguishes the two source families.
+func knowledgeSourceFamily(item knowledgeResult) string {
+	path := filepath.ToSlash(item.File)
+	if item.SourceType == "doc" {
+		return "docs"
+	}
+	switch {
+	case strings.HasPrefix(path, "patch_scripts/"):
+		return "patch_scripts"
+	case strings.HasPrefix(path, "support/"):
+		return "support"
+	default:
+		return item.SourceType
+	}
+}
+
+// limitKnowledgeResults keeps the relevance-ranked result limit while
+// reserving the strongest lexical match from each available corpus area.
+// This prevents documentation matches from crowding scripts and support
+// tools out of the result set.
+func limitKnowledgeResults(results []knowledgeResult, limit int) []knowledgeResult {
+	if limit <= 0 {
+		return nil
+	}
+	sort.SliceStable(results, func(i, j int) bool {
+		return results[i].Score > results[j].Score
+	})
+	if len(results) <= limit {
+		return results
+	}
+
+	selected := make([]knowledgeResult, 0, limit)
+	selectedIndexes := make(map[int]struct{}, limit)
+
+	for _, family := range []string{"docs", "patch_scripts", "support"} {
+		for i, item := range results {
+			if knowledgeSourceFamily(item) == family {
+				selected = append(selected, item)
+				selectedIndexes[i] = struct{}{}
+				break
+			}
+		}
+		if len(selected) == limit {
+			break
+		}
+	}
+
+	for i, item := range results {
+		if len(selected) >= limit {
+			break
+		}
+		if _, alreadySelected := selectedIndexes[i]; alreadySelected {
+			continue
+		}
+		selected = append(selected, item)
+	}
+
+	// Restore global relevance order after reserving source-family places.
+	sort.SliceStable(selected, func(i, j int) bool {
+		return selected[i].Score > selected[j].Score
+	})
+	return selected
+}
+
+func searchKnowledge(docRoot, query string, selectedDatabase ...string) ([]knowledgeResult, int, int) {
 	docs, docCount := searchDocs(docRoot, query)
 	scripts, scriptCount := searchScripts(scriptsRoot(docRoot), query)
 	tools, toolCount := searchApprovedTools(toolsRoot(docRoot), query)
 	all := append(append(docs, scripts...), tools...)
-	sort.SliceStable(all, func(i, j int) bool { return all[i].Score > all[j].Score })
-	if len(all) > maxDocResults {
-		all = all[:maxDocResults]
+	database := ""
+	if len(selectedDatabase) > 0 {
+		database = selectedDatabase[0]
 	}
+	if database != "" {
+		filtered := all[:0]
+		for _, item := range all {
+			if knowledgeMatchesDatabase(database, item.File, item.Heading, item.Text) {
+				filtered = append(filtered, item)
+			}
+		}
+		all = filtered
+	}
+	all = limitKnowledgeResults(all, maxDocResults)
 	return all, docCount, scriptCount + toolCount
 }
 
-func (d *dispatcher) searchRunbooks(res *toolResult, query string) *toolResult {
+func (d *dispatcher) searchRunbooks(res *toolResult, query string, selectedDatabase ...string) *toolResult {
 	res.Source = "reviewed RunShore knowledge bundle (knowledge/manifest.txt)"
+	database := ""
+	if len(selectedDatabase) > 0 {
+		database = selectedDatabase[0]
+	}
 	root := docsRoot()
 	if root == "" {
 		res.Reason = "the platform docs folder was not found"
 		return res
 	}
-	lexical, docsRead, scriptsRead := searchKnowledge(root, query)
+	lexical, docsRead, scriptsRead := searchKnowledge(root, query, database)
 	mode, modeErr := configuredRAGRetrievalMode()
 	var results any = lexical
 	resultCount := len(lexical)
@@ -355,7 +435,7 @@ func (d *dispatcher) searchRunbooks(res *toolResult, query string) *toolResult {
 				limit = ragVectorCandidates
 			}
 			var vector []ragSearchResult
-			vector, ragErr = d.rag.vectorSearch(query, limit)
+			vector, ragErr = d.rag.vectorSearchForDatabase(query, database, limit)
 			if ragErr == nil {
 				if mode == "vector" {
 					if len(vector) > maxDocResults {

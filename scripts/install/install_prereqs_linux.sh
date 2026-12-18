@@ -326,7 +326,8 @@ maven|have mvn
 php|have php
 php-mysql|php -m 2>/dev/null | grep -qi mysqli
 socat|have socat
-jq|have jq"
+jq|have jq
+ripgrep|have rg"
 if want scripts;  then echo " Platform scripts"
     # i_scripts installs them all in one apt call: note which are missing now, so each one it adds is
     # shown and recorded (uninstall_prereqs_linux.sh removes exactly what is recorded).

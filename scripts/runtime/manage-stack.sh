@@ -585,14 +585,24 @@ startup_stack() {
         go build -o database-assessment-platform .
     fi
 
-    # AI assistant credentials: local, git-ignored, loaded for the backend
-    # only (subshell), so proxy/Vite/terminal never see them. The key is never
-    # printed. Placeholder values count as "not configured".
-    AI_ENV_FILE="${REPO_ROOT}/shared/secrets/runtime/anthropic.env"
+    # AI assistant credentials: ADMIN writes the canonical secrets.env.
+    # The Go settings reader loads that file directly, so do not source it
+    # here: it contains other customer credentials. Keep the older
+    # anthropic.env path working for existing installations.
+    # The key is never printed. Placeholder values count as "not configured".
+    # ADMIN secrets.env: canonical Anthropic credential store
+    AI_ENV_FILE="${REPO_ROOT}/shared/secrets/runtime/secrets.env"
+    LEGACY_AI_ENV_FILE="${REPO_ROOT}/shared/secrets/runtime/anthropic.env"
     if [[ -f "${AI_ENV_FILE}" ]] &&
        grep -qE '^ANTHROPIC_API_KEY=.+' "${AI_ENV_FILE}" &&
        ! grep -qE '^ANTHROPIC_(API_KEY|MODEL)=REPLACE_ME' "${AI_ENV_FILE}"; then
-        printf '%s\n' "[INFO] AI assistant: configured"
+        printf '%s\n' "[INFO] AI assistant: configured (ADMIN secrets.env)"
+        AI_ENV_LOAD=0
+    elif [[ -f "${LEGACY_AI_ENV_FILE}" ]] &&
+         grep -qE '^ANTHROPIC_API_KEY=.+' "${LEGACY_AI_ENV_FILE}" &&
+         ! grep -qE '^ANTHROPIC_(API_KEY|MODEL)=REPLACE_ME' "${LEGACY_AI_ENV_FILE}"; then
+        printf '%s\n' "[INFO] AI assistant: configured (legacy anthropic.env)"
+        AI_ENV_FILE="${LEGACY_AI_ENV_FILE}"
         AI_ENV_LOAD=1
     else
         printf '%s\n' "[INFO] AI assistant: not configured (add the Anthropic API key in ADMIN)"

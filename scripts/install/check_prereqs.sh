@@ -87,6 +87,7 @@ if [ "$(uname -s)" = Linux ]; then
 fi
 tool required ripgrep rg rg --version
 tool required jq jq jq --version
+tool required ripgrep rg rg --version
 
 section "Database clients"
 tool "database client"      psql    psql    psql --version

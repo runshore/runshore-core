@@ -660,10 +660,13 @@ says so. Press DESTROY on GCP, set another GCP_REGION in ADMIN (e.g. europe-west
 
 ### Local DEPLOY: "RSRC_DOCKER_STORAGE: Docker is out of disk space! (/var is at 99%)"
 <!-- dbplat-docker-disk-full -->
-Docker Desktop's own disk is full (build cache from image builds grows fast, e.g. publishing the
-workload images). Run `support/free_docker_space.sh`: it removes only build cache and untagged images, never
-containers (the stopped minikube container holds the local cluster), volumes or tagged images. If it
-is still above ~85%, raise Docker Desktop -> Settings -> Resources -> Disk usage limit, then DEPLOY again.
+Docker Desktop's VM disk can fill as image-build caches grow (for example, while publishing workload
+images). This is separate from the Linux host's Podman image store and from K3s containerd storage.
+The historical filename `support/free_docker_space.sh` is retained, but that script now manages the
+rootful Podman image store on a Linux host (Lima/WSL): it removes dangling Podman images only and keeps
+containers, volumes, tagged images and K3s containerd images. Run it only when the Linux host's Podman
+store is the source of disk pressure. It does not reclaim Docker Desktop's VM disk. For Docker Desktop
+storage, use Docker Desktop -> Settings -> Resources -> Disk usage limit, then DEPLOY again.
 
 ### Cloud DESTROY: "... still deleting (1 left, 480s)" on a database namespace
 <!-- dbplat-release-db-objects -->

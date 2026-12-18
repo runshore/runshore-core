@@ -114,7 +114,7 @@ func TestWebSearchPauseTurnCitationsAndTraces(t *testing.T) {
 	srv := f.start(t)
 	defer srv.Close()
 	a, c := wsTestAgent(srv)
-	resp, err := a.converse(context.Background(), c, buildMessages(nil, "how do I get a PMM token?"), "kubernetes")
+	resp, err := a.converse(context.Background(), c, buildMessages(nil, "how do I get a PMM token?"), "kubernetes", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestWebSearchPauseThenPlatformToolKeepsTurnsAlternating(t *testing.T) {
 	srv := f.start(t)
 	defer srv.Close()
 	a, c := wsTestAgent(srv)
-	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "kubernetes")
+	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "kubernetes", "")
 	if err != nil || resp.Reply != "done" {
 		t.Fatalf("reply %q err %v", resp.Reply, err)
 	}
@@ -176,7 +176,7 @@ func TestWebSearchRefusedFallsBackWithoutWeb(t *testing.T) {
 	srv := f.start(t)
 	defer srv.Close()
 	a, c := wsTestAgent(srv)
-	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "")
+	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "", "")
 	if err != nil || resp.Reply != "answer without web" || resp.WebSearch != "unavailable" {
 		t.Fatalf("fallback failed: %+v err %v", resp, err)
 	}
@@ -194,7 +194,7 @@ func TestWebSearchOffSendsNoWebTool(t *testing.T) {
 	srv := f.start(t)
 	defer srv.Close()
 	a, c := wsTestAgent(srv)
-	resp, _ := a.converse(context.Background(), c, buildMessages(nil, "q"), "")
+	resp, _ := a.converse(context.Background(), c, buildMessages(nil, "q"), "", "")
 	if b, _ := json.Marshal(f.requests[0]["tools"]); strings.Contains(string(b), "web_search") || resp.WebSearch != "off" {
 		t.Fatal("web search offered while disabled")
 	}
@@ -223,7 +223,7 @@ func TestWebSearchDefaultOffKeepsOnlyPlatformTools(t *testing.T) {
 	srv := f.start(t)
 	defer srv.Close()
 	a, c := wsTestAgent(srv)
-	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "docker")
+	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "docker", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestWebFetchTracedAndListedAsSource(t *testing.T) {
 	srv := f.start(t)
 	defer srv.Close()
 	a, c := wsTestAgent(srv)
-	resp, err := a.converse(context.Background(), c, buildMessages(nil, "is this a known bug?"), "kubernetes")
+	resp, err := a.converse(context.Background(), c, buildMessages(nil, "is this a known bug?"), "kubernetes", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestWebBlockedDomainsDroppedAndAnswerStillGiven(t *testing.T) {
 	srv := f.start(t)
 	defer srv.Close()
 	a, c := wsTestAgent(srv)
-	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "kubernetes")
+	resp, err := a.converse(context.Background(), c, buildMessages(nil, "q"), "kubernetes", "")
 	if err != nil || resp.Reply != "answered" || resp.WebSearch != "unavailable" {
 		t.Fatalf("question not answered after domain refusal: %+v err %v", resp, err)
 	}

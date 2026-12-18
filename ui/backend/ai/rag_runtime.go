@@ -154,6 +154,10 @@ func (r *ragRuntime) getEmbedder(idx *ragIndex) (ragEmbedder, error) {
 }
 
 func (r *ragRuntime) vectorSearch(query string, limit int) ([]ragSearchResult, error) {
+	return r.vectorSearchForDatabase(query, "", limit)
+}
+
+func (r *ragRuntime) vectorSearchForDatabase(query, database string, limit int) ([]ragSearchResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return nil, fmt.Errorf("RAG query is empty")
@@ -176,7 +180,9 @@ func (r *ragRuntime) vectorSearch(query string, limit int) ([]ragSearchResult, e
 	if err := checkRAGVector(vectors[0], idx.Dims); err != nil {
 		return nil, fmt.Errorf("invalid RAG query vector: %w", err)
 	}
-	hits, err := idx.nearest(vectors[0], limit)
+	hits, err := idx.nearestFiltered(vectors[0], limit, func(chunk ragIndexEntry) bool {
+		return ragChunkMatchesDatabase(database, chunk)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("search RAG vector index: %w", err)
 	}

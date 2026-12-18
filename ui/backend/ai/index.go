@@ -288,6 +288,10 @@ func vectorNorm(v []float32) float64 {
 // nearest returns the k chunks most similar to q (cosine similarity), best
 // first; equal scores keep index order so results are deterministic.
 func (x *ragIndex) nearest(q []float32, k int) ([]ragHit, error) {
+	return x.nearestFiltered(q, k, nil)
+}
+
+func (x *ragIndex) nearestFiltered(q []float32, k int, include func(ragIndexEntry) bool) ([]ragHit, error) {
 	if len(q) != x.Dims {
 		return nil, fmt.Errorf("query has %d dimensions, index has %d", len(q), x.Dims)
 	}
@@ -297,6 +301,9 @@ func (x *ragIndex) nearest(q []float32, k int) ([]ragHit, error) {
 	}
 	hits := make([]ragHit, 0, len(x.Chunks))
 	for i, e := range x.Chunks {
+		if include != nil && !include(e) {
+			continue
+		}
 		en := vectorNorm(e.Vector)
 		if en == 0 {
 			continue
