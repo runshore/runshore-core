@@ -51,6 +51,10 @@ support/aws/check_aws_cost_sources.sh
 support/aws/check_aws_charge.sh
 support/aws/check_eks.sh
 
+# Customer troubleshooting pages added in r5 phase 2
+docs/troubleshooting.md
+docs/troubleshooting/disk-space.md
+
 # LEARN structured lessons (learning/README.md). List every lesson file:
 # the tab reads learning/ beside docs/ in the installed bundle.
 learning/curriculum/curriculum.yaml

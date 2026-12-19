@@ -14,6 +14,7 @@ type evaluationCase struct {
 	Category          string   `json:"category"`
 	Question          string   `json:"question"`
 	RetrievalExpected bool     `json:"retrieval_expected"`
+	AwaitingSource    bool     `json:"awaiting_source,omitempty"`
 	ExpectedSources   []string `json:"expected_sources"`
 	MustCover         []string `json:"must_cover"`
 	MustAvoid         []string `json:"must_avoid"`
@@ -79,7 +80,14 @@ func TestEvaluationSuiteHasFiveCasesPerCategory(t *testing.T) {
 func TestEvaluationSuiteSourcesExistAndStayWithinRepository(t *testing.T) {
 	cases := readEvaluationCases(t)
 	repoRoot := filepath.Clean(filepath.Join("..", "..", ".."))
+	held := readHeldSources(t, repoRoot)
 	for _, c := range cases {
+		if c.AwaitingSource {
+			// The case stays in the suite; its held sources are checked by
+			// checkAwaitingSources and ship when the owner supplies them.
+			checkAwaitingSources(t, repoRoot, c.ID, c.ExpectedSources, held)
+			continue
+		}
 		for _, source := range c.ExpectedSources {
 			if filepath.IsAbs(source) || strings.Contains(source, "..") {
 				t.Errorf("case %q has a source path outside the repository", c.ID)

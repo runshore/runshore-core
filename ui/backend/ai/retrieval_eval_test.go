@@ -36,6 +36,7 @@ type retrievalCase struct {
 	Engine          string   `json:"engine,omitempty"`
 	Tool            string   `json:"tool,omitempty"`
 	Trap            string   `json:"trap,omitempty"`
+	AwaitingSource  bool     `json:"awaiting_source,omitempty"`
 	Origin          string   `json:"-"`
 }
 
@@ -59,7 +60,7 @@ func loadRetrievalCases(t *testing.T) []retrievalCase {
 	var out []retrievalCase
 	for _, c := range readEvaluationCases(t) {
 		if c.RetrievalExpected {
-			out = append(out, retrievalCase{ID: c.ID, Question: c.Question, ExpectedSources: c.ExpectedSources, Origin: "cases.json"})
+			out = append(out, retrievalCase{ID: c.ID, Question: c.Question, ExpectedSources: c.ExpectedSources, AwaitingSource: c.AwaitingSource, Origin: "cases.json"})
 		}
 	}
 	data, err := os.ReadFile(filepath.Join("eval", "retrieval_cases.json"))

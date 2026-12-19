@@ -89,3 +89,21 @@ Rules for new cases:
 Results: `docs/ai/retrieval/m1-lexical-baseline.md` (scores per case) and
 `docs/ai/retrieval/m1-case-set-and-findings.md` (what the baseline showed).
 <!-- rag-m1:end -->
+
+<!-- r5-phase2:begin -->
+## Held sources and awaiting-source cases (r5)
+
+A manifest line written as `# HELD (<reason>): <path>` marks a source that is deliberately not
+shipped until its owner supplies a customer-safe version. A case that needs a held source carries
+`"awaiting_source": true`. It stays in the suite, but:
+
+- the existence checks accept it only if each of its sources is shipped, held, or in the private
+  `patch_scripts/` folder (which a release package never contains), and at least one is held;
+- it is not scored (the retrieval gate skips it) until the source ships. Then remove the mark.
+
+`TestRetrievalLexicalFloorOnShippedBundle` fails the build if any scored case stops finding its
+expected source in the top results. Cases `retrieval-32` to `retrieval-49` are 14 paraphrased
+questions (different wording from the documents) and 4 out-of-corpus questions, added so the
+suite measures more than keyword overlap. The disk-space cases now expect
+`docs/troubleshooting/disk-space.md` (K3s/containerd guidance) beside the Podman image script.
+<!-- r5-phase2:end -->

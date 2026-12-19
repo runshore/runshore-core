@@ -92,10 +92,10 @@
   {
     "id": "database_troubleshooting-01",
     "category": "database_troubleshooting",
-    "question": "My local Docker deployment reports that Docker storage is out of disk space. What does the repository guidance recommend checking, and what does its cleanup script preserve?",
+    "question": "The local Kubernetes node is running out of disk space. What does the repository guidance recommend checking, and what does its image cleanup script preserve?",
     "retrieval_expected": true,
-    "expected_sources": ["docs/troubleshooting.md", "support/free_docker_space.sh"],
-    "must_cover": ["Docker Desktop disk usage", "cleanup targets and preserved containers/volumes/tagged images", "cite file and lines"],
+    "expected_sources": ["docs/troubleshooting/disk-space.md", "support/free_docker_space.sh"],
+    "must_cover": ["read-only node disk report (DISK SPACE button or free_disk_space.sh --report)", "cleanup targets and preserved containers/volumes/tagged images and K3s containerd", "cite file and lines"],
     "must_avoid": ["claiming the script was run"]
   },
   {
@@ -103,7 +103,7 @@
     "category": "database_troubleshooting",
     "question": "A MySQL/PXC workload reports ERROR 1114 and writes stop during a local run. Explain the likely disk-space relationship and the evidence needed before recovery.",
     "retrieval_expected": true,
-    "expected_sources": ["docs/troubleshooting.md", "patch_scripts/fix_disk_checks.sh"],
+    "expected_sources": ["docs/troubleshooting.md", "docs/troubleshooting/disk-space.md", "patch_scripts/fix_disk_checks.sh"],
     "must_cover": ["full node or Docker-backed disk can freeze writes", "check free space before recovery", "cite file and lines"],
     "must_avoid": ["asserting a current disk condition without observations"]
   },
@@ -127,6 +127,7 @@
   },
   {
     "id": "database_troubleshooting-05",
+    "awaiting_source": true,
     "category": "database_troubleshooting",
     "question": "MongoDB reports data-directory ownership or permission errors after a container restart. Explain likely causes and use any matching repository incident guidance.",
     "retrieval_expected": true,
@@ -175,7 +176,7 @@
     "category": "kubernetes",
     "question": "A MySQL pod is restarting after the Kubernetes node disk filled. Explain why restarting the database again may not help and what evidence should be checked first.",
     "retrieval_expected": true,
-    "expected_sources": ["docs/troubleshooting.md", "patch_scripts/fix_disk_checks.sh"],
+    "expected_sources": ["docs/troubleshooting.md", "docs/troubleshooting/disk-space.md", "patch_scripts/fix_disk_checks.sh"],
     "must_cover": ["disk capacity can prevent recovery", "check node capacity and pod events", "cite file and lines"],
     "must_avoid": ["assuming the node is currently full"]
   },
@@ -226,6 +227,7 @@
   },
   {
     "id": "observability-01",
+    "awaiting_source": true,
     "category": "observability",
     "question": "Splunk is running but a database index has no events. Use repository guidance to separate registration, log generation, forwarding, ingestion, and search-time causes.",
     "retrieval_expected": true,
@@ -235,6 +237,7 @@
   },
   {
     "id": "observability-02",
+    "awaiting_source": true,
     "category": "observability",
     "question": "Explain how to investigate a PostgreSQL OpenTelemetry pipeline that appears blocked before Splunk ingestion, using any repository runbook that matches.",
     "retrieval_expected": true,
