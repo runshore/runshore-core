@@ -51,6 +51,8 @@ func RegisterRoutes(r *gin.Engine) {
 		maxIterations: maxToolIterations,
 	}
 	r.POST("/api/v1/ai/chat", agent.handleChat)
+	// Which search is in use (keywords, or keywords + meaning). Read-only; see search_status.go.
+	r.GET("/api/v1/ai/search-status", func(c *gin.Context) { c.JSON(http.StatusOK, agent.dispatcher.rag.searchStatus()) })
 	registerChatHistoryRoutes(r, newChatStore(chatHistoryDir())) // saved chats: chat_history.go
 	registerLearnRoutes(r)                                       // LEARN library: learn.go
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 import { normalizeKnowledgeSources, sourceLabel } from "./knowledgeSources.js";
+import { normalizeSearchStatus } from "./searchStatus.js";
 
 // ASK AI -- chat with the read-only platform assistant
 // (POST /api/v1/ai/chat). Answers are grounded in live platform state via
@@ -14,6 +15,9 @@ const MAX_MESSAGE_CHARS = 100000;
 // Saved chats (GET/PUT/DELETE /api/v1/ai/chats) -- stored by the backend
 // outside the repository, with disk limits (oldest deleted first).
 const CHATS_URL = AI_URL.replace(/\/chat$/, "/chats");
+// Which search is in use (keywords, or keywords + meaning): read-only, see ui/backend/ai/search_status.go.
+const SEARCH_STATUS_URL = AI_URL.replace(/\/chat$/, "/search-status");
+const SEARCH_STATUS_POLL_MS = 30000;
 const LAST_CHAT_KEY = "dbplat.askai.lastChat";
 
 const MONO =
@@ -436,9 +440,32 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
   const [validationError, setValidationError] = useState("");
   const unsaved = useRef(false);
   const inputRef = useRef(null);
+  const [searchStatus, setSearchStatus] = useState(null);
 
   useEffect(() => {
     if (isOpen) inputRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
+
+  // Show which search is in use. Polled gently while the tab is open; if the
+  // request fails the line simply disappears.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let cancelled = false;
+    const load = () =>
+      fetch(SEARCH_STATUS_URL)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled) setSearchStatus(normalizeSearchStatus(data));
+        })
+        .catch(() => {
+          if (!cancelled) setSearchStatus(null);
+        });
+    load();
+    const timer = setInterval(load, SEARCH_STATUS_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [isOpen]);
 
   // Reopen the last chat when the tab is opened again (tab switch, reload,
@@ -680,6 +707,15 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
           Read-only assistant: explains and diagnoses using live platform state
           ({domainScope} scope). It cannot change anything -- use the buttons for
           actions.
+          {searchStatus && (
+            <span
+              data-testid="ask-ai-search-status"
+              style={{ display: "block", marginTop: "4px", fontSize: "11px", color: searchStatus.tone === "good" ? "#8FC9A0" : "#C6B88E" }}
+            >
+              {searchStatus.text}
+              {searchStatus.hint && <span style={{ color: "#A4AAB3" }}> {searchStatus.hint}</span>}
+            </span>
+          )}
         </span>
         {messages.length > 0 && (
           <button

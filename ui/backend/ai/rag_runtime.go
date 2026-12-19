@@ -41,6 +41,10 @@ type ragRuntime struct {
 	clock        func() time.Time // tests only; nil means time.Now
 	queryTimeout time.Duration    // tests only; zero means ragQueryTimeout
 
+	// short-lived cache for searchStatus (search_status.go)
+	statusCached searchStatus
+	statusUntil  time.Time
+
 	newEmbedder func(baseURL string, dims int, timeout time.Duration) (ragEmbedder, error)
 }
 

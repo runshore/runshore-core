@@ -39,3 +39,4 @@ Running `on` or `off` twice is harmless. If port 18080 is already used by someth
 - If TEI stops answering while it is on, Ask AI waits at most 3 seconds once, then answers from keyword search for the next 30 seconds before trying TEI again. Answers keep working without it.
 - If the search index does not match the documents, or TEI is missing, Ask AI says that it used keyword search.
 - If nothing relevant is found, Ask AI should say so, and should not guess.
+- The Ask AI tab shows one line saying which search is in use: "keywords + meaning" or "keywords only", with the reason (for example, the embedding service is off). It checks again every 30 seconds and only reads; it never turns anything on or off.
