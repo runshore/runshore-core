@@ -73,3 +73,19 @@ func TestKnowledgeCollectorIgnoresUnusableToolResults(t *testing.T) {
 		t.Fatalf("expected nothing, got %+v %v", sources, unverified)
 	}
 }
+
+func TestKnowledgeCollectorReportsWeakOnlyWhenEverySearchWasWeak(t *testing.T) {
+	var k knowledgeCollector
+	k.add(`{"data":{"evidence_strength":"weak","results":[]}}`)
+	if k.evidenceStrength() != "weak" {
+		t.Fatal("one weak search and nothing else must be weak")
+	}
+	k.add(`{"data":{"evidence_strength":"adequate","results":[]}}`)
+	if k.evidenceStrength() != "" {
+		t.Fatal("an adequate search in the same turn must clear the flag")
+	}
+	var none knowledgeCollector
+	if none.evidenceStrength() != "" {
+		t.Fatal("no search means no flag")
+	}
+}

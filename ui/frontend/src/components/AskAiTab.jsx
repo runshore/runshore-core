@@ -829,6 +829,11 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
                 ))}
               </div>
             )}
+            {m.knowledge && m.knowledge.weak && (
+              <div style={{ marginTop: "6px", color: "#C6B88E", fontSize: "11px" }}>
+                Weak match: the shipped RunShore documents may not cover this question.
+              </div>
+            )}
             {m.knowledge && m.knowledge.unverified.length > 0 && (
               <div style={{ marginTop: "6px", color: "#C6B88E", fontSize: "11px" }}>
                 Check before relying on this: the answer names {m.knowledge.unverified.join(", ")}, which this search did not find.

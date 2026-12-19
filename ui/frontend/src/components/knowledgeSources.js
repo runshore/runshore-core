@@ -32,6 +32,7 @@ export function normalizeKnowledgeSources(data) {
     cited: sources.filter((s) => s.cited),
     searched: sources.filter((s) => !s.cited),
     unverified,
+    weak: data?.evidence_strength === "weak",
   };
 }
 

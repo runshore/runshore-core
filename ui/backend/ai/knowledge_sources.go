@@ -29,6 +29,8 @@ type KnowledgeSource struct {
 type knowledgeCollector struct {
 	passages []KnowledgeSource
 	seen     map[string]bool
+	weak     int // searches whose evidence was weak
+	adequate int
 	text     strings.Builder // retrieved text, lower-case, for the unverified-path check
 }
 
@@ -38,7 +40,8 @@ var knowledgePathPattern = regexp.MustCompile(`\b(?:docs|support|scripts|knowled
 func (k *knowledgeCollector) add(content string) {
 	var res struct {
 		Data struct {
-			Results []struct {
+			EvidenceStrength string `json:"evidence_strength"`
+			Results          []struct {
 				File      string `json:"file"`
 				Heading   string `json:"heading"`
 				LineStart int    `json:"line_start"`
@@ -49,6 +52,12 @@ func (k *knowledgeCollector) add(content string) {
 	}
 	if json.Unmarshal([]byte(content), &res) != nil {
 		return
+	}
+	switch res.Data.EvidenceStrength {
+	case "weak":
+		k.weak++
+	case "adequate":
+		k.adequate++
 	}
 	if k.seen == nil {
 		k.seen = map[string]bool{}
@@ -105,6 +114,14 @@ func (k *knowledgeCollector) finish(answer string) ([]KnowledgeSource, []string)
 		unverified = append(unverified, m)
 	}
 	return out, unverified
+}
+
+// evidenceStrength is "weak" when every search this turn found only a poor match.
+func (k *knowledgeCollector) evidenceStrength() string {
+	if k.weak > 0 && k.adequate == 0 {
+		return "weak"
+	}
+	return ""
 }
 
 func baseName(p string) string {

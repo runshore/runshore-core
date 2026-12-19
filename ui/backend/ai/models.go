@@ -181,6 +181,9 @@ type ChatResponse struct {
 	// returned for this answer, with file, heading and line range. Cited is true when the
 	// answer names the file.
 	KnowledgeSources []KnowledgeSource `json:"knowledge_sources,omitempty"`
+	// EvidenceStrength is "weak" when every knowledge search for this answer found only
+	// a poor keyword match (the documents may not cover the question); empty otherwise.
+	EvidenceStrength string `json:"evidence_strength,omitempty"`
 	// UnverifiedSources are file paths the answer names that were not retrieved this turn.
 	UnverifiedSources []string `json:"unverified_sources,omitempty"`
 	// WebSearch is "on", "off" or "unavailable" for this answer.

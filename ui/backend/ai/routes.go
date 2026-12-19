@@ -213,6 +213,7 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 			}
 			resp.Reply = answer
 			resp.KnowledgeSources, resp.UnverifiedSources = knowledge.finish(answer)
+			resp.EvidenceStrength = knowledge.evidenceStrength()
 			return resp, nil
 		}
 		carried = nil

@@ -42,11 +42,17 @@ test("rejects URLs, parent paths, absolute paths and junk", () => {
 test("missing or malformed data gives empty lists", () => {
   for (const data of [undefined, null, {}, { knowledge_sources: "x", unverified_sources: 3 }]) {
     const out = normalizeKnowledgeSources(data);
-    assert.deepEqual(out, { cited: [], searched: [], unverified: [] });
+    assert.deepEqual(out, { cited: [], searched: [], unverified: [], weak: false });
   }
 });
 
 test("bad line numbers fall back safely", () => {
   const out = normalizeKnowledgeSources({ knowledge_sources: [{ file: "docs/a.md", line_start: -4, line_end: "x", cited: true }] });
   assert.equal(sourceLabel(out.cited[0]), "docs/a.md");
+});
+
+test("a weak-evidence answer is flagged, anything else is not", () => {
+  assert.equal(normalizeKnowledgeSources({ evidence_strength: "weak" }).weak, true);
+  assert.equal(normalizeKnowledgeSources({ evidence_strength: "adequate" }).weak, false);
+  assert.equal(normalizeKnowledgeSources({}).weak, false);
 });
