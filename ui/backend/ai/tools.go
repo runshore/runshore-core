@@ -548,8 +548,10 @@ func isSensitiveKey(key string) bool {
 func scrubString(s string) string {
 	s = privateKeyBlock.ReplaceAllString(s, "[REDACTED PRIVATE KEY]")
 	s = urlCredentialPattern.ReplaceAllString(s, "${1}[REDACTED]@")
-	s = keyValueSecret.ReplaceAllString(s, "[REDACTED]")
+	// Bearer tokens first: "Authorization: Bearer <token>" would otherwise lose only the word
+	// "Bearer" to the key=value rule and leave the token itself in clear.
 	s = bearerSecret.ReplaceAllString(s, "${1}[REDACTED]")
+	s = keyValueSecret.ReplaceAllString(s, "[REDACTED]")
 	s = awsAccessKey.ReplaceAllString(s, "[REDACTED AWS ACCESS KEY]")
 	return knownToken.ReplaceAllString(s, "[REDACTED TOKEN]")
 }
