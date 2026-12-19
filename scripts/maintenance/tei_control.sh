@@ -102,15 +102,20 @@ on)
       die "port $PORT is already used by something else. Free it, or set TEI_LOCAL_PORT and RAG_QUERY_EMBED_URL to another port."
     fi
     if [ -n "$LIMA" ]; then
-      printf '$ [in Lima %s] %s -n %s port-forward svc/%s %s:80 (background; Lima forwards the port to this Mac)\n' "$LIMA" "$KB" "$NS" "$SVC" "$PORT"
-      nohup limactl shell "$LIMA" -- $KB -n "$NS" port-forward --address 127.0.0.1 "svc/$SVC" "${PORT}:80" >"$PFLOG" 2>&1 &
+      # Do not depend on Lima's automatic port forwarding: open our own ssh tunnel Mac:PORT -> VM:VMPORT, and run the
+      # kubectl port-forward inside the VM on VMPORT (a different port, so nothing already listening in the VM can clash).
+      SSHCFG="$HOME/.lima/$LIMA/ssh.config"
+      [ -f "$SSHCFG" ] || die "Lima ssh config not found ($SSHCFG)."
+      VMPORT=$((PORT+10000))
+      printf '$ ssh -F %s -tt -L %s:127.0.0.1:%s lima-%s "%s -n %s port-forward --address 127.0.0.1 svc/%s %s:80" (background)\n' "$SSHCFG" "$PORT" "$VMPORT" "$LIMA" "$KB" "$NS" "$SVC" "$VMPORT"
+      nohup ssh -F "$SSHCFG" -tt -o ExitOnForwardFailure=yes -L "${PORT}:127.0.0.1:${VMPORT}" "lima-$LIMA" "$KB -n $NS port-forward --address 127.0.0.1 svc/$SVC ${VMPORT}:80" </dev/null >"$PFLOG" 2>&1 &
     else
       printf '$ kubectl --context %s -n %s port-forward svc/%s %s:80 (background)\n' "$CTX" "$NS" "$SVC" "$PORT"
       nohup kubectl --context "$CTX" -n "$NS" port-forward "svc/$SVC" "${PORT}:80" >"$PFLOG" 2>&1 &
     fi
     echo $! > "$PIDF"
     for _ in $(seq 1 20); do tei_up && break; sleep 1; done
-    tei_up || { echo "The connection did not answer. Log: $PFLOG"; kill "$(cat "$PIDF")" 2>/dev/null; rm -f "$PIDF"; exit 1; }
+    tei_up || { echo "The connection did not answer. Log ($PFLOG):"; head -5 "$PFLOG" 2>/dev/null | sed 's/^/    /'; kill "$(cat "$PIDF")" 2>/dev/null; rm -f "$PIDF"; exit 1; }
   fi
   show_status
   echo; echo "Done. Ask AI starts using it within 30 seconds."
