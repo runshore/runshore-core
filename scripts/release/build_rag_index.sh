@@ -28,14 +28,16 @@ field() { printf '%s\n' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -1; }
 mkdir -p "$(dirname "$OUT")"; rm -f "$OUT"
 echo "[..] building index with $MODEL"
 R1="$(build)"; [ -n "$R1" ] || fail "the index build failed (run the Go test by hand for details)"
-[ "$(field "$R1" model)" = "$MODEL" ] || fail "index model is $(field "$R1" model), expected $MODEL"
-echo "[OK] built: chunks=$(field "$R1" chunks) embedded=$(field "$R1" embedded) bytes=$(field "$R1" bytes)"
+# TEI reports the model with its revision ("<model>@<sha>"). Accept exactly the model or the model plus a revision; nothing else.
+BUILT_MODEL="$(field "$R1" model)"
+case "$BUILT_MODEL" in "$MODEL"|"$MODEL"@*) ;; *) fail "index model is $BUILT_MODEL, expected $MODEL (optionally with @revision)";; esac
+echo "[OK] built: model=$BUILT_MODEL chunks=$(field "$R1" chunks) embedded=$(field "$R1" embedded) bytes=$(field "$R1" bytes)"
 S1="$(field "$R1" sha256)"
 R2="$(build)"; [ -n "$R2" ] || fail "the second build failed"
 [ "$(field "$R2" embedded)" = "0" ] || fail "second build embedded $(field "$R2" embedded) chunks; it must embed 0"
 [ "$(field "$R2" written)" = "false" ] && [ "$(field "$R2" sha256)" = "$S1" ] || fail "second build changed the index file"
 echo "[OK] rebuild is a no-op: embedded=0, file identical"
-V="$( cd "$ROOT/ui/backend" && RAG_VERIFY_INDEX="$OUT" RAG_VERIFY_MODEL="$MODEL" "$GO" test -count=1 -v -run '^TestRAGIndexVerifyFile$' ./ai/ 2>&1 )"
+V="$( cd "$ROOT/ui/backend" && RAG_VERIFY_INDEX="$OUT" RAG_VERIFY_MODEL="$BUILT_MODEL" "$GO" test -count=1 -v -run '^TestRAGIndexVerifyFile$' ./ai/ 2>&1 )"
 printf '%s\n' "$V" | grep -q 'RAG_INDEX_VERIFIED' || { printf '%s\n' "$V" | grep -E 'index_verify_test|FAIL' | head -20 >&2; fail "the index does not match the shipped corpus"; }
 echo "[OK] verified against the shipped corpus: $(printf '%s\n' "$V" | grep -o 'RAG_INDEX_VERIFIED.*' | head -1)"
-echo "RAG_RELEASE_INDEX model=$MODEL sha256=$S1 path=rag/index/knowledge-index.json"
+echo "RAG_RELEASE_INDEX model=$BUILT_MODEL sha256=$S1 path=rag/index/knowledge-index.json"
