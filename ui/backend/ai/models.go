@@ -152,6 +152,10 @@ type ToolTrace struct {
 	Source    string `json:"source,omitempty"`
 	Available bool   `json:"available"`
 	Error     string `json:"error,omitempty"`
+	// Retrieval metadata, set only for search_runbooks.
+	RetrievalMode           string `json:"retrieval_mode,omitempty"`
+	RetrievalStatus         string `json:"retrieval_status,omitempty"`
+	RetrievalFallbackReason string `json:"retrieval_fallback_reason,omitempty"`
 }
 
 // ProposedAction is PROPOSAL ONLY. The AI never executes infrastructure
