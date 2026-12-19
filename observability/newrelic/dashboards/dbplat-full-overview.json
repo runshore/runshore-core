@@ -1,0 +1,1127 @@
+{
+ "name": "Database platform - full overview",
+ "database": "*",
+ "label": "all databases",
+ "up": "",
+ "description": "PostgreSQL, MySQL, MongoDB, Sybase ASE and Kubernetes in detail (dbplat-nr-full-overview, dbplat-sybase-dashboards, dbplat-more-dashboards). Built by observability/newrelic/dashboards/build_full_overview.py.",
+ "pages": [
+  {
+   "name": "Overview",
+   "widgets": [
+    {
+     "title": "PostgreSQL commits/s",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`db.commitsPerSecond`) AS 'Commits/s' FROM PostgresqlDatabaseSample SINCE 5 minutes ago",
+       "probe": "SELECT average(`db.commitsPerSecond`) AS 'Commits/s' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "PostgreSQL connections",
+     "viz": "viz.billboard",
+     "column": 4,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(`db.connections`) AS 'Connections', latest(`db.maxconnections`) AS 'Max' FROM PostgresqlDatabaseSample SINCE 5 minutes ago",
+       "probe": "SELECT latest(`db.connections`) AS 'Connections', latest(`db.maxconnections`) AS 'Max' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "MySQL connections",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "MySQL",
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(`net.threadsConnected`) AS 'Connected', latest(`net.threadsRunning`) AS 'Running' FROM MysqlSample SINCE 5 minutes ago",
+       "probe": "SELECT latest(`net.threadsConnected`) AS 'Connected', latest(`net.threadsRunning`) AS 'Running' FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Database pods not running",
+     "viz": "viz.billboard",
+     "column": 10,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT uniqueCount(podName) AS 'Pods not Running' FROM K8sPodSample WHERE namespaceName IN ('mysql','postgres','mongodb','sybase') AND status != 'Running' SINCE 5 minutes ago",
+       "probe": "SELECT count(*) FROM K8sPodSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Database CPU by namespace (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName IN ('mysql','postgres','mongodb','sybase') FACET namespaceName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName IN ('mysql','postgres','mongodb','sybase') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Database memory by namespace (MiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName IN ('mysql','postgres','mongodb','sybase') FACET namespaceName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName IN ('mysql','postgres','mongodb','sybase') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Node CPU used vs allocatable (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(cpuUsedCores) AS 'Used', average(allocatableCpuCores) AS 'Allocatable' FROM K8sNodeSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(cpuUsedCores) AS 'Used', average(allocatableCpuCores) AS 'Allocatable' FROM K8sNodeSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Node memory used vs allocatable (GiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(memoryWorkingSetBytes)/1073741824 AS 'Used', average(allocatableMemoryBytes)/1073741824 AS 'Allocatable' FROM K8sNodeSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(memoryWorkingSetBytes)/1073741824 AS 'Used', average(allocatableMemoryBytes)/1073741824 AS 'Allocatable' FROM K8sNodeSample SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PostgreSQL",
+   "widgets": [
+    {
+     "title": "Transactions/s",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 1,
+     "width": 6,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`db.commitsPerSecond`) AS 'Commits/s', average(`db.rollbacksPerSecond`) AS 'Rollbacks/s' FROM PostgresqlDatabaseSample FACET entityName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`db.commitsPerSecond`) AS 'Commits/s', average(`db.rollbacksPerSecond`) AS 'Rollbacks/s' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Rollback ratio (%)",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 * average(`db.rollbacksPerSecond`) / (average(`db.commitsPerSecond`) + average(`db.rollbacksPerSecond`)) AS 'Rollback %' FROM PostgresqlDatabaseSample SINCE 15 minutes ago",
+       "probe": "SELECT 100 * average(`db.rollbacksPerSecond`) / (average(`db.commitsPerSecond`) + average(`db.rollbacksPerSecond`)) AS 'Rollback %' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Cache hit ratio (%)",
+     "viz": "viz.billboard",
+     "column": 10,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 * average(`db.bufferHitsPerSecond`) / (average(`db.bufferHitsPerSecond`) + average(`db.readsPerSecond`)) AS 'Cache hit %' FROM PostgresqlDatabaseSample SINCE 15 minutes ago",
+       "probe": "SELECT 100 * average(`db.bufferHitsPerSecond`) / (average(`db.bufferHitsPerSecond`) + average(`db.readsPerSecond`)) AS 'Cache hit %' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Row activity/s",
+     "viz": "viz.area",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`db.rowsReturnedPerSecond`) AS 'Returned', average(`db.rowsFetchedPerSecond`) AS 'Fetched', average(`db.rowsInsertedPerSecond`) AS 'Inserted', average(`db.rowsUpdatedPerSecond`) AS 'Updated', average(`db.rowsDeletedPerSecond`) AS 'Deleted' FROM PostgresqlDatabaseSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`db.rowsReturnedPerSecond`) AS 'Returned', average(`db.rowsFetchedPerSecond`) AS 'Fetched', average(`db.rowsInsertedPerSecond`) AS 'Inserted', average(`db.rowsUpdatedPerSecond`) AS 'Updated', average(`db.rowsDeletedPerSecond`) AS 'Deleted' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections vs max",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(`db.connections`) AS 'Connections', latest(`db.maxconnections`) AS 'Max connections' FROM PostgresqlDatabaseSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT latest(`db.connections`) AS 'Connections', latest(`db.maxconnections`) AS 'Max connections' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Buffer hits vs disk reads (/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`db.bufferHitsPerSecond`) AS 'From memory', average(`db.readsPerSecond`) AS 'From disk' FROM PostgresqlDatabaseSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`db.bufferHitsPerSecond`) AS 'From memory', average(`db.readsPerSecond`) AS 'From disk' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Disk read/write time (ms per s)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`db.readTimeInMillisecondsPerSecond`) AS 'Read ms/s', average(`db.writeTimeInMillisecondsPerSecond`) AS 'Write ms/s' FROM PostgresqlDatabaseSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`db.readTimeInMillisecondsPerSecond`) AS 'Read ms/s', average(`db.writeTimeInMillisecondsPerSecond`) AS 'Write ms/s' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Deadlocks and conflicts (/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`db.deadlocksPerSecond`) AS 'Deadlocks', average(`db.conflicts.locksPerSecond`) AS 'Lock conflicts', average(`db.conflicts.snapshotPerSecond`) AS 'Snapshot conflicts' FROM PostgresqlDatabaseSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`db.deadlocksPerSecond`) AS 'Deadlocks', average(`db.conflicts.locksPerSecond`) AS 'Lock conflicts', average(`db.conflicts.snapshotPerSecond`) AS 'Snapshot conflicts' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Temp files (spills to disk)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "PostgreSQL",
+     "up": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`db.tempFilesCreatedPerSecond`) AS 'Temp files/s', average(`db.tempWrittenInBytesPerSecond`)/1024 AS 'Temp KiB/s' FROM PostgresqlDatabaseSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`db.tempFilesCreatedPerSecond`) AS 'Temp files/s', average(`db.tempWrittenInBytesPerSecond`)/1024 AS 'Temp KiB/s' FROM PostgresqlDatabaseSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU by PostgreSQL pod (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'postgres' FACET podName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'postgres' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory by PostgreSQL pod (MiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'postgres' FACET podName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'postgres' SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "MySQL",
+   "widgets": [
+    {
+     "title": "Connections",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 1,
+     "width": 6,
+     "height": 3,
+     "label": "MySQL",
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(`net.threadsConnected`) AS 'Connected', latest(`net.threadsRunning`) AS 'Running', latest(`net.maxUsedConnections`) AS 'Max used' FROM MysqlSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT latest(`net.threadsConnected`) AS 'Connected', latest(`net.threadsRunning`) AS 'Running', latest(`net.maxUsedConnections`) AS 'Max used' FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Queries/s",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 1,
+     "width": 6,
+     "height": 3,
+     "label": "MySQL",
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`query.queriesPerSecond`) AS 'Queries/s', average(`query.questionsPerSecond`) AS 'Questions/s', average(`query.slowQueriesPerSecond`) AS 'Slow/s' FROM MysqlSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`query.queriesPerSecond`) AS 'Queries/s', average(`query.questionsPerSecond`) AS 'Questions/s', average(`query.slowQueriesPerSecond`) AS 'Slow/s' FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Statements by type (/s)",
+     "viz": "viz.area",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "MySQL",
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`query.comSelectPerSecond`) AS 'SELECT', average(`query.comInsertPerSecond`) AS 'INSERT', average(`query.comUpdatePerSecond`) AS 'UPDATE', average(`query.comDeletePerSecond`) AS 'DELETE', average(`query.comCommitPerSecond`) AS 'COMMIT' FROM MysqlSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`query.comSelectPerSecond`) AS 'SELECT', average(`query.comInsertPerSecond`) AS 'INSERT', average(`query.comUpdatePerSecond`) AS 'UPDATE', average(`query.comDeletePerSecond`) AS 'DELETE', average(`query.comCommitPerSecond`) AS 'COMMIT' FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "InnoDB buffer pool used (%)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "MySQL",
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 * latest(`db.innodb.bufferPoolPagesData`) / latest(`db.innodb.bufferPoolPagesTotal`) AS 'Used %' FROM MysqlSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT 100 * latest(`db.innodb.bufferPoolPagesData`) / latest(`db.innodb.bufferPoolPagesTotal`) AS 'Used %' FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Row locks",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "MySQL",
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(`db.innodb.rowLockCurrentWaits`) AS 'Waiting now', average(`db.innodb.rowLockWaitsPerSecond`) AS 'Waits/s' FROM MysqlSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT latest(`db.innodb.rowLockCurrentWaits`) AS 'Waiting now', average(`db.innodb.rowLockWaitsPerSecond`) AS 'Waits/s' FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Network and aborted connects",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "MySQL",
+     "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(`net.bytesReceivedPerSecond`) AS 'In B/s', average(`net.bytesSentPerSecond`) AS 'Out B/s', average(`net.abortedConnectsPerSecond`) AS 'Aborted/s' FROM MysqlSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(`net.bytesReceivedPerSecond`) AS 'In B/s', average(`net.bytesSentPerSecond`) AS 'Out B/s', average(`net.abortedConnectsPerSecond`) AS 'Aborted/s' FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU by MySQL pod (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'mysql' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory by MySQL pod (MiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'mysql' SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "MongoDB",
+   "widgets": [
+    {
+     "title": "Operations/s (15 min)",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`ops`) AS 'Ops/s' FROM (SELECT derivative(mongodb_ss_opcounters, 1 second) AS 'ops' FROM Metric WHERE metricName = 'mongodb_ss_opcounters' AND rs_state = '1' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') FACET legacy_op_type LIMIT MAX) SINCE 15 minutes ago",
+       "probe": "SELECT latest(mongodb_ss_opcounters) FROM Metric WHERE metricName = 'mongodb_ss_opcounters' AND rs_state = '1' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections now",
+     "viz": "viz.billboard",
+     "column": 4,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(mongodb_ss_connections) AS 'Connections' FROM Metric WHERE conn_type = 'current' AND rs_state = '1' SINCE 5 minutes ago",
+       "probe": "SELECT latest(mongodb_ss_connections) AS 'Connections' FROM Metric WHERE conn_type = 'current' AND rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "WiredTiger cache used (%)",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 * latest(mongodb_ss_wt_cache_bytes_currently_in_the_cache) / latest(mongodb_ss_wt_cache_maximum_bytes_configured) AS 'Cache used %' FROM Metric WHERE rs_state = '1' SINCE 5 minutes ago",
+       "probe": "SELECT 100 * latest(mongodb_ss_wt_cache_bytes_currently_in_the_cache) / latest(mongodb_ss_wt_cache_maximum_bytes_configured) AS 'Cache used %' FROM Metric WHERE rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Asserts (15 min)",
+     "viz": "viz.billboard",
+     "column": 10,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(mongodb_ss_asserts) - min(mongodb_ss_asserts) AS 'Asserts' FROM Metric WHERE metricName = 'mongodb_ss_asserts' AND rs_state = '1' FACET assert_type SINCE 15 minutes ago",
+       "probe": "SELECT max(mongodb_ss_asserts) - min(mongodb_ss_asserts) AS 'Asserts' FROM Metric WHERE metricName = 'mongodb_ss_asserts' AND rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Operations by type (/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(mongodb_ss_opcounters, 1 second) FROM Metric WHERE metricName = 'mongodb_ss_opcounters' AND rs_state = '1' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') FACET legacy_op_type TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT derivative(mongodb_ss_opcounters, 1 second) FROM Metric WHERE metricName = 'mongodb_ss_opcounters' AND rs_state = '1' AND legacy_op_type IN ('insert', 'query', 'update', 'delete') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Latency by operation (ms)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(mongodb_ss_opLatencies_latency, 1 second) / derivative(mongodb_ss_opLatencies_ops, 1 second) / 1000 FROM Metric WHERE rs_state = '1' FACET op_type TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT derivative(mongodb_ss_opLatencies_latency, 1 second) / derivative(mongodb_ss_opLatencies_ops, 1 second) / 1000 FROM Metric WHERE rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(mongodb_ss_connections) FROM Metric WHERE metricName = 'mongodb_ss_connections' AND rs_state = '1' FACET conn_type TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT latest(mongodb_ss_connections) FROM Metric WHERE metricName = 'mongodb_ss_connections' AND rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Queued and active clients (max)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(mongodb_ss_globalLock_currentQueue) AS 'Queued', max(mongodb_ss_globalLock_activeClients_total) AS 'Active' FROM Metric WHERE rs_state = '1' TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT max(mongodb_ss_globalLock_currentQueue) AS 'Queued', max(mongodb_ss_globalLock_activeClients_total) AS 'Active' FROM Metric WHERE rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory (MiB)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(mongodb_ss_mem_resident) AS 'Resident', latest(mongodb_ss_mem_virtual) AS 'Virtual' FROM Metric WHERE rs_state = '1' TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT latest(mongodb_ss_mem_resident) AS 'Resident', latest(mongodb_ss_mem_virtual) AS 'Virtual' FROM Metric WHERE rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "WiredTiger cache (MiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(mongodb_ss_wt_cache_bytes_currently_in_the_cache) / 1048576 AS 'In cache', latest(mongodb_ss_wt_cache_maximum_bytes_configured) / 1048576 AS 'Configured max' FROM Metric WHERE rs_state = '1' TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT latest(mongodb_ss_wt_cache_bytes_currently_in_the_cache) / 1048576 AS 'In cache', latest(mongodb_ss_wt_cache_maximum_bytes_configured) / 1048576 AS 'Configured max' FROM Metric WHERE rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Network (KiB/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(mongodb_ss_network_bytesIn, 1 second) / 1024 AS 'In', derivative(mongodb_ss_network_bytesOut, 1 second) / 1024 AS 'Out' FROM Metric WHERE rs_state = '1' TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT derivative(mongodb_ss_network_bytesIn, 1 second) / 1024 AS 'In', derivative(mongodb_ss_network_bytesOut, 1 second) / 1024 AS 'Out' FROM Metric WHERE rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Replica set: lowest member health and highest ping (ms)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT min(mongodb_members_health) AS 'Lowest health (1 = OK)', max(mongodb_members_pingMs) AS 'Highest ping ms' FROM Metric WHERE metricName IN ('mongodb_members_health', 'mongodb_members_pingMs') TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT min(mongodb_members_health) AS 'Lowest health (1 = OK)', max(mongodb_members_pingMs) AS 'Highest ping ms' FROM Metric WHERE metricName IN ('mongodb_members_health', 'mongodb_members_pingMs') SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Data size by database (MiB)",
+     "viz": "viz.bar",
+     "column": 1,
+     "row": 16,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(mongodb_dbstats_dataSize) / 1048576 FROM Metric WHERE metricName = 'mongodb_dbstats_dataSize' AND rs_state = '1' FACET database SINCE 10 minutes ago",
+       "probe": "SELECT latest(mongodb_dbstats_dataSize) / 1048576 FROM Metric WHERE metricName = 'mongodb_dbstats_dataSize' AND rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Storage and index size by database (MiB)",
+     "viz": "viz.bar",
+     "column": 7,
+     "row": 16,
+     "width": 6,
+     "height": 3,
+     "label": "MongoDB",
+     "up": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(mongodb_dbstats_storageSize) / 1048576 AS 'Storage', latest(mongodb_dbstats_indexSize) / 1048576 AS 'Indexes' FROM Metric WHERE rs_state = '1' FACET database SINCE 10 minutes ago",
+       "probe": "SELECT latest(mongodb_dbstats_storageSize) / 1048576 AS 'Storage', latest(mongodb_dbstats_indexSize) / 1048576 AS 'Indexes' FROM Metric WHERE rs_state = '1' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU by MongoDB pod (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 19,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'mongodb' FACET podName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'mongodb' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory by MongoDB pod (MiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 19,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'mongodb' FACET podName TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'mongodb' SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sybase ASE",
+   "widgets": [
+    {
+     "title": "Transactions/s (15 min)",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' FROM SYBASE WHERE queryName = 'monState' SINCE 15 minutes ago",
+       "probe": "SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections",
+     "viz": "viz.billboard",
+     "column": 4,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(connections) AS 'Connections' FROM SYBASE WHERE queryName = 'monState' SINCE 5 minutes ago",
+       "probe": "SELECT latest(connections) AS 'Connections' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Data cache hit (%)",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' SINCE 15 minutes ago",
+       "probe": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Deadlocks and lock waits (15 min)",
+     "viz": "viz.billboard",
+     "column": 10,
+     "row": 1,
+     "width": 3,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(numdeadlocks) - min(numdeadlocks) AS 'Deadlocks', max(lockwaits) - min(lockwaits) AS 'Lock waits' FROM SYBASE WHERE queryName = 'monState' SINCE 15 minutes ago",
+       "probe": "SELECT max(numdeadlocks) - min(numdeadlocks) AS 'Deadlocks', max(lockwaits) - min(lockwaits) AS 'Lock waits' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Transactions and rollbacks (/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Statements by type (/s)",
+     "viz": "viz.area",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(selects, 1 second) AS 'SELECT', derivative(inserts, 1 second) AS 'INSERT', derivative(updates, 1 second) AS 'UPDATE', derivative(deletes, 1 second) AS 'DELETE' FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(selects, 1 second) AS 'SELECT', derivative(inserts, 1 second) AS 'INSERT', derivative(updates, 1 second) AS 'UPDATE', derivative(deletes, 1 second) AS 'DELETE' FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Data cache: searches vs disk reads (/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(cachesearches, 1 second) AS 'Searches', derivative(physicalreads, 1 second) AS 'Disk reads' FROM SYBASE WHERE queryName = 'monDataCache' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(cachesearches, 1 second) AS 'Searches', derivative(physicalreads, 1 second) AS 'Disk reads' FROM SYBASE WHERE queryName = 'monDataCache' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Data cache hit (%) over time",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' FROM SYBASE WHERE queryName = 'monDataCache' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Locks held by type (per sample)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT count(*) FROM SYBASE WHERE queryName = 'monLocks' FACET locktype TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT count(*) FROM SYBASE WHERE queryName = 'monLocks' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Blocked sessions",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT uniqueCount(spid) AS 'Blocked sessions' FROM SYBASE WHERE queryName = 'monLocks' AND blockedby > 0 TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT count(*) FROM SYBASE WHERE queryName = 'monLocks' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Top sessions by CPU (last 5 min)",
+     "viz": "viz.table",
+     "column": 1,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(cputime) AS 'CPU ms', latest(waittime) AS 'Wait ms', latest(logicalreads) AS 'Logical reads', latest(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessActivity' FACET spid SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT latest(cputime) AS 'CPU ms', latest(waittime) AS 'Wait ms', latest(logicalreads) AS 'Logical reads', latest(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessActivity' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Most read tables (last 5 min)",
+     "viz": "viz.table",
+     "column": 7,
+     "row": 13,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(logicalreads) AS 'Logical reads', max(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessObject' FACET dbname, objectname SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT max(logicalreads) AS 'Logical reads', max(physicalreads) AS 'Physical reads' FROM SYBASE WHERE queryName = 'monProcessObject' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Network (KiB/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 16,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(bytessent, 1 second) / 1024 AS 'Sent', derivative(bytesreceived, 1 second) / 1024 AS 'Received' FROM SYBASE WHERE queryName = 'monNetworkIO' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(bytessent, 1 second) / 1024 AS 'Sent', derivative(bytesreceived, 1 second) / 1024 AS 'Received' FROM SYBASE WHERE queryName = 'monNetworkIO' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Engine threads busy (%)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 16,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 * derivative(busyticks, 1 minute) / derivative(totalticks, 1 minute) AS 'Busy %' FROM SYBASE WHERE queryName = 'monThread' FACET threadid TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT 100 * derivative(busyticks, 1 minute) / derivative(totalticks, 1 minute) AS 'Busy %' FROM SYBASE WHERE queryName = 'monThread' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Statement cache hit (%)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 19,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT 100 * derivative(hitcount, 1 minute) / derivative(numsearches, 1 minute) AS 'Hit %', latest(numstatements) AS 'Cached statements' FROM SYBASE WHERE queryName = 'monStatementCache' TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT 100 * derivative(hitcount, 1 minute) / derivative(numsearches, 1 minute) AS 'Hit %', latest(numstatements) AS 'Cached statements' FROM SYBASE WHERE queryName = 'monStatementCache' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "tempdb activity (/s)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 19,
+     "width": 6,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(logicalreads, 1 second) AS 'Logical reads', derivative(pageswritten, 1 second) AS 'Pages written' FROM SYBASE WHERE queryName = 'monTempdbActivity' FACET dbname TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(logicalreads, 1 second) AS 'Logical reads', derivative(pageswritten, 1 second) AS 'Pages written' FROM SYBASE WHERE queryName = 'monTempdbActivity' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Time per server operation (ms/s)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 22,
+     "width": 12,
+     "height": 3,
+     "label": "Sybase ASE",
+     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT derivative(executiontime, 1 second) FROM SYBASE WHERE queryName = 'monSysExecutionTime' FACET operationname TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT derivative(executiontime, 1 second) FROM SYBASE WHERE queryName = 'monSysExecutionTime' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU by Sybase pod (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 25,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory by Sybase pod (MiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 25,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName TIMESERIES 5 minutes SINCE 3 hours ago",
+       "probe": "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'sybase' SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Kubernetes",
+   "widgets": [
+    {
+     "title": "Top pods by CPU (cores)",
+     "viz": "viz.bar",
+     "column": 1,
+     "row": 1,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(cpuUsedCores) FROM K8sContainerSample FACET podName SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT latest(cpuUsedCores) FROM K8sContainerSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Top pods by memory (MiB)",
+     "viz": "viz.bar",
+     "column": 7,
+     "row": 1,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample FACET podName SINCE 5 minutes ago LIMIT 10",
+       "probe": "SELECT latest(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Pod status",
+     "viz": "viz.table",
+     "column": 1,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT latest(status) AS 'Status', latest(namespaceName) AS 'Namespace' FROM K8sPodSample FACET podName SINCE 10 minutes ago LIMIT 50",
+       "probe": "SELECT count(*) FROM K8sPodSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Container restarts (last hour)",
+     "viz": "viz.table",
+     "column": 7,
+     "row": 4,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT max(restartCount) - min(restartCount) AS 'Restarts', latest(namespaceName) AS 'Namespace' FROM K8sContainerSample FACET podName, containerName SINCE 1 hour ago LIMIT 20",
+       "probe": "SELECT max(restartCount) - min(restartCount) AS 'Restarts', latest(namespaceName) AS 'Namespace' FROM K8sContainerSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Node CPU (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(cpuUsedCores) AS 'Used', average(allocatableCpuCores) AS 'Allocatable' FROM K8sNodeSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(cpuUsedCores) AS 'Used', average(allocatableCpuCores) AS 'Allocatable' FROM K8sNodeSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Node memory (GiB)",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 7,
+     "width": 6,
+     "height": 3,
+     "label": "Kubernetes",
+     "up": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
+     "candidates": [
+      {
+       "nrql": "SELECT average(memoryWorkingSetBytes)/1073741824 AS 'Used', average(allocatableMemoryBytes)/1073741824 AS 'Allocatable' FROM K8sNodeSample TIMESERIES SINCE 1 hour ago",
+       "probe": "SELECT average(memoryWorkingSetBytes)/1073741824 AS 'Used', average(allocatableMemoryBytes)/1073741824 AS 'Allocatable' FROM K8sNodeSample SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: postgres-fluentbit
+  namespace: postgres
+spec:
+  selector:
+    matchLabels:
+      app: postgres-fluentbit
+  template:
+    metadata:
+      labels:
+        app: postgres-fluentbit
+    spec:
+      serviceAccountName: postgres-fluentbit
+      containers:
+        - name: fluent-bit
+          image: percona/fluentbit:5.0.9-1
+          command: ["/opt/fluent-bit/bin/fluent-bit"]
+          args: ["-c", "/fluent-bit/etc/fluent-bit.conf"]
+          securityContext:
+            runAsUser: 0
+          envFrom:
+            - secretRef:
+                name: postgres-splunk-hec
+          volumeMounts:
+            - name: varlog
+              mountPath: /var/log
+              readOnly: true
+            - name: varlibcontainers
+              mountPath: /var/lib/docker/containers
+              readOnly: true
+            - name: config
+              mountPath: /fluent-bit/etc/
+            - name: state
+              mountPath: /var/fluent-bit/state
+      volumes:
+        - name: varlog
+          hostPath:
+            path: /var/log
+        - name: varlibcontainers
+          hostPath:
+            path: /var/lib/docker/containers
+        - name: config
+          configMap:
+            name: postgres-fluentbit-config
+        - name: state
+          hostPath:
+            path: /var/lib/fluent-bit-postgres
+            type: DirectoryOrCreate

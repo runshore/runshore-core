@@ -1,0 +1,11 @@
+:root {
+ --console-bg:#24272B; --panel-bg:#2D3135; --panel-header-bg:#34393E; --input-bg:#272B2F;
+ --border-low:#444A50; --border-mid:#697077;
+ --font-monospace:Menlo, "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
+ --font-sans:"Helvetica Neue", Helvetica, Arial, sans-serif;
+ --text-xl:13px; --text-lg:13px; --text-md:11px; --text-sm:11px;
+ --color-text-primary:#F0F2F4; --color-text-muted:#B2B6BB;
+ --status-idle:#32A879; --status-active:#6B9ACB; --status-warning:#D6A34D; --status-critical:#D46A6A;
+ --action-start-bg:#246B52; --action-start-hover:#2B8061; --action-danger-bg:#383C40; --action-danger-border:#C66A6A; --action-danger-text:#F0B1B1;
+ --spacing-xs:3px; --spacing-sm:6px; --spacing-md:12px; --spacing-lg:16px;
+}

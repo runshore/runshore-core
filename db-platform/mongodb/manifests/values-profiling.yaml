@@ -1,0 +1,13 @@
+# runshore-fcv-safe-profiling: applied by deploy/kubernetes/deploy_cluster.sh STEP 11, only after every
+# rs0 member reports its featureCompatibilityVersion. It repeats the whole rs0 configuration because Helm
+# replaces the configuration string; keep the security section the same as values.yaml.
+# dbplat-mongodb-qan: profiler for PMM Query Analytics, 1 in 100 operations.
+replsets:
+  rs0:
+    configuration: |
+      security:
+        enableEncryption: false
+      operationProfiling:
+        mode: all
+        slowOpThresholdMs: 200
+        rateLimit: 100

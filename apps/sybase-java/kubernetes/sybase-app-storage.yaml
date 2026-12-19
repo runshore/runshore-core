@@ -1,0 +1,76 @@
+# Dedicated persistent storage for the RunShore Java Customer Orders app.
+# These hostPath volumes are intended for the single-node Minikube environment.
+# They are deliberately separate from the existing Sybase assessmentdb volumes.
+# The PV capacity values are Kubernetes binding metadata; hostPath does not enforce quotas.
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: sybase-app-data-pv
+  labels:
+    app.kubernetes.io/part-of: runshore
+    app.kubernetes.io/component: sybase-app-data
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /data/runshore/sybase/app-data
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sybase-app-data
+  namespace: sybase
+  labels:
+    app.kubernetes.io/part-of: runshore
+    app.kubernetes.io/component: sybase-app-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: sybase-app-data-pv
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: sybase-app-log-pv
+  labels:
+    app.kubernetes.io/part-of: runshore
+    app.kubernetes.io/component: sybase-app-log
+spec:
+  capacity:
+    storage: 512Mi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /data/runshore/sybase/app-log
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sybase-app-log
+  namespace: sybase
+  labels:
+    app.kubernetes.io/part-of: runshore
+    app.kubernetes.io/component: sybase-app-log
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: sybase-app-log-pv
+  resources:
+    requests:
+      storage: 512Mi

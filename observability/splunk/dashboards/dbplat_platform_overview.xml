@@ -1,0 +1,150 @@
+<form version="1.1" theme="dark">
+  <label>Platform Overview</label>
+  <description>Same one-screen summary in New Relic, PMM and Splunk (dbplat-platform-overview). Built by observability/splunk/dashboards/build_platform_overview.py. Times are UTC.</description>
+  <search id="wl">
+    <query>index=main sourcetype="dbplat:workload" | fields _time database ops_per_sec</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+  </search>
+  <search id="ar">
+    <query>index=main sourcetype="dbplat:assessment" check=OVERALL earliest=-30d | fields _time database test outcome</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+  </search>
+  <search id="rs">
+    <query>index=main sourcetype="dbplat:resources" | fields _time database pod container cpu_millicores memory_mib</query>
+    <earliest>$t.earliest$</earliest><latest>$t.latest$</latest>
+  </search>
+  <fieldset submitButton="false">
+    <input type="time" token="t">
+      <label>Time range</label>
+      <default><earliest>-30m</earliest><latest>now</latest></default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>PostgreSQL - ops/sec now</title>
+      <single>
+        <search base="wl"><query>search database="postgres" | where _time &gt;= relative_time(now(), "-2m") | stats latest(ops_per_sec) as v | eval v=round(v,0)</query></search>
+        <option name="underLabel">last reading</option>
+      </single>
+    </panel>
+    <panel>
+      <title>MySQL - ops/sec now</title>
+      <single>
+        <search base="wl"><query>search database="mysql" | where _time &gt;= relative_time(now(), "-2m") | stats latest(ops_per_sec) as v | eval v=round(v,0)</query></search>
+        <option name="underLabel">last reading</option>
+      </single>
+    </panel>
+    <panel>
+      <title>MongoDB - ops/sec now</title>
+      <single>
+        <search base="wl"><query>search database="mongodb" | where _time &gt;= relative_time(now(), "-2m") | stats latest(ops_per_sec) as v | eval v=round(v,0)</query></search>
+        <option name="underLabel">last reading</option>
+      </single>
+    </panel>
+    <panel>
+      <title>Sybase ASE - ops/sec now</title>
+      <single>
+        <search base="wl"><query>search database="sybase" | where _time &gt;= relative_time(now(), "-2m") | stats latest(ops_per_sec) as v | eval v=round(v,0)</query></search>
+        <option name="underLabel">last reading</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>PostgreSQL - last test result</title>
+      <table>
+        <search base="ar"><query>search database="postgres" | stats latest(outcome) as result latest(_time) as t by test | eval when=strftime(t, "%d %b %H:%M") | table test result when</query></search>
+        <option name="drilldown">none</option>
+        <option name="count">5</option>
+      </table>
+    </panel>
+    <panel>
+      <title>MySQL - last test result</title>
+      <table>
+        <search base="ar"><query>search database="mysql" | stats latest(outcome) as result latest(_time) as t by test | eval when=strftime(t, "%d %b %H:%M") | table test result when</query></search>
+        <option name="drilldown">none</option>
+        <option name="count">5</option>
+      </table>
+    </panel>
+    <panel>
+      <title>MongoDB - last test result</title>
+      <table>
+        <search base="ar"><query>search database="mongodb" | stats latest(outcome) as result latest(_time) as t by test | eval when=strftime(t, "%d %b %H:%M") | table test result when</query></search>
+        <option name="drilldown">none</option>
+        <option name="count">5</option>
+      </table>
+    </panel>
+    <panel>
+      <title>Sybase ASE - last test result</title>
+      <table>
+        <search base="ar"><query>search database="sybase" | stats latest(outcome) as result latest(_time) as t by test | eval when=strftime(t, "%d %b %H:%M") | table test result when</query></search>
+        <option name="drilldown">none</option>
+        <option name="count">5</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>PostgreSQL - throughput (ops/sec)</title>
+      <chart>
+        <search base="wl"><query>search database="postgres" | timechart span=30s avg(ops_per_sec) as ops_per_sec</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>MySQL - throughput (ops/sec)</title>
+      <chart>
+        <search base="wl"><query>search database="mysql" | timechart span=30s avg(ops_per_sec) as ops_per_sec</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>MongoDB - throughput (ops/sec)</title>
+      <chart>
+        <search base="wl"><query>search database="mongodb" | timechart span=30s avg(ops_per_sec) as ops_per_sec</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Sybase ASE - throughput (ops/sec)</title>
+      <chart>
+        <search base="wl"><query>search database="sybase" | timechart span=30s avg(ops_per_sec) as ops_per_sec</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="height">200</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>CPU by database (cores)</title>
+      <chart>
+        <search base="rs"><query>bin _time span=1m | stats avg(cpu_millicores) as m by _time database pod container | stats sum(m) as m by _time database | eval cores=round(m/1000,2) | timechart span=1m sum(cores) by database</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Memory by database (MiB)</title>
+      <chart>
+        <search base="rs"><query>bin _time span=1m | stats avg(memory_mib) as m by _time database pod container | stats sum(m) as m by _time database | timechart span=1m sum(m) by database</query></search>
+        <option name="charting.chart">line</option>
+        <option name="charting.chart.nullValueMode">connect</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+  </row>
+</form>

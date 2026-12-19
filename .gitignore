@@ -1,0 +1,463 @@
+# ==========================================================
+# DATABASE PLATFORM ENGINEERING
+# Repository hygiene contract
+# ==========================================================
+
+# ----------------------------------------------------------
+# Terraform
+# ----------------------------------------------------------
+
+**/.terraform/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.plan
+tfplan
+terraform.tfstate
+terraform.tfstate.backup
+*.tfvars
+*.tfvars.json
+
+# ----------------------------------------------------------
+# Secrets / credentials — never commit real values
+# ----------------------------------------------------------
+
+*.secrets.env
+shared/secrets/runtime/secrets.env
+secrets.env
+**/secrets.env
+vault.yml
+**/vault.yml
+credentials
+**/credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.kubeconfig
+id_rsa*
+id_ed25519*
+*.ppk
+
+# Real credentials moved out of tracked env files (see shared/env/newrelic.env)
+shared/env/*.local.env
+
+# Confirmed real leak this session — New Relic license key found here too
+platform/config/local.env
+
+# ----------------------------------------------------------
+# Environment files
+# ----------------------------------------------------------
+
+.env
+.env.*
+**/.env
+**/.env.*
+
+# ----------------------------------------------------------
+# Runtime / generated output — evidence, logs, state belong in artifacts,
+# not source control (see PROJECT_CHARTER's runtime/database-architect/<run-id>/
+# pattern — generated per run, not hand-maintained)
+# ----------------------------------------------------------
+
+**/runtime/*
+**/runtime/*
+!/runtime/tools/
+*.log
+logs/
+**/logs/
+evidence/
+**/evidence/runtime/
+**/evidence/logs/
+
+# ----------------------------------------------------------
+# Editor / OS artefacts
+# ----------------------------------------------------------
+
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
+*.bak
+*.orig
+*.rej
+*.retry
+*~
+*.tmp
+*.vi
+tmp/
+temp/
+recover/
+
+# ----------------------------------------------------------
+# Database engine runtime data — should never be tracked, found live in
+# mongodb/shared/runtime/mongodb/db/ in the old repo
+# ----------------------------------------------------------
+
+*.wt
+WiredTiger*
+mongod.lock
+storage.bson
+diagnostic.data/
+.mongosh/
+.mongodb/
+mongosh_repl_history
+
+# MinIO metadata — found tracked under mongodb/shared/runtime/minio/
+.minio.sys/
+
+# Backup / dump artefacts
+*.backup
+*.dump
+*.dmp
+*.trn
+*.pbm.json
+
+# Large binaries — installer media, archives. Never belongs in git history.
+*.tar
+*.tgz
+*.tar.gz
+*.dmg
+*.iso
+*.bak.tar
+*.bak.tgz
+
+# Proprietary software / installation media
+software/
+
+# ----------------------------------------------------------
+# Timestamped ad-hoc backup snapshots — the pattern that produced three
+# duplicate copies of the entire newrelic/ tree in the old repo
+# ----------------------------------------------------------
+
+backup/
+!db-platform/*/backup/
+!observability/backup/
+backup/*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9]*/
+
+# ----------------------------------------------------------
+# Node / UI
+# ----------------------------------------------------------
+
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Compiled Go UI backend
+ui/backend/database-assessment-platform
+*.exe
+*.test
+
+# ----------------------------------------------------------
+# Local container images
+# ----------------------------------------------------------
+
+images/
+runtime/images/
+
+# ----------------------------------------------------------
+# Python
+# ----------------------------------------------------------
+
+__pycache__/
+*.pyc
+*.pyo
+# --- runtime / generated, never commit ---
+*/runtime/
+**/runtime/logs/
+**/runtime/state.env
+
+# The runtime controller itself is source code and must be committed.
+!scripts/runtime/
+!scripts/runtime/manage-stack.sh
+
+# --- Terraform state and plans — NEVER commit these ---
+*.tfstate.backup
+*.plan.gz
+.terraform/
+.terraform.lock.hcl
+
+# --- real secrets ---
+*.env.local
+
+# --- node/build artifacts ---
+**/ui/backend/database-assessment-platform
+
+# --- compressed duplicates found earlier this session ---
+*.gz
+
+# scaffolding — not real content yet, exclude until it is
+**/knowledge/
+# ...except the reviewed Ask AI source list, which releases need.
+!/knowledge/
+/knowledge/*
+!/knowledge/manifest.txt
+rag/
+ui/reference/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# vendor installer media — belongs outside the repo, referenced by
+# path (sybase_media_src), never committed
+/sybase/
+
+
+
+
+
+
+
+
+# --- compressed duplicates ---
+
+# --- personal backup snapshots, wherever they land ---
+ui/frontend/reference/
+*.backup.*
+*.before_*
+*.pre-*
+*_b4_*
+*b4sropcluster
+App.REG
+*.REG
+
+# --- one-time sanitization tooling, not application source ---
+git_safety_pass.sh
+
+# --- vendor installer media — belongs outside the repo, referenced
+# by path (sybase_media_src), never committed ---
+*.local.env
+platform/env/settings.local.env
+
+
+
+
+
+
+
+platform/config/local.env
+
+# ----------------------------------------------------------
+# Environment files (added: catches named *.env files, not just dotfiles)
+# ----------------------------------------------------------
+
+*.env
+!*.env.example
+
+# Targeted secrets exclusion (replaces bare 'secrets/' so bootstrap
+# scripts and .example templates under shared/secrets/ stay trackable)
+shared/secrets/runtime/*.env
+shared/secrets/runtime/*.json
+!shared/secrets/runtime/*.example
+
+# Re-include shared/secrets/runtime/ itself (was swallowed whole by the
+# generic **/runtime/ rule above), then re-exclude just the real secret
+# files inside it, keeping the .example template trackable.
+!shared/secrets/runtime/
+shared/secrets/runtime/*.env
+shared/secrets/runtime/*.json
+!shared/secrets/runtime/*.example
+shared/state/splunk/hec-token
+# Runtime state and before-snapshots from your clusters -- never committed.
+/shared/state/
+shared/state/splunk/postgres/otel-password
+ui/backend/data/settings.json
+# Local development / legacy tooling
+/tools/*
+!/tools/check_*.sh
+!/tools/check_*.py
+!/tools/aws/
+/tools/aws/*
+!/tools/aws/check_*.sh
+!/tools/aws/s3/
+/tools/aws/s3/*
+!/tools/aws/s3/check_s3_versions.sh
+!/tools/azure/
+/tools/azure/*
+!/tools/azure/pause.sh
+!/tools/azure/resume.sh
+!/tools/gcp/
+/tools/gcp/*
+!/tools/gcp/pause.sh
+!/tools/gcp/resume.sh
+# Reviewed support scripts and SQL examples (Ask AI knowledge sources).
+!/tools/support/
+._*
+.DS_Store
+._*
+.DS_Store
+*.bak
+*.bak[0-9]*
+*.bak.*
+*.bak-*
+*.orig
+*.bak
+*.bak[0-9]*
+*.bak.*
+*.bak-*
+*.orig
+
+# Required platform defaults (no secrets) -- must ship with the repository.
+!shared/env/platform.env
+
+
+# Bundled runtime tools ship whole (e.g. YCSB for the MongoDB workload).
+!/runtime/tools/**
+
+# Secrets -- always ignored (keep LAST)
+# Private backup tool -- never committed.
+/tools/secure.sh
+# SAP jConnect: copied at build time from your own SAP installation -- never committed.
+**/jconn*.jar
+*.lic
+*.local.env
+*.env.local
+shared/secrets/runtime/*.env
+shared/secrets/runtime/*.json
+shared/secrets/runtime/*.lic
+!shared/secrets/runtime/*.example
+
+# V1 fix 2026-10-07: live Kubernetes Secret with real values -- keep out of git
+db-platform/postgres/manifests/security/newrelic-monitor-secret.yaml
+
+# demo host (demo_host.sh): Terraform state and variables stay local
+platform/demo-host/*/terraform.tfstate*
+platform/demo-host/*/.terraform/
+platform/demo-host/*/demo.auto.tfvars.json
+platform/demo-host/*/main.tf.*.orig
+/.gitkeep
+PLATFORM_SETUP_LOG.txt
+setup/bin/
+/bin/
+
+# personal notes and documents -- never packaged
+ai/doc/
+
+# Terraform state location of one cloud account -- generated, never shipped
+**/backend_override.tf
+
+# Personal download folder: patch scripts, documents, installers -- never committed
+/patch_scripts/
+_to_delete/
+
+# --- Repo check 2026-11-12 ---------------------------------
+# scripts/runtime/ is source (the runtime controller); **/runtime/* above
+# would hide any new file there.
+!/scripts/runtime/*
+# Backup copies named with a hyphen (".before_" is covered above).
+*.before-*
+# Local copies of the compiled Go backend (e.g. *.cloud-audit.new).
+/ui/backend/database-assessment-platform.*
+# Personal working material -- never committed (patch_scripts/ is above).
+/docs/demos/
+/backups/
+/apply_*.py
+/runshore_accordion_patch/
+/tools/check_*_rsource.sh
+/tools/check_cli.sh
+
+# --- Repo check 2026-11-12 (2) ------------------------------
+# Personal notes, documents and one-off tools at the repo root -- never committed.
+/README.txt
+/README-INSTALL.txt
+/README-RunShore-visual-update.txt
+/README_Kubernetes_Log_Evidence_Book.txt
+/PROMPT.README
+/EXPLAIN_COMMANDS
+/*.docx
+/*.zip
+/chk-google.sh
+/build_kubernetes_log_book.*
+/CLaude_outputs/
+# Dated archive copies (e.g. archive/seed_20261112.sh) keep old literals -- local only.
+**/archive/*_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].*
+
+# >>> linux-k3s: tools/ and knowledge are part of the source of truth >>>
+# (the VM repo is the source of truth; these were ignored on the Mac)
+!/tools/
+!/tools/**
+!/knowledge/
+!/knowledge/**
+!docs/reference/knowledge/
+!docs/reference/knowledge/**
+# still never tracked inside them
+/tools/secure.sh
+/tools/archive*
+**/_refactor_backups/
+**/node_modules/
+**/.venv/
+**/runtime/
+**/logs/
+**/__pycache__/
+*.log
+*.pyc
+.DS_Store
+*.bak*
+# <<< linux-k3s <<<
+
+# Local New Relic dashboard exports contain account-specific metadata
+/observability/newrelic/dashboards/reference/
+
+# Local AI-generated working files
+/Claude outputs/
+
+# >>> local credentials (per environment, made by the client-app setup scripts) - never tracked >>>
+# Must stay LAST: the '!/tools/**' block above would otherwise re-include these.
+/apps/django/application/.env
+/apps/idurar/application/backend/.env
+/apps/wordpress/application/wp-config.php
+# <<< local credentials <<<
+
+# RunShore 2: this machine's users, paths and addresses (local/machines.env)
+/local/
+
+# RunShore 2: IDURAR's frontend settings (VITE_* URLs, no secrets) stay tracked, as under tools/client-apps.
+!/apps/idurar/application/frontend/.env
+!/apps/idurar/application/frontend/temp.env
+
+# >>> RunShore 2: apps/ is tracked as a whole (as tools/client-apps was) >>>
+!/apps/
+!/apps/**
+# still never tracked inside it
+**/node_modules/
+**/.venv/
+**/venv/
+**/runtime/
+**/logs/
+**/__pycache__/
+*.log
+*.pyc
+.DS_Store
+*.bak*
+# local credentials made by the app setup scripts -- after '!/apps/**' so they stay ignored
+/apps/django/application/.env
+/apps/idurar/application/backend/.env
+/apps/wordpress/application/wp-config.php
+# <<< RunShore 2: apps/ <<<
+
+# setup.sh and macos_lima.sh source this; it holds version pins, not secrets
+!scripts/install/versions.env
+
+# Audience videos (55 MB) are kept out of git; see docs/audience/assets/README.md
+docs/audience/assets/videos/

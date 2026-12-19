@@ -1,0 +1,411 @@
+{
+ "database": "mysql",
+ "name": "MySQL (Percona XtraDB Cluster)",
+ "categories": {
+  "A": "Workload throughput",
+  "B": "Query performance",
+  "C": "Database health",
+  "D": "Infrastructure resources",
+  "E": "Storage and database activity"
+ },
+ "workload_tool": "sysbench oltp_read_write",
+ "throughput_metric": "tps",
+ "metrics": [
+  {
+   "id": "tps",
+   "category": "A",
+   "label": "Transactions per second",
+   "unit": "tx/s",
+   "kind": "workload",
+   "field": "ops_per_sec",
+   "combine_nodes": "value",
+   "source": "sysbench (workload's own output)",
+   "method": "sysbench progress line, every 10 s"
+  },
+  {
+   "id": "qps",
+   "category": "A",
+   "label": "Queries per second (sent by sysbench)",
+   "unit": "queries/s",
+   "kind": "workload",
+   "field": "qps",
+   "combine_nodes": "value",
+   "source": "sysbench",
+   "method": "sysbench progress line"
+  },
+  {
+   "id": "reads_per_sec",
+   "category": "A",
+   "label": "Read queries per second (sysbench)",
+   "unit": "queries/s",
+   "kind": "workload",
+   "field": "reads_per_sec",
+   "combine_nodes": "value",
+   "source": "sysbench",
+   "method": "sysbench r/w/o split"
+  },
+  {
+   "id": "writes_per_sec",
+   "category": "A",
+   "label": "Write queries per second (sysbench)",
+   "unit": "queries/s",
+   "kind": "workload",
+   "field": "writes_per_sec",
+   "combine_nodes": "value",
+   "source": "sysbench",
+   "method": "sysbench r/w/o split"
+  },
+  {
+   "id": "questions_per_sec",
+   "category": "A",
+   "label": "Statements per second (server side, all nodes)",
+   "unit": "statements/s",
+   "kind": "dbstats",
+   "field": "questions_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Questions",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "select_per_sec",
+   "category": "A",
+   "label": "SELECT per second",
+   "unit": "statements/s",
+   "kind": "dbstats",
+   "field": "com_select_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Com_select",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "insert_per_sec",
+   "category": "A",
+   "label": "INSERT per second",
+   "unit": "statements/s",
+   "kind": "dbstats",
+   "field": "com_insert_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Com_insert",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "update_per_sec",
+   "category": "A",
+   "label": "UPDATE per second",
+   "unit": "statements/s",
+   "kind": "dbstats",
+   "field": "com_update_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Com_update",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "delete_per_sec",
+   "category": "A",
+   "label": "DELETE per second",
+   "unit": "statements/s",
+   "kind": "dbstats",
+   "field": "com_delete_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Com_delete",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "latency_p95_ms",
+   "category": "B",
+   "label": "Transaction latency, 95th percentile",
+   "unit": "ms",
+   "kind": "workload",
+   "field": "latency_ms",
+   "combine_nodes": "value",
+   "source": "sysbench",
+   "method": "sysbench 'lat (ms,95%)' per 10 s interval"
+  },
+  {
+   "id": "slow_queries_per_sec",
+   "category": "B",
+   "label": "Slow queries per second",
+   "unit": "queries/s",
+   "kind": "dbstats",
+   "field": "slow_queries_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Slow_queries",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "workload_errors_per_sec",
+   "category": "C",
+   "label": "Workload errors per second",
+   "unit": "errors/s",
+   "kind": "workload",
+   "field": "errors",
+   "combine_nodes": "value",
+   "source": "sysbench",
+   "method": "sysbench 'err/s'"
+  },
+  {
+   "id": "reconnects_per_sec",
+   "category": "C",
+   "label": "Workload reconnects per second",
+   "unit": "reconnects/s",
+   "kind": "workload",
+   "field": "reconnects_per_sec",
+   "combine_nodes": "value",
+   "source": "sysbench",
+   "method": "sysbench 'reconn/s'"
+  },
+  {
+   "id": "threads_connected",
+   "category": "C",
+   "label": "Threads connected (all nodes)",
+   "unit": "connections",
+   "kind": "dbstats",
+   "field": "threads_connected",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Threads_connected",
+   "method": "gauge, summed over the nodes"
+  },
+  {
+   "id": "threads_running",
+   "category": "C",
+   "label": "Threads running (all nodes)",
+   "unit": "threads",
+   "kind": "dbstats",
+   "field": "threads_running",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Threads_running",
+   "method": "gauge, summed over the nodes"
+  },
+  {
+   "id": "aborted_connects_per_sec",
+   "category": "C",
+   "label": "Aborted connection attempts per second",
+   "unit": "attempts/s",
+   "kind": "dbstats",
+   "field": "aborted_connects_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Aborted_connects",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "buffer_pool_hit_pct",
+   "category": "C",
+   "label": "InnoDB buffer pool hit ratio",
+   "unit": "%",
+   "kind": "dbstats",
+   "field": "buffer_pool_hit_pct",
+   "combine_nodes": "avg",
+   "source": "InnoDB_buffer_pool_read_requests / reads",
+   "method": "1 - reads/read_requests per node, averaged over the nodes"
+  },
+  {
+   "id": "row_lock_waits_per_sec",
+   "category": "C",
+   "label": "InnoDB row lock waits per second",
+   "unit": "waits/s",
+   "kind": "dbstats",
+   "field": "innodb_row_lock_waits_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_row_lock_waits",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "log_waits_per_sec",
+   "category": "C",
+   "label": "InnoDB log waits per second",
+   "unit": "waits/s",
+   "kind": "dbstats",
+   "field": "innodb_log_waits_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_log_waits",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "cluster_size",
+   "category": "C",
+   "label": "Galera cluster size (lowest seen)",
+   "unit": "nodes",
+   "kind": "dbstats",
+   "field": "wsrep_cluster_size",
+   "combine_nodes": "min",
+   "source": "SHOW GLOBAL STATUS wsrep_cluster_size",
+   "method": "lowest value reported by any node"
+  },
+  {
+   "id": "flow_control_paused",
+   "category": "C",
+   "label": "Galera flow control paused (highest node)",
+   "unit": "fraction",
+   "kind": "dbstats",
+   "field": "wsrep_flow_control_paused",
+   "combine_nodes": "max",
+   "source": "SHOW GLOBAL STATUS wsrep_flow_control_paused",
+   "method": "fraction of time replication paused writes, highest node"
+  },
+  {
+   "id": "rows_read_per_sec",
+   "category": "E",
+   "label": "InnoDB rows read per second",
+   "unit": "rows/s",
+   "kind": "dbstats",
+   "field": "innodb_rows_read_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_rows_read",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "rows_written_per_sec",
+   "category": "E",
+   "label": "InnoDB rows inserted per second",
+   "unit": "rows/s",
+   "kind": "dbstats",
+   "field": "innodb_rows_inserted_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_rows_inserted",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "rows_updated_per_sec",
+   "category": "E",
+   "label": "InnoDB rows updated per second",
+   "unit": "rows/s",
+   "kind": "dbstats",
+   "field": "innodb_rows_updated_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_rows_updated",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "data_read_bytes_per_sec",
+   "category": "E",
+   "label": "InnoDB data read",
+   "unit": "MiB/s",
+   "kind": "dbstats",
+   "field": "innodb_data_read_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_data_read",
+   "method": "bytes per second, summed over the nodes",
+   "scale": 9.5367431640625e-07
+  },
+  {
+   "id": "data_written_bytes_per_sec",
+   "category": "E",
+   "label": "InnoDB data written",
+   "unit": "MiB/s",
+   "kind": "dbstats",
+   "field": "innodb_data_written_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_data_written",
+   "method": "bytes per second, summed over the nodes",
+   "scale": 9.5367431640625e-07
+  },
+  {
+   "id": "disk_reads_per_sec",
+   "category": "E",
+   "label": "Buffer pool reads from disk per second",
+   "unit": "reads/s",
+   "kind": "dbstats",
+   "field": "innodb_buffer_pool_reads_per_sec",
+   "combine_nodes": "sum",
+   "source": "SHOW GLOBAL STATUS Innodb_buffer_pool_reads",
+   "method": "change per second, summed over the nodes"
+  },
+  {
+   "id": "db_cpu_cores",
+   "category": "D",
+   "label": "Database CPU (all nodes)",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "CPU per container, summed over the database pods",
+   "scale": 0.001,
+   "containers": [
+    "pxc"
+   ]
+  },
+  {
+   "id": "db_memory_mib",
+   "category": "D",
+   "label": "Database memory (all nodes)",
+   "unit": "MiB",
+   "kind": "resources",
+   "field": "memory_mib",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "memory per container, summed over the database pods",
+   "containers": [
+    "pxc"
+   ]
+  },
+  {
+   "id": "db_cpu_cores_per_pod_max",
+   "category": "D",
+   "label": "Busiest database pod CPU",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "max",
+   "source": "kubectl top (metrics server)",
+   "method": "highest single database container",
+   "scale": 0.001,
+   "containers": [
+    "pxc"
+   ]
+  },
+  {
+   "id": "workload_cpu_cores",
+   "category": "D",
+   "label": "Workload generator CPU",
+   "unit": "cores",
+   "kind": "resources",
+   "field": "cpu_millicores",
+   "combine_nodes": "sum",
+   "source": "kubectl top (metrics server)",
+   "method": "the load generator's own container (not the database)",
+   "scale": 0.001,
+   "containers": [
+    "sysbench"
+   ]
+  }
+ ],
+ "not_collected": [
+  {
+   "item": "p99 latency",
+   "category": "B",
+   "reason": "sysbench here reports only the 95th percentile (no --percentile=99)"
+  },
+  {
+   "item": "Average query latency",
+   "category": "B",
+   "reason": "sysbench reports a percentile, not an average; PMM's statement-latency query is not read yet"
+  },
+  {
+   "item": "Query Analytics findings / bottleneck queries",
+   "category": "B",
+   "reason": "PMM Query Analytics is not read by RunShore yet"
+  },
+  {
+   "item": "Maximum connections and % used",
+   "category": "C",
+   "reason": "max_connections (a server variable) is not collected yet"
+  },
+  {
+   "item": "Temporary tables on disk",
+   "category": "C",
+   "reason": "Created_tmp_disk_tables is not collected yet"
+  },
+  {
+   "item": "Database error log entries",
+   "category": "C",
+   "reason": "error-log lines go to Splunk (mysql:pxc), not to the sampler"
+  },
+  {
+   "item": "Return to a baseline after the workload",
+   "category": "F",
+   "reason": "the sampler stops with the workload, so nothing is measured afterwards"
+  }
+ ],
+ "about": "Metric map for the Workload Report (dbplat-workload-report). Each metric names the sampler kind and field it reads, how nodes are combined, its unit and source. not_collected lists what the report cannot show yet, and why."
+}

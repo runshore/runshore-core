@@ -1,0 +1,1 @@
+kubectl exec -n mongodb mongodb-psmdb-db-rs0-0 --   mongosh   --host localhost   --username databaseAdmin   --password '1I2aXfC0kBzPTFfPJ'   --authenticationDatabase admin   --quiet   --eval 'db.getSiblingDB("assessmentdb").load_test.countDocuments()'

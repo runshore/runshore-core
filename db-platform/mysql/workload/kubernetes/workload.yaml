@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mysql-sysbench-workload
+  namespace: mysql
+  labels:
+    app: mysql-sysbench-workload
+spec:
+  # dbplat-mysql-workload-live: sysbench runs until STOP and reports every 10 s
+  # dbplat-workload-failover: --mysql-ignore-errors=all keeps sysbench running and
+  # reconnecting through pxc-db-haproxy while a failover moves the writer
+  restartPolicy: Always
+  containers:
+    - name: sysbench
+      image: europe-west2-docker.pkg.dev/database-assessment-platform/database-platform/mysql-sysbench-workload:1.0.20
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: MYSQL_HOST
+          value: pxc-db-haproxy
+        - name: MYSQL_PORT
+          value: "3306"
+        - name: MYSQL_USER
+          value: root
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: pxc-db-secrets
+              key: root
+        - name: MYSQL_DATABASE
+          value: assessmentdb
+      command:
+        - /bin/sh
+        - -c
+      args:
+        - |
+          set -eu
+          echo "[INFO] Cleaning up any existing sysbench tables (idempotent restart safety)..."
+          sysbench oltp_read_write \
+            --db-driver=mysql \
+            --mysql-host="${MYSQL_HOST}" \
+            --mysql-port="${MYSQL_PORT}" \
+            --mysql-user="${MYSQL_USER}" \
+            --mysql-password="${MYSQL_PASSWORD}" \
+            --mysql-db="${MYSQL_DATABASE}" \
+            --tables=4 \
+            --table-size=10000 \
+            cleanup || true
+          echo "[INFO] Preparing sysbench dataset..."
+          sysbench oltp_read_write \
+            --db-driver=mysql \
+            --mysql-host="${MYSQL_HOST}" \
+            --mysql-port="${MYSQL_PORT}" \
+            --mysql-user="${MYSQL_USER}" \
+            --mysql-password="${MYSQL_PASSWORD}" \
+            --mysql-db="${MYSQL_DATABASE}" \
+            --tables=4 \
+            --table-size=10000 \
+            prepare
+          echo "[OK] Sysbench dataset prepared"
+          exec sysbench oltp_read_write \
+            --db-driver=mysql \
+            --mysql-host="${MYSQL_HOST}" \
+            --mysql-port="${MYSQL_PORT}" \
+            --mysql-user="${MYSQL_USER}" \
+            --mysql-password="${MYSQL_PASSWORD}" \
+            --mysql-db="${MYSQL_DATABASE}" \
+            --tables=4 \
+            --table-size=10000 \
+            --threads=4 \
+            --time=0 \
+            --mysql-ignore-errors=all \
+            --report-interval=10 \
+            run

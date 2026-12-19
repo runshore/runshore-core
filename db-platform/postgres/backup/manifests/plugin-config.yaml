@@ -1,0 +1,20 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+
+metadata:
+  name: platform-postgres
+  namespace: postgres
+
+spec:
+
+  plugins:
+
+  - name: barman-cloud.cloudnative-pg.io
+
+    enabled: true
+
+    isWALArchiver: true
+
+    parameters:
+
+      barmanObjectName: postgres-backup-store

@@ -1,0 +1,5 @@
+# SAP jConnect is obtained from the user's licensed ASE installation.
+lib/jconn42.jar
+
+# Maven build output.
+application/target/

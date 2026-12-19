@@ -1,0 +1,224 @@
+{
+ "name": "Workload - MySQL",
+ "database": "mysql",
+ "label": "MySQL",
+ "up": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
+ "description": "Same layout for every database (dbplat-workload-dashboards). Built by observability/newrelic/dashboards/build_workload_dashboards.py.",
+ "pages": [
+  {
+   "name": "Workload",
+   "widgets": [
+    {
+     "title": "Ops/sec now",
+     "viz": "viz.billboard",
+     "column": 1,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.queriesPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(`query.queriesPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.questionsPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(`query.questionsPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Latency now (ms)",
+     "viz": "viz.billboard",
+     "column": 3,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": []
+    },
+    {
+     "title": "Errors/sec now",
+     "viz": "viz.billboard",
+     "column": 5,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_errors_per_sec`) AS `errors_per_sec` FROM (SELECT average(`net.abortedClientsPerSecond`) + average(`net.abortedConnectsPerSecond`) AS `_errors_per_sec` FROM MysqlSample FACET entityName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(`net.abortedClientsPerSecond`) + average(`net.abortedConnectsPerSecond`) AS `errors_per_sec` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections now",
+     "viz": "viz.billboard",
+     "column": 7,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_connections`) AS `connections` FROM (SELECT average(`net.threadsConnected`) AS `_connections` FROM MysqlSample FACET entityName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(`net.threadsConnected`) AS `connections` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU now (cores)",
+     "viz": "viz.billboard",
+     "column": 9,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName, containerName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM K8sContainerSample WHERE namespaceName = 'mysql' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' FACET name LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory now (GiB)",
+     "viz": "viz.billboard",
+     "column": 11,
+     "row": 1,
+     "width": 2,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_gib`) AS `gib` FROM (SELECT average(memoryWorkingSetBytes) / 1073741824 AS `_gib` FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName, containerName LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(memoryWorkingSetBytes) / 1073741824 AS `gib` FROM K8sContainerSample WHERE namespaceName = 'mysql' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_gib`) AS `gib` FROM (SELECT average(memoryUsageBytes) / 1073741824 AS `_gib` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' FACET name LIMIT MAX) SINCE 5 minutes ago",
+       "probe": "SELECT average(memoryUsageBytes) / 1073741824 AS `gib` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Throughput (ops/sec)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 4,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.queriesPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`query.queriesPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_ops_per_sec`) AS `ops_per_sec` FROM (SELECT average(`query.questionsPerSecond`) AS `_ops_per_sec` FROM MysqlSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`query.questionsPerSecond`) AS `ops_per_sec` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Latency (ms)",
+     "viz": "viz.line",
+     "column": 5,
+     "row": 4,
+     "width": 4,
+     "height": 3,
+     "candidates": []
+    },
+    {
+     "title": "Reads and writes per second (all nodes)",
+     "viz": "viz.line",
+     "column": 9,
+     "row": 4,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_reads`) AS `reads`, sum(`_writes`) AS `writes` FROM (SELECT average(`query.comSelectPerSecond`) AS `_reads`, average(`query.comInsertPerSecond`) + average(`query.comUpdatePerSecond`) + average(`query.comDeletePerSecond`) AS `_writes` FROM MysqlSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`query.comSelectPerSecond`) AS `reads`, average(`query.comInsertPerSecond`) + average(`query.comUpdatePerSecond`) + average(`query.comDeletePerSecond`) AS `writes` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "CPU by pod (cores)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 7,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET podName TIMESERIES 1 minute",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM K8sContainerSample WHERE namespaceName = 'mysql' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' FACET name TIMESERIES 1 minute LIMIT MAX) FACET name TIMESERIES 1 minute",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Memory by pod (MiB)",
+     "viz": "viz.line",
+     "column": 5,
+     "row": 7,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_mib`) AS `mib` FROM (SELECT average(memoryWorkingSetBytes) / 1048576 AS `_mib` FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET podName TIMESERIES 1 minute",
+       "probe": "SELECT average(memoryWorkingSetBytes) / 1048576 AS `mib` FROM K8sContainerSample WHERE namespaceName = 'mysql' SINCE 1 day ago"
+      },
+      {
+       "nrql": "SELECT sum(`_mib`) AS `mib` FROM (SELECT average(memoryUsageBytes) / 1048576 AS `_mib` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' FACET name TIMESERIES 1 minute LIMIT MAX) FACET name TIMESERIES 1 minute",
+       "probe": "SELECT average(memoryUsageBytes) / 1048576 AS `mib` FROM ContainerSample WHERE name LIKE 'mysql-assessment%' SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Connections over time",
+     "viz": "viz.line",
+     "column": 9,
+     "row": 7,
+     "width": 4,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_connections`) AS `connections` FROM (SELECT average(`net.threadsConnected`) AS `_connections` FROM MysqlSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`net.threadsConnected`) AS `connections` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Cache hit (%)",
+     "viz": "viz.line",
+     "column": 1,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT 100 - 100 * average(`db.innodb.bufferPoolReadsPerSecond`) / average(`db.innodb.bufferPoolReadRequestsPerSecond`) AS `cache_hit_pct` FROM MysqlSample TIMESERIES 1 minute",
+       "probe": "SELECT 100 - 100 * average(`db.innodb.bufferPoolReadsPerSecond`) / average(`db.innodb.bufferPoolReadRequestsPerSecond`) AS `cache_hit_pct` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    },
+    {
+     "title": "Slow queries",
+     "viz": "viz.line",
+     "column": 7,
+     "row": 10,
+     "width": 6,
+     "height": 3,
+     "candidates": [
+      {
+       "nrql": "SELECT sum(`_slow_per_sec`) AS `slow_per_sec` FROM (SELECT average(`query.slowQueriesPerSecond`) AS `_slow_per_sec` FROM MysqlSample FACET entityName TIMESERIES 1 minute LIMIT MAX) TIMESERIES 1 minute",
+       "probe": "SELECT average(`query.slowQueriesPerSecond`) AS `slow_per_sec` FROM MysqlSample SINCE 1 day ago"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+integrations:
+  - name: nri-mysql
+    interval: 15s
+
+    env:
+      HOSTNAME: mysql-assessment
+      PORT: 3306
+      USERNAME: newrelic
+      PASSWORD: NewRelicPass123

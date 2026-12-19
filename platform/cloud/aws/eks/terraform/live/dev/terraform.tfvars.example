@@ -1,0 +1,13 @@
+region               = "eu-west-2"
+environment          = "dev"
+project_name         = "database-assessment-platform"
+cluster_name         = "database-assessment-platform-eks"
+vpc_name             = "database-assessment-platform-vpc"
+vpc_cidr             = "10.0.0.0/16"
+public_subnet_cidrs  = ["10.0.1.0/24", "10.0.2.0/24"]
+kubernetes_version   = null
+node_count           = 3
+node_min_count       = 1
+node_max_count       = 3
+node_instance_type   = "m6i.xlarge"
+node_disk_size       = 30

@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -Eeo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+BACKEND="${ROOT}/ui/backend"
+PLATFORM="${BACKEND}/platform"
+
+echo "======================================================"
+echo "Platform package cleanup"
+echo "======================================================"
+
+[[ -d "${PLATFORM}" ]] || {
+    echo "platform directory not found"
+    exit 1
+}
+
+echo
+echo "Current platform files"
+find "${PLATFORM}" -maxdepth 1 -type f | sort
+
+echo
+
+#
+# Remove obsolete split file
+#
+
+if [[ -f "${PLATFORM}/platform_part2.go" ]]; then
+    echo "Removing platform_part2.go"
+    git rm -f "${PLATFORM}/platform_part2.go"
+fi
+
+#
+# Remove unused directories if empty
+#
+
+for dir in cloud kubernetes
+do
+    if [[ -d "${PLATFORM}/${dir}" ]]; then
+
+        if [[ -z "$(find "${PLATFORM}/${dir}" -mindepth 1 -print -quit)" ]]; then
+            echo "Removing empty directory ${dir}"
+            rmdir "${PLATFORM}/${dir}"
+        else
+            echo "Keeping ${dir} (contains files)"
+        fi
+    fi
+done
+
+echo
+echo "Verifying expected files..."
+echo
+
+required=(
+    cloud_provider.go
+    database_name.go
+    docker_inspect.go
+    execution_plan.go
+    kubernetes_checks.go
+    kubernetes_secret.go
+    live_database.go
+    platform.go
+)
+
+failed=0
+
+for file in "${required[@]}"
+do
+    if [[ -f "${PLATFORM}/${file}" ]]; then
+        printf "  [OK] %s\n" "$file"
+    else
+        printf "  [MISSING] %s\n" "$file"
+        failed=1
+    fi
+done
+
+echo
+echo "Final layout"
+echo "--------------------------------------"
+
+find "${PLATFORM}" -maxdepth 1 \
+    \( -name "*.go" -o -type d \) \
+    | sort
+
+echo "--------------------------------------"
+
+if [[ $failed -ne 0 ]]; then
+    echo
+    echo "Validation failed."
+    exit 1
+fi
+
+echo
+echo "Running gofmt..."
+
+find "${PLATFORM}" -name "*.go" -print0 | xargs -0 gofmt -w
+
+echo
+echo "Running build..."
+
+(
+    cd "${BACKEND}"
+    go build ./...
+)
+
+echo
+echo "SUCCESS"

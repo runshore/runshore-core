@@ -1,0 +1,55 @@
+crVersion: 1.23.0
+updateStrategy: SmartUpdate
+
+unsafeFlags:
+  tls: false
+  replsetSize: false
+
+image:
+  repository: percona/percona-server-mongodb
+  tag: 8.0.19-7
+  imagePullPolicy: Always
+
+pmm:
+  enabled: false
+
+replsets:
+  rs0:
+    name: rs0
+    size: 3
+
+    configuration: |
+      security:
+        enableEncryption: false
+      # runshore-fcv-safe-profiling: no profiler at first start. deploy_cluster.sh STEP 11 adds
+      # manifests/values-profiling.yaml once every member has its FCV document. A profiler write
+      # before FCV exists (admin.system.profile) makes mongod abort on restart: fassert 40652.
+
+    affinity:
+      antiAffinityTopologyKey: "none"
+
+    resources:
+      requests:
+        cpu: "300m"
+        memory: "1Gi"
+      limits:
+        cpu: "600m"
+        memory: "1Gi"
+
+    volumeSpec:
+      pvc:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 20Gi
+
+sharding:
+  enabled: false
+
+backup:
+  enabled: true
+
+  pitr:
+    enabled: true
+    oplogSpanMin: 1

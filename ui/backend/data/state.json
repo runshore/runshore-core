@@ -1,0 +1,14 @@
+{
+  "environment": "local",
+  "target": "docker",
+  "database": "mysql",
+  "observability": "newrelic",
+
+  "database_status": "unknown",
+  "observability_status": "unknown",
+
+  "assessment": "customer-order-pitr",
+  "assessment_status": "idle",
+
+  "running_containers": []
+}

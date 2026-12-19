@@ -1,0 +1,655 @@
+{
+ "uid": "dbplat-platform-overview",
+ "title": "Platform Overview",
+ "tags": [
+  "dbplat",
+  "dbplat-overview"
+ ],
+ "description": "Same one-screen summary in New Relic, PMM and Splunk (dbplat-platform-overview). Built by observability/pmm/dashboards/build_platform_overview.py.",
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "refresh": "",
+ "editable": true,
+ "time": {
+  "from": "now-30m",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "PostgreSQL - ops/sec now",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(pg_stat_database_xact_commit{node_name=~\".*\"}[$__rate_interval])) + sum(rate(pg_stat_database_xact_rollback{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "timeseries",
+   "title": "PostgreSQL - throughput (ops/sec)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 6,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "hidden",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(pg_stat_database_xact_commit{node_name=~\".*\"}[$__rate_interval])) + sum(rate(pg_stat_database_xact_rollback{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "PostgreSQL - last test result",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "PASS",
+         "color": "green"
+        },
+        "0": {
+         "text": "FAIL",
+         "color": "red"
+        }
+       }
+      }
+     ],
+     "noValue": "no runs yet"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "last_over_time(dbplat_test_run_result{database=\"postgres\"}[30d])",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}}",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "MySQL - ops/sec now",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mysql_global_status_questions{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "MySQL - throughput (ops/sec)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 8,
+    "w": 6,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "hidden",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mysql_global_status_questions{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "MySQL - last test result",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "PASS",
+         "color": "green"
+        },
+        "0": {
+         "text": "FAIL",
+         "color": "red"
+        }
+       }
+      }
+     ],
+     "noValue": "no runs yet"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "last_over_time(dbplat_test_run_result{database=\"mysql\"}[30d])",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}}",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "MongoDB - ops/sec now",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_op_counters_total{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    },
+    {
+     "expr": "sum(rate(mongodb_ss_opcounters{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "MongoDB - throughput (ops/sec)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 6,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "hidden",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_op_counters_total{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    },
+    {
+     "expr": "sum(rate(mongodb_ss_opcounters{node_name=~\".*\"}[$__rate_interval]))",
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "ops/sec"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "stat",
+   "title": "MongoDB - last test result",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "PASS",
+         "color": "green"
+        },
+        "0": {
+         "text": "FAIL",
+         "color": "red"
+        }
+       }
+      }
+     ],
+     "noValue": "no runs yet"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "last_over_time(dbplat_test_run_result{database=\"mongodb\"}[30d])",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}}",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "text",
+   "title": "Sybase ASE - ops/sec now",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Not monitored by PMM.** Sybase ASE is in New Relic and Splunk."
+   }
+  },
+  {
+   "id": 11,
+   "type": "text",
+   "title": "Sybase ASE - throughput (ops/sec)",
+   "gridPos": {
+    "x": 18,
+    "y": 8,
+    "w": 6,
+    "h": 7
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Not monitored by PMM.** Sybase ASE is in New Relic and Splunk."
+   }
+  },
+  {
+   "id": 12,
+   "type": "stat",
+   "title": "Sybase ASE - last test result",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 4,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "PASS",
+         "color": "green"
+        },
+        "0": {
+         "text": "FAIL",
+         "color": "red"
+        }
+       }
+      }
+     ],
+     "noValue": "no runs yet"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "last_over_time(dbplat_test_run_result{database=\"sybase\"}[30d])",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}}",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "type": "timeseries",
+   "title": "CPU by node (cores)",
+   "description": "PMM sees whole nodes on Kubernetes, not single databases.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (node_name) (rate(node_cpu_seconds_total{node_name=~\".*\",mode!=\"idle\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{node_name}}"
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "type": "timeseries",
+   "title": "Memory by node (MiB)",
+   "description": "PMM sees whole nodes on Kubernetes, not single databases.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decmbytes",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (node_name) (node_memory_MemTotal_bytes{node_name=~\".*\"} - node_memory_MemAvailable_bytes{node_name=~\".*\"}) / 1048576",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{node_name}}"
+    }
+   ]
+  }
+ ]
+}

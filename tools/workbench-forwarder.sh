@@ -1,0 +1,1 @@
+kubectl -n mysql get secret pxc-db-secrets -o jsonpath='{.data.root}' | base64 -d | pbcopy && echo "root password copied to clipboard (not shown)" && kubectl -n mysql port-forward svc/pxc-db-haproxy 3307:3306

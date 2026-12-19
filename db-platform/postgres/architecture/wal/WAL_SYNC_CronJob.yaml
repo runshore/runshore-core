@@ -1,0 +1,52 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-wal-sync
+  namespace: postgres
+spec:
+  schedule: "*/5 * * * *"
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: wal-sync
+            image: amazon/aws-cli:latest
+
+            command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Checking WAL directory..."
+              ls -l /bitnami/postgresql/wal_archive
+
+              echo "Syncing WAL to S3..."
+              aws s3 sync /bitnami/postgresql/wal_archive/ \
+              s3://YOUR-BACKUP-BUCKET-NAME/wal/ \
+              --exclude "*" --include "0000*"
+
+              echo "Done."
+
+            env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-creds
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-creds
+                  key: AWS_SECRET_ACCESS_KEY
+
+            volumeMounts:
+            - name: wal-volume
+              mountPath: /bitnami/postgresql
+
+          volumes:
+          - name: wal-volume
+            persistentVolumeClaim:
+              claimName: data-postgres-postgresql-primary-0

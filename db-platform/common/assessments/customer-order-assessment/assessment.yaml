@@ -1,0 +1,70 @@
+name: customer-order-assessment
+
+version: 1
+
+description: Customer Order Recovery Assessment
+
+supported_platforms:
+  - sybase
+  - mysql
+  - postgres
+
+supported_environments:
+  - utm
+  - ec2
+  - eks
+
+dataset_sizes:
+  - small
+  - medium
+  - large
+
+failure_modes:
+  - logical
+  - catastrophic
+
+phases:
+  - deploy
+  - schema
+  - seed
+  - oltp_workload
+  - reporting_workload
+  - backup
+  - pitr_marker
+  - post_pitr
+  - logical_failure
+  - restore
+  - validation
+  - evidence
+  - destroy
+
+success_criteria:
+  - backup_successful
+  - restore_successful
+  - pitr_successful
+  - validation_successful
+
+artifacts:
+  schema: schema.sql
+  seed: seed.sql
+  oltp_workload: oltp_workload.sql
+  reporting_workload: reporting_workload.sql
+  pitr_marker: pitr_marker.sql
+  post_pitr: post_pitr.sql
+  logical_failure: logical_failure.sql
+  validation: validation.sql
+  cleanup: cleanup.sql
+ id: customer-order-assessment
+name: Customer Order Assessment
+
+sql:
+  schema: schema.sql
+  seed: seed.sql
+  workload: oltp_workload.sql
+  marker: pitr_marker.sql
+  post_pitr: post_pitr.sql
+  failure: logical_failure.sql
+  validation: validation.sql
+  evidence: evidence.sql
+  baseline: evidence_baseline.sql
+  cleanup: cleanup.sql

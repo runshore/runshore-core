@@ -1,0 +1,458 @@
+{
+ "uid": "dbplat-assessment-mongodb",
+ "title": "Assessment - MongoDB",
+ "tags": [
+  "dbplat",
+  "dbplat-assessment"
+ ],
+ "description": "Every test check with its test ID and platform version (dbplat-assessment-dashboards). Built by observability/pmm/dashboards/build_assessment_dashboards.py.",
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "refresh": "1m",
+ "editable": true,
+ "time": {
+  "from": "now-30d",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "Last result (per test)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "PASS",
+         "color": "green"
+        },
+        "0": {
+         "text": "FAIL",
+         "color": "red"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "last_over_time(dbplat_test_run_result{database=\"mongodb\",scope=~\"$scope\"}[$__range])",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}} ({{scope}})",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Pass rate (runs in range)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "100 * sum(sum_over_time(dbplat_test_run_result{database=\"mongodb\",scope=~\"$scope\"}[$__range])) / sum(count_over_time(dbplat_test_run_result{database=\"mongodb\",scope=~\"$scope\"}[$__range]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Last run duration (s)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "last_over_time(dbplat_test_run_duration_seconds{database=\"mongodb\",scope=~\"$scope\"}[$__range])",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}}",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Runs",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   },
+   "targets": [
+    {
+     "expr": "sum(count_over_time(dbplat_test_run_result{database=\"mongodb\",scope=~\"$scope\"}[$__range]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "Results over time (1 = PASS, 0 = FAIL)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "min": 0,
+     "max": 1,
+     "custom": {
+      "drawStyle": "points",
+      "pointSize": 8
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   },
+   "targets": [
+    {
+     "expr": "dbplat_test_run_result{database=\"mongodb\",scope=~\"$scope\"}",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}} ({{scope}})"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Duration by test (s)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "drawStyle": "points",
+      "pointSize": 8
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   },
+   "targets": [
+    {
+     "expr": "dbplat_test_run_duration_seconds{database=\"mongodb\",scope=~\"$scope\"}",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "legendFormat": "{{test}} ({{scope}})"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "table",
+   "title": "Checks in range (latest value of each)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "PASS",
+         "color": "green"
+        },
+        "0": {
+         "text": "FAIL",
+         "color": "red"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "database": true,
+       "run_id": true,
+       "check": true
+      },
+      "renameByName": {
+       "Value": "result"
+      }
+     }
+    }
+   ],
+   "targets": [
+    {
+     "expr": "last_over_time(dbplat_test_result{database=\"mongodb\",scope=~\"$scope\"}[$__range])",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "table",
+   "title": "History by platform version (runs passed / run)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 11,
+    "w": 12,
+    "h": 8
+   },
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {}
+    }
+   ],
+   "targets": [
+    {
+     "expr": "sum by (version, test) (sum_over_time(dbplat_test_result{database=\"mongodb\",scope=~\"$scope\",check=\"OVERALL\"}[$__range]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "expr": "sum by (version, test) (count_over_time(dbplat_test_result{database=\"mongodb\",scope=~\"$scope\",check=\"OVERALL\"}[$__range]))",
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ]
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "scope",
+    "label": "Scope",
+    "type": "custom",
+    "query": "docker,kubernetes,aws,azure,gcp",
+    "includeAll": true,
+    "allValue": ".*",
+    "multi": false,
+    "hide": 0,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "options": [
+     {
+      "text": "All",
+      "value": "$__all",
+      "selected": true
+     },
+     {
+      "text": "Docker",
+      "value": "docker",
+      "selected": false
+     },
+     {
+      "text": "Kubernetes",
+      "value": "kubernetes",
+      "selected": false
+     },
+     {
+      "text": "AWS",
+      "value": "aws",
+      "selected": false
+     },
+     {
+      "text": "Azure",
+      "value": "azure",
+      "selected": false
+     },
+     {
+      "text": "GCP",
+      "value": "gcp",
+      "selected": false
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,642 @@
+{
+ "dbplatUp": "mongodb_up",
+ "uid": "dbplat-workload-mongodb",
+ "title": "Workload - MongoDB",
+ "tags": [
+  "dbplat",
+  "dbplat-workload"
+ ],
+ "description": "Same layout for every database (dbplat-workload-dashboards). Built by observability/pmm/dashboards/build_workload_dashboards.py.",
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "refresh": "30s",
+ "editable": true,
+ "time": {
+  "from": "now-15m",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "node",
+    "label": "Node",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "${DS_METRICS}"
+    },
+    "query": {
+     "query": "label_values(mongodb_up, node_name)",
+     "refId": "node"
+    },
+    "definition": "label_values(mongodb_up, node_name)",
+    "refresh": 2,
+    "includeAll": true,
+    "multi": true,
+    "allValue": ".*",
+    "current": {
+     "selected": true,
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "Ops/sec now",
+   "description": "What the database executed (PMM exporter), all nodes.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_op_counters_total{node_name=~\"$node\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(mongodb_op_counters_total{node_name=~\"$node\"}[$__rate_interval]))",
+      "sum(rate(mongodb_ss_opcounters{node_name=~\"$node\"}[$__rate_interval]))"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Latency now (ms)",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_mongod_op_latencies_latency_total{node_name=~\"$node\"}[$__rate_interval])) / sum(rate(mongodb_mongod_op_latencies_ops_total{node_name=~\"$node\"}[$__rate_interval])) / 1000",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(mongodb_mongod_op_latencies_latency_total{node_name=~\"$node\"}[$__rate_interval])) / sum(rate(mongodb_mongod_op_latencies_ops_total{node_name=~\"$node\"}[$__rate_interval])) / 1000",
+      "sum(rate(mongodb_ss_opLatencies_latency{node_name=~\"$node\"}[$__rate_interval])) / sum(rate(mongodb_ss_opLatencies_ops{node_name=~\"$node\"}[$__rate_interval])) / 1000"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Errors/sec now",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_asserts_total{node_name=~\"$node\",type=~\"regular|user|msg\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(mongodb_asserts_total{node_name=~\"$node\",type=~\"regular|user|msg\"}[$__rate_interval]))",
+      "sum(rate(mongodb_ss_asserts{node_name=~\"$node\",assert_type=~\"regular|user|msg\"}[$__rate_interval]))"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Connections now",
+   "description": "All nodes.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(mongodb_connections{node_name=~\"$node\",state=\"current\"})",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(mongodb_connections{node_name=~\"$node\",state=\"current\"})",
+      "sum(mongodb_ss_connections{node_name=~\"$node\",conn_type=\"current\"})"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "CPU now (cores)",
+   "description": "CPU and memory of the nodes PMM monitors for this database (on Kubernetes the PMM client sees the whole node).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(node_cpu_seconds_total{node_name=~\"$node\",mode!=\"idle\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(node_cpu_seconds_total{node_name=~\"$node\",mode!=\"idle\"}[$__rate_interval]))"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "Memory now (GiB)",
+   "description": "CPU and memory of the nodes PMM monitors for this database (on Kubernetes the PMM client sees the whole node).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decgbytes",
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "area"
+   },
+   "targets": [
+    {
+     "expr": "sum(node_memory_MemTotal_bytes{node_name=~\"$node\"} - node_memory_MemAvailable_bytes{node_name=~\"$node\"}) / 1073741824",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(node_memory_MemTotal_bytes{node_name=~\"$node\"} - node_memory_MemAvailable_bytes{node_name=~\"$node\"}) / 1073741824"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "timeseries",
+   "title": "Throughput (ops/sec)",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_op_counters_total{node_name=~\"$node\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(mongodb_op_counters_total{node_name=~\"$node\"}[$__rate_interval]))",
+      "sum(rate(mongodb_ss_opcounters{node_name=~\"$node\"}[$__rate_interval]))"
+     ],
+     "legendFormat": "ops/sec"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Latency (ms)",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 4,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_mongod_op_latencies_latency_total{node_name=~\"$node\"}[$__rate_interval])) / sum(rate(mongodb_mongod_op_latencies_ops_total{node_name=~\"$node\"}[$__rate_interval])) / 1000",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(mongodb_mongod_op_latencies_latency_total{node_name=~\"$node\"}[$__rate_interval])) / sum(rate(mongodb_mongod_op_latencies_ops_total{node_name=~\"$node\"}[$__rate_interval])) / 1000",
+      "sum(rate(mongodb_ss_opLatencies_latency{node_name=~\"$node\"}[$__rate_interval])) / sum(rate(mongodb_ss_opLatencies_ops{node_name=~\"$node\"}[$__rate_interval])) / 1000"
+     ],
+     "legendFormat": "latency"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Reads and writes per second (all nodes)",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 4,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(rate(mongodb_op_counters_total{node_name=~\"$node\",type=~\"query|getmore\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(mongodb_op_counters_total{node_name=~\"$node\",type=~\"query|getmore\"}[$__rate_interval]))",
+      "sum(rate(mongodb_ss_opcounters{node_name=~\"$node\",legacy_op_type=~\"query|getmore\"}[$__rate_interval]))"
+     ],
+     "legendFormat": "reads"
+    },
+    {
+     "expr": "sum(rate(mongodb_op_counters_total{node_name=~\"$node\",type=~\"insert|update|delete\"}[$__rate_interval]))",
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(rate(mongodb_op_counters_total{node_name=~\"$node\",type=~\"insert|update|delete\"}[$__rate_interval]))",
+      "sum(rate(mongodb_ss_opcounters{node_name=~\"$node\",legacy_op_type=~\"insert|update|delete\"}[$__rate_interval]))"
+     ],
+     "legendFormat": "writes"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "CPU by node (cores)",
+   "description": "CPU and memory of the nodes PMM monitors for this database (on Kubernetes the PMM client sees the whole node).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (node_name) (rate(node_cpu_seconds_total{node_name=~\"$node\",mode!=\"idle\"}[$__rate_interval]))",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum by (node_name) (rate(node_cpu_seconds_total{node_name=~\"$node\",mode!=\"idle\"}[$__rate_interval]))"
+     ],
+     "legendFormat": "{{node_name}}"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "Memory by node (MiB)",
+   "description": "CPU and memory of the nodes PMM monitors for this database (on Kubernetes the PMM client sees the whole node).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 11,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decmbytes",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum by (node_name) (node_memory_MemTotal_bytes{node_name=~\"$node\"} - node_memory_MemAvailable_bytes{node_name=~\"$node\"}) / 1048576",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum by (node_name) (node_memory_MemTotal_bytes{node_name=~\"$node\"} - node_memory_MemAvailable_bytes{node_name=~\"$node\"}) / 1048576"
+     ],
+     "legendFormat": "{{node_name}}"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "timeseries",
+   "title": "Connections over time",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS_METRICS}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 11,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "targets": [
+    {
+     "expr": "sum(mongodb_connections{node_name=~\"$node\",state=\"current\"})",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${DS_METRICS}"
+     },
+     "dbplatCandidates": [
+      "sum(mongodb_connections{node_name=~\"$node\",state=\"current\"})",
+      "sum(mongodb_ss_connections{node_name=~\"$node\",conn_type=\"current\"})"
+     ],
+     "legendFormat": "connections"
+    }
+   ]
+  }
+ ]
+}

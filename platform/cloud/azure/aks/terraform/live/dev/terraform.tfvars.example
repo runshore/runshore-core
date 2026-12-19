@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars and supply your Azure subscription ID.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+location            = "uksouth"
+resource_group_name = "database-assessment-platform-rg"
+cluster_name        = "database-assessment-platform-aks"
+
+node_count   = 3
+node_vm_size = "Standard_D4s_v5"

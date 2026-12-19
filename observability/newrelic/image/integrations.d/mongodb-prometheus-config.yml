@@ -1,0 +1,10 @@
+integrations:
+  - name: nri-prometheus
+    config:
+      standalone: false
+      emitters: infra-sdk
+      cluster_name: mongodb-assessment
+      targets:
+        - description: mongodb-assessment
+          urls:
+            - http://newrelic-mongodb-exporter:9216/metrics

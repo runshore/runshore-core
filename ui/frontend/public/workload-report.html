@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workload Report</title>
+<!-- dbplat-workload-report-page: the Workload Insights and Assessment Report. Read only.
+     Data: /api/reports/list, /api/reports/data (report.json + ai.json). Actions: build the
+     report data, ask for the AI assessment, Save as PDF (the browser's print). -->
+<style>
+:root {
+  /*DBPLAT_THEME_START*/
+  --bg: #1C1F24; --panel: #2B3440; --panel2: #374250; --border: #4A5460;
+  --text: #D0D4D7; --muted: #A9B1BA; --accent: #6B9ACB;
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /*DBPLAT_THEME_END*/
+  --ok: #3FB950; --warn: #D6A34D; --bad: #D46A6A;
+  --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --c-mysql: #D95926; --c-postgres: #3987E5; --c-mongodb: #199E70; --c-sybase: #C98500;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 var(--font); }
+header.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border);
+  padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+header.bar h1 { font-size: 15px; margin: 0; font-weight: 600; }
+.spacer { flex: 1; }
+select, button { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
+  padding: 4px 10px; font: inherit; font-size: 12px; }
+button { cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .5; cursor: default; }
+#msg { font-size: 12px; color: var(--muted); padding: 6px 16px; white-space: pre-wrap; }
+#msg.bad { color: var(--bad); }
+main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 40px; }
+.doc section { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; margin: 12px 0; padding: 14px 16px; break-inside: avoid-page; }
+.doc h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.doc h2 .n { color: var(--accent); margin-right: 8px; }
+.doc h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.cover { border-left: 4px solid var(--dbc, var(--accent)) !important; }
+.cover .brand { color: var(--muted); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+.cover .title { font-size: 22px; font-weight: 650; margin: 4px 0 2px; }
+.cover .sub { color: var(--muted); }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; margin-top: 10px; }
+.kv div { min-width: 0; } .kv b { color: var(--muted); font-weight: 500; display: inline-block; min-width: 110px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.tile { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.tile .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.tile .v { font-size: 20px; font-weight: 650; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.tile .s { color: var(--muted); font-size: 11px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.na { color: var(--warn); }
+.muted { color: var(--muted); } .small { font-size: 11px; }
+.chip { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--border); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.chip.measured { border-color: #6B9ACB; color: #9CC0E6; } .chip.calculated { border-color: #8E7CC3; color: #B8A9E3; }
+.chip.trend { border-color: #3FB950; color: #7FD38C; } .chip.possible_explanation { border-color: #D6A34D; color: #E5C27F; }
+.chip.recommendation { border-color: #D95926; color: #F0915F; } .chip.hist { border-color: var(--warn); color: var(--warn); }
+.chip.ok { border-color: var(--ok); color: var(--ok); } .chip.bad { border-color: var(--bad); color: var(--bad); } .chip.partial { border-color: var(--warn); color: var(--warn); }
+ul.f { margin: 4px 0; padding-left: 0; list-style: none; } ul.f li { padding: 5px 0; border-bottom: 1px solid var(--border); }
+ul.f li:last-child { border-bottom: 0; } .ev { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.chart { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+.chart .t { font-size: 12px; font-weight: 600; } .chart .u { color: var(--muted); font-size: 11px; }
+svg text { font-family: var(--font); fill: var(--muted); font-size: 10px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.gallery figure { margin: 0; background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 6px; break-inside: avoid; }
+.gallery img { width: 100%; display: block; border-radius: 3px; }
+.gallery figcaption { font-size: 10.5px; color: var(--muted); margin-top: 4px; word-break: break-all; }
+details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.note { border-left: 3px solid var(--warn); padding: 6px 10px; background: rgba(214,163,77,.08); margin: 8px 0; font-size: 12px; }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+@media print {
+  :root { --bg: #fff; --panel: #fff; --panel2: #F4F6F8; --border: #C9CFD6; --text: #1B1F24; --muted: #5A636D; --accent: #2E6BB0; }
+  header.bar, #msg, .noprint { display: none !important; }
+  main { max-width: none; padding: 0; }
+  .doc section { border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 10px 0; margin: 0; }
+  .doc section.pb { break-before: page; }
+  .chip.measured, .chip.calculated, .chip.trend, .chip.possible_explanation, .chip.recommendation { color: #1B1F24; }
+  @page { margin: 14mm 12mm; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Workload Report</h1>
+  <select id="pick" aria-label="Report"></select>
+  <span class="spacer"></span>
+  <button id="bBuild" title="Build the report data again from the saved workload run (read only)">Rebuild data</button>
+  <button id="bAi" title="Ask the model in ADMIN for the assessment (uses API credit; read only)">AI assessment</button>
+  <button id="bPdf" title="Opens the print view; choose Save as PDF">Save as PDF</button>
+</header>
+<div id="msg"></div>
+<main><div id="doc" class="doc"><div class="empty">Loading…</div></div></main>
+<script>
+"use strict";
+const Q = new URLSearchParams(location.search);
+const SCOPE = (Q.get("scope") || "kubernetes").toLowerCase();
+const DBN = { postgresql: "postgres", postgres: "postgres", mysql: "mysql", mongodb: "mongodb", sybase: "sybase" };
+let WANT_DB = DBN[(Q.get("db") || "").toLowerCase()] || "";
+let WANT_RUN = Q.get("run") || "";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v, nd) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-GB", { maximumFractionDigits: nd == null ? (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) : nd });
+const hm = (t) => t ? new Date(t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–";
+const dur = (s) => s == null ? "–" : s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h";
+const say = (t, bad) => { $("msg").textContent = t || ""; $("msg").className = bad ? "bad" : ""; };
+const LABEL = { measured: "measured", calculated: "calculated", trend: "trend", possible_explanation: "possible explanation", recommendation: "recommendation" };
+let LIST = [], CUR = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }));
+  if (!r.ok || j.ok === false) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+
+async function loadList() {
+  const j = await api("/api/reports/list?scope=" + encodeURIComponent(SCOPE));
+  LIST = j.runs || [];
+  const sel = $("pick");
+  sel.innerHTML = LIST.length ? LIST.map((r, i) => `<option value="${i}">${esc(r.db)} · ${esc(r.run)}${r.report ? "" : " (no report data yet)"}${r.ai ? " · AI" : ""}</option>`).join("")
+                              : `<option>no saved workload runs on ${esc(SCOPE)}</option>`;
+  let i = LIST.findIndex((r) => r.db === WANT_DB && (!WANT_RUN || r.run === WANT_RUN));
+  if (i < 0) i = LIST.findIndex((r) => r.db === WANT_DB);
+  if (i < 0 && LIST.length) i = 0;
+  if (i >= 0) sel.value = String(i);
+  return i;
+}
+
+async function show(i) {
+  const r = LIST[i];
+  if (!r) {
+    $("doc").innerHTML = `<div class="empty">No saved workload runs on <b>${esc(SCOPE)}</b> yet.<br>START a workload in the DATABASE panel; its evidence is saved while it runs. Then run Insights (or Rebuild data here).</div>`;
+    ["bBuild", "bAi", "bPdf"].forEach((b) => $(b).disabled = true);
+    return;
+  }
+  CUR = r;
+  history.replaceState(null, "", `?scope=${encodeURIComponent(SCOPE)}&db=${r.db}&run=${r.run}`);
+  $("bBuild").disabled = false;
+  if (!r.report) {
+    $("bAi").disabled = $("bPdf").disabled = true;
+    $("doc").innerHTML = `<div class="empty">The workload run <b>${esc(r.db)} ${esc(r.run)}</b> has saved evidence but no report data yet.<br>Press <b>Rebuild data</b> (read only).</div>`;
+    return;
+  }
+  say("Loading " + r.db + " " + r.run + " …");
+  const d = await api(`/api/reports/data?scope=${encodeURIComponent(SCOPE)}&db=${r.db}&run=${r.run}`);
+  $("bAi").disabled = $("bPdf").disabled = false;
+  render(d.report, d.ai, d.historical || []);
+  say("");
+}
+
+// ------------------------------------------------------------------ charts
+function chart(title, unit, pts, color, rep) {
+  if (!pts || pts.length < 2) return `<div class="chart"><div class="t">${esc(title)}</div><div class="u na">NOT AVAILABLE: too few samples</div></div>`;
+  const W = 520, H = 170, L = 46, R = 8, T = 10, B = 22;
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0], span = Math.max(1, t1 - t0);
+  const vs = pts.map((p) => p[1]).filter((v) => v != null);
+  const top = Math.max(...vs, 0) * 1.1 || 1;
+  const x = (t) => L + (t - t0) / span * (W - L - R), y = (v) => T + (1 - v / top) * (H - T - B);
+  let path = "", pen = false;
+  for (const [t, v] of pts) { if (v == null) { pen = false; continue; } path += (pen ? "L" : "M") + x(t).toFixed(1) + "," + y(v).toFixed(1); pen = true; }
+  const bands = [];
+  for (const [a, b] of (rep.workload.outages || [])) bands.push(`<rect x="${x(a)}" y="${T}" width="${Math.max(1, x(b) - x(a))}" height="${H - T - B}" fill="rgba(212,106,106,.18)"><title>no workload figures ${hm(a)}–${hm(b)}</title></rect>`);
+  for (const t of (rep.tests || [])) if (t.start && t.end && t.end >= t0 && t.start <= t1)
+    bands.push(`<rect x="${x(Math.max(t.start, t0))}" y="${T}" width="${Math.max(2, x(Math.min(t.end, t1)) - x(Math.max(t.start, t0)))}" height="${H - T - B}" fill="rgba(107,154,203,.18)"><title>${esc(t.test)} ${esc(t.outcome)}</title></rect>`
+      + `<text x="${x(Math.max(t.start, t0)) + 2}" y="${T + 10}">${esc(t.test)}</text>`);
+  const ticks = [0, .5, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${y(top * f / 1.1)}" y2="${y(top * f / 1.1)}" stroke="var(--border)" stroke-width=".5"/><text x="${L - 4}" y="${y(top * f / 1.1) + 3}" text-anchor="end">${num(top * f / 1.1)}</text>`).join("");
+  return `<div class="chart"><div class="t">${esc(title)}</div><div class="u">${esc(unit)} · ${hm(t0)} to ${hm(t1)} · ${pts.length} points${(rep.tests || []).length ? " · blue = test" : ""}${(rep.workload.outages || []).length ? " · red = no figures" : ""}</div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(title)}">${ticks}${bands.join("")}
+    <path d="${path}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
+    <text x="${L}" y="${H - 6}">${hm(t0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${hm(t1)}</text></svg></div>`;
+}
+
+// ------------------------------------------------------------------ the document
+function metricTable(ms) {
+  if (!ms.length) return `<p class="muted">No metrics in this category for this database.</p>`;
+  return `<table><thead><tr><th>Metric</th><th>Unit</th><th class="num">Average</th><th class="num">Median</th><th class="num">p95</th><th class="num">Min</th><th class="num">Max</th><th class="num">Samples</th><th>Source</th></tr></thead><tbody>${
+    ms.map((m) => m.available
+      ? `<tr><td>${esc(m.label)}</td><td>${esc(m.unit)}</td><td class="num">${num(m.stats.avg)}</td><td class="num">${num(m.stats.median)}</td><td class="num">${num(m.stats.p95)}</td><td class="num">${num(m.stats.min)}</td><td class="num">${num(m.stats.max)}</td><td class="num">${m.stats.samples}</td><td class="small muted">${esc(m.source)}<br>${esc(m.method)}</td></tr>`
+      : `<tr><td>${esc(m.label)}</td><td>${esc(m.unit)}</td><td colspan="6" class="na">NOT AVAILABLE: ${esc(m.why_not)}</td><td class="small muted">${esc(m.source)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function findings(fs) {
+  if (!fs || !fs.length) return `<p class="muted">Nothing in this section passed RunShore's checks.</p>`;
+  return `<ul class="f">${fs.map((f) => `<li><span class="chip ${esc(f.label)}">${esc(LABEL[f.label] || f.label)}</span> ${esc(f.statement)}<div class="ev">evidence: ${esc((f.evidence || []).join(", ") || "–")}</div></li>`).join("")}</ul>`;
+}
+
+function render(rep, ai, hist) {
+  const a = rep.assessment, M = {};
+  rep.metrics.forEach((m) => M[m.id] = m);
+  const cat = (c) => rep.metrics.filter((m) => m.category === c);
+  const color = getComputedStyle(document.documentElement).getPropertyValue("--c-" + a.database).trim() || "#6B9ACB";
+  const sec = (title) => ai && ai.sections ? (ai.sections.find((s) => s.title === title) || {}).findings || [] : null;
+  const aiState = !ai ? `<span class="chip">not made yet</span>` : `<span class="chip ${ai.status === "ok" ? "ok" : ai.status === "partial" ? "partial" : "bad"}">${esc(ai.status)}</span>`;
+  const s = rep.workload.summary;
+  const tp = M[rep.metrics[0].id];
+  const tile = (k, m, stat, sub) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${m && m.available ? num(m.stats[stat]) + `<small>${esc(m.unit)}</small>` : '<span class="na">n/a</span>'}</div><div class="s">${esc(sub || (m && m.available ? stat + " · " + m.stats.samples + " samples" : (m ? m.why_not : "not collected")))}</div></div>`;
+  const firstOf = (ids) => ids.map((i) => M[i]).find((m) => m && m.available) || M[ids[0]];
+  const latency = firstOf(["latency_p95_ms", "latency_avg_ms", "read_latency_ms"]);
+  const errors = firstOf(["workload_errors_per_sec", "workload_errors"]);
+  const conns = firstOf(["threads_connected", "connections"]);
+  const cpu = M.db_cpu_cores;
+  const staleAi = ai && ai.report_sha256 && rep._sha256 && ai.report_sha256 !== rep._sha256;
+  const H = [];
+
+  H.push(`<section class="cover" style="--dbc:${color}"><div class="brand">RunShore · Database Assessment and Observability Platform</div>
+    <div class="title">Workload Insights and Assessment Report</div>
+    <div class="sub">${esc(a.database_name)} · ${esc(a.workload_tool)} · ${esc(a.scope)}</div>
+    <div class="kv"><div><b>Assessment</b>${esc(a.database)}-${esc(a.scope)}-${esc(a.run_id)}</div><div><b>Period</b>${esc(a.period.from_at)} to ${esc(a.period.to_at)}</div>
+    <div><b>Duration</b>${dur(a.period.duration_s)}</div><div><b>Cluster context</b>${esc(a.kube_context || "–")}</div>
+    <div><b>Data built</b>${esc(rep.generated_at)}</div><div><b>AI assessment</b>${aiState} ${ai ? esc(ai.generated_at) : ""}</div>
+    <div><b>Run ended</b>${esc(a.end_reason || (a.ended ? "yes" : "still on when built"))}</div><div><b>Report printed</b>${esc(new Date().toLocaleString("en-GB"))}</div></div></section>`);
+
+  const ex = sec("Executive summary");
+  H.push(`<section><h2><span class="n">2</span>Executive summary</h2><div class="tiles">
+    ${tile("Throughput", tp, "avg")}${tile("Latency", latency, latency && latency.id === "latency_p95_ms" ? "median" : "avg", latency && latency.available ? latency.label : null)}
+    ${tile("Errors", errors, "max", errors && errors.available ? "highest sample" : null)}${tile("Connections", conns, "max")}${tile("Database CPU", cpu, "avg")}
+    <div class="tile"><div class="k">Tests during the run</div><div class="v">${(rep.tests || []).length}</div><div class="s">${esc((rep.tests || []).map((t) => t.test + " " + t.outcome).join(", ") || "none")}</div></div></div>
+    ${ai && ai.status === "failed" ? `<h3>AI summary</h3><div class="note">The AI assessment was not made: ${esc(ai.error || "no reason recorded")}</div>` /* dbplat-ai-failed-reason */
+      : ex ? `<h3>AI summary</h3>${findings(ex)}` : `<p class="muted noprint">No AI assessment yet. Press <b>AI assessment</b> above (read only; uses API credit).</p>`}
+    ${staleAi ? `<div class="note">The AI assessment was made from an earlier version of this report data. Press AI assessment again.</div>` : ""}</section>`);
+
+  H.push(`<section><h2><span class="n">3</span>Environment and database configuration</h2><table><tbody>
+    <tr><th>Database</th><td>${esc(a.database_name)}</td></tr><tr><th>Scope</th><td>${esc(a.scope)} (Kubernetes context ${esc(a.kube_context || "–")})</td></tr>
+    <tr><th>Workload generator</th><td>${esc(a.workload_tool)}</td></tr>
+    <tr><th>Evidence</th><td class="small"><span class="ev">${esc(rep.evidence.run_json)}<br>${esc(rep.evidence.samples)}<br>${esc(rep.evidence.metric_map)}<br>${esc(rep.evidence.results_ledger)}</span></td></tr>
+    <tr><th>Samples</th><td>${Object.entries(rep.evidence.sample_counts || {}).map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"} (workload every ${num(rep.evidence.interval_s, 0)} s, database and resources every ${num(rep.evidence.stats_every_s, 0)} s)</td></tr>
+    </tbody></table>${findings(sec("Workload characteristics") || []).replace('<p class="muted">Nothing in this section passed RunShore\'s checks.</p>', "")}</section>`);
+
+  H.push(`<section><h2><span class="n">4</span>Workload description</h2>
+    <p>${s ? `${esc(a.workload_tool)} ran for ${dur(s.duration_s)} (${s.samples} samples). After the first ${num(rep.workload.warmup_s, 0)} s of warm-up it averaged <b>${num(s.ops_avg)}</b> ${esc(rep.workload.unit)} (median ${num(s.ops_median)}, lowest ${num(s.ops_low)}, peak ${num(s.ops_peak)}).` : "No workload figures were saved for this run."}
+    ${(rep.workload.outages || []).length ? ` There ${rep.workload.outages.length === 1 ? "was one stretch" : "were " + rep.workload.outages.length + " stretches"} with no workload figures: ${rep.workload.outages.map(([x, y]) => hm(x) + "–" + hm(y)).join(", ")}.` : ""}</p>
+    <h3>Timeline (only what the timestamps show)</h3><table><thead><tr><th>Time</th><th>Event</th><th>Source</th></tr></thead><tbody>${rep.timeline.map((e) => `<tr><td class="num">${esc(e.at)}</td><td>${esc(e.event)}</td><td class="small muted">${esc(e.source)}</td></tr>`).join("")}</tbody></table></section>`);
+
+  const lat = M.latency_p95_ms || M.latency_avg_ms || M.read_latency_ms;
+  H.push(`<section class="pb"><h2><span class="n">5</span>Performance metrics</h2><div class="charts">
+    ${chart("Workload throughput", rep.workload.unit, rep.workload.series, color, rep)}
+    ${lat ? chart(lat.label, lat.unit, lat.series, "#8E7CC3", rep) : ""}
+    ${M.questions_per_sec ? chart(M.questions_per_sec.label, M.questions_per_sec.unit, M.questions_per_sec.series, "#6B9ACB", rep) : ""}</div>
+    <h3>Workload throughput</h3>${metricTable(cat("A"))}<h3>Query performance</h3>${metricTable(cat("B"))}
+    <p class="small muted">p95 in these tables = the 95th percentile of the 10 s / 30 s samples, not of single queries. Averages and percentiles of workload figures leave out the warm-up.</p></section>`);
+
+  H.push(`<section><h2><span class="n">6</span>Database health</h2><div class="charts">
+    ${conns && conns.available ? chart(conns.label, conns.unit, conns.series, "#3FB950", rep) : ""}
+    ${M.buffer_pool_hit_pct && M.buffer_pool_hit_pct.available ? chart(M.buffer_pool_hit_pct.label, "%", M.buffer_pool_hit_pct.series, "#D6A34D", rep) : M.cache_hit_pct && M.cache_hit_pct.available ? chart(M.cache_hit_pct.label, "%", M.cache_hit_pct.series, "#D6A34D", rep) : ""}</div>
+    ${metricTable(cat("C"))}</section>`);
+
+  H.push(`<section><h2><span class="n">7</span>Infrastructure utilisation</h2><div class="charts">
+    ${cpu && cpu.available ? chart(cpu.label, cpu.unit, cpu.series, "#D46A6A", rep) : ""}
+    ${M.db_memory_mib && M.db_memory_mib.available ? chart(M.db_memory_mib.label, "MiB", M.db_memory_mib.series, "#199E70", rep) : ""}</div>
+    ${metricTable(cat("D"))}<h3>Storage and database activity</h3>${metricTable(cat("E"))}</section>`);
+
+  const toolName = { newrelic: "New Relic", pmm: "PMM", splunk: "Splunk" };
+  H.push(`<section class="pb"><h2><span class="n">8</span>Observability evidence</h2>
+    <h3>What each monitoring tool saw for the same period</h3><p class="small muted">${esc(rep.tools_source || "")}</p>
+    <table><thead><tr><th>Tool</th><th class="num">Average</th><th>What it counts</th></tr></thead><tbody>
+    <tr><td>Workload (own figure)</td><td class="num">${s ? num(s.ops_avg) : "–"}</td><td>${esc(rep.workload.unit)}</td></tr>
+    ${Object.entries(rep.tools || {}).map(([k, v]) => `<tr><td>${esc(toolName[k] || k)}</td><td class="num">${v.ops_avg != null ? num(v.ops_avg) : `<span class="na">not checked</span>`}</td><td>${esc(v.measures)}${v.ops_avg == null ? `<div class="small na">${esc(v.why_not)}</div>` : ""}</td></tr>`).join("")}</tbody></table>
+    <p class="small muted">Different tools count different things (transactions, statements, operations), so their numbers are not expected to match.</p>
+    <h3>Tests that ran during the workload</h3>${(rep.tests || []).length ? `<table><thead><tr><th>Test</th><th>Result</th><th>Started</th><th class="num">Took</th><th class="num">Normal</th><th class="num">Lowest</th><th class="num">Below normal for</th></tr></thead><tbody>${
+      rep.tests.map((t) => `<tr><td>${esc(t.test)}</td><td>${esc(t.outcome)}</td><td>${hm(t.start)}</td><td class="num">${dur(t.duration_s)}</td><td class="num">${num(t.baseline)}</td><td class="num">${t.low != null ? num(t.low) + " (" + num(t.low_pct, 0) + "%)" : "–"}</td><td class="num">${t.recovered_after_s != null ? dur(t.recovered_after_s) : esc(t.note || "–")}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No failover, replication or PITR test ran during this workload.</p>`}
+    <h3>Historical evidence <span class="chip hist">historical</span></h3>
+    ${hist.length ? `<p class="small muted">Screenshots captured earlier (dates below), shown in capture order. They show that these monitoring views exist; their values are not measurements of this run.</p>
+      <div class="gallery">${hist.map((h) => `<figure><img loading="lazy" src="/api/reports/historical-image?scope=${encodeURIComponent(SCOPE)}&db=${a.database}&name=${encodeURIComponent(h.name)}" alt="${esc(h.name)}"><figcaption><span class="chip hist">historical</span> ${esc(h.captured)} · ${esc(h.name)}</figcaption></figure>`).join("")}</div>`
+      : `<p class="muted">No historical screenshots for ${esc(a.database_name)} on this scope (local demo screenshots are shown on the local scope only).</p>`}</section>`);
+
+  H.push(`<section class="pb"><h2><span class="n">9</span>AI-generated insights ${aiState}</h2>
+    ${ai ? `<p class="small muted">Model ${esc(ai.model)} · ${esc(ai.generated_at)} · ${esc(ai.read_only)}. Every finding below passed RunShore's checks against the report data (cited evidence exists; quoted figures match within 1%). Labels: measured, calculated, trend, possible explanation (not proven), recommendation.</p>
+      ${ai.error ? `<div class="note">${esc(ai.error)}</div>` : ""}
+      ${["Workload characteristics", "Throughput observations", "Query performance observations", "Database health findings", "Infrastructure observations"].map((t) => `<h3>${esc(t)}</h3>${findings(sec(t))}`).join("")}
+      ${(ai.rejected || []).length ? `<details><summary>${ai.rejected.length} statement(s) rejected by RunShore's checks (not findings)</summary><ul class="f">${ai.rejected.map((r) => `<li class="small">${esc((r.finding && r.finding.statement) || "?")}<div class="ev">${esc((r.why || []).join("; "))}</div></li>`).join("")}</ul></details>` : ""}`
+      : `<p class="muted">No AI assessment for this run yet.</p>`}</section>`);
+
+  H.push(`<section><h2><span class="n">10</span>Findings and recommendations</h2>
+    ${ai ? `<h3>Potential bottlenecks</h3>${findings(sec("Potential bottlenecks"))}<h3>Risks and operational concerns</h3>${findings(sec("Risks and operational concerns"))}<h3>Recommendations</h3>${findings(sec("Recommendations"))}`
+      : `<p class="muted">Findings and recommendations come from the AI assessment, which has not been made for this run.</p>`}</section>`);
+
+  const C = rep.coverage || {};
+  H.push(`<section><h2><span class="n">11</span>Assessment limitations</h2>
+    <table><thead><tr><th>Area</th><th>Measured</th><th>Not available</th></tr></thead><tbody>${Object.entries(C).map(([k, v]) => `<tr><td><b>${esc(k)}</b> ${esc(v.name)}</td><td class="small">${v.measured.length} item(s)</td><td class="small na">${esc(v.not_available.join("; ") || "–")}</td></tr>`).join("")}</tbody></table>
+    <h3>Details</h3><table><thead><tr><th>Item</th><th>Why</th><th>Kind</th></tr></thead><tbody>${rep.limitations.map((x) => `<tr><td>${esc(x.item)}</td><td>${esc(x.reason)}</td><td class="small muted">${esc(x.kind)}</td></tr>`).join("") || `<tr><td colspan="3">none</td></tr>`}</tbody></table>
+    <p class="small muted">${esc(rep.rules)}</p></section>`);
+
+  H.push(`<section><h2><span class="n">12</span>Overall assessment conclusion</h2>
+    ${ai && ai.overall_conclusion ? `<p>${esc(ai.overall_conclusion)}</p><p class="small muted">Confidence: <b>${esc(ai.confidence || "–")}</b> — ${esc(ai.confidence_reason || "")}. This conclusion is the model's wording; the findings above are the checked part.</p>`
+      : `<p class="muted">No AI conclusion yet. The measured figures above stand on their own.</p>`}
+    <p class="small muted">Generated by RunShore from the evidence files listed in section 3. Raw evidence, calculated figures and the AI interpretation are kept in separate files (samples.jsonl, report.json, ai.json).</p></section>`);
+  $("doc").innerHTML = H.join("");
+  document.title = `Workload Report · ${a.database_name} · ${a.run_id}`;
+}
+
+async function act(what) {
+  if (!CUR) return;
+  const btn = $(what === "build" ? "bBuild" : "bAi");
+  if (what === "assess" && !confirm("Ask the model set in ADMIN for an assessment of this report?\n\nRead only: it gets the report's figures and no tools. It uses API credit.")) return;
+  btn.disabled = true;
+  say(what === "build" ? "Building the report data from the saved run (read only; asks the monitoring tools; up to a few minutes)…" : "Asking the model (read only; up to 2 minutes)…");
+  try {
+    const j = await api(`/api/reports/${what}?scope=${encodeURIComponent(SCOPE)}&db=${CUR.db}&run=${CUR.run}`, { method: "POST" });
+    WANT_DB = CUR.db; WANT_RUN = CUR.run;
+    await show(await loadList());
+    say((j.output || "").trim().split("\n").slice(-3).join("\n"));
+  } catch (e) {
+    say(String(e.message || e), true);
+  } finally { btn.disabled = false; }
+}
+
+$("pick").onchange = (e) => show(Number(e.target.value)).catch((err) => say(String(err.message || err), true));
+$("bBuild").onclick = () => act("build");
+$("bAi").onclick = () => act("assess");
+$("bPdf").onclick = () => window.print();
+loadList().then(show).catch((e) => { say(String(e.message || e), true); $("doc").innerHTML = `<div class="empty">Could not load the report list.</div>`; });
+</script>
+</body>
+</html>

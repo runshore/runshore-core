@@ -1,0 +1,20 @@
+{
+  "_comment": "Single source of truth for scope resolution. Both proxy.js (Node) and shared/env/resolve_scope.sh (bash) read THIS file -- never hardcode a scope mapping anywhere else. Adding a new scope means editing exactly this one file. Cloud scopes (aws, azure, gcp): kube_context is the platform CLUSTER NAME; readers use this machine's kubectl context for it (exact name, EKS ARN '.../<name>', GKE 'gke_<project>_<region>_<name>') -- never an account-specific value. Local scope (kubernetes): macOS runs the app inside its Ubuntu Lima guest, so Linux / WSL 2 kube_context_linux (k3s) is used on all three local platforms.",
+  "kubernetes": {
+    "platform_type": "kubeadm",
+    "kube_context": "minikube",
+    "kube_context_linux": "k3s"
+  },
+  "aws": {
+    "platform_type": "eks",
+    "kube_context": "database-assessment-platform-eks"
+  },
+  "azure": {
+    "platform_type": "aks",
+    "kube_context": "database-assessment-platform-aks"
+  },
+  "gcp": {
+    "platform_type": "gke",
+    "kube_context": "database-assessment-platform-gke"
+  }
+}

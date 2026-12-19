@@ -1,0 +1,16 @@
+integrations:
+  mysql:
+    enabled: true
+
+config:
+  mysql-config.yml: |
+    integrations:
+      - name: nri-mysql
+        env:
+          HOSTNAME: mysql
+          PORT: 3306
+          USERNAME: root
+          PASSWORD: changeme
+          DATABASE: mysql
+          ENABLE_SSL: false
+        interval: 15s

@@ -1,0 +1,16 @@
+id: newrelic
+type: observability
+name: New Relic
+
+capabilities:
+
+  monitor:
+    deploy: true
+    validate: true
+    destroy: true
+
+  registration:
+    postgres: true
+    mysql: true
+    mongodb: true
+    sybase: false

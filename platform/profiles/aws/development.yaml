@@ -1,0 +1,9 @@
+name: AWS Development
+
+provider: aws
+region: eu-west-2
+
+cluster:
+  control_plane: 1
+  workers: 2
+  instance_type: t3.small
