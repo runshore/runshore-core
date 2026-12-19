@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+###############################################################################
+# scripts/maintenance/tei_control.sh
+#
+# Turns the optional Ask AI "meaning search" service (TEI) on or off.
+#
+#   bash scripts/maintenance/tei_control.sh status   what is running (changes nothing)
+#   bash scripts/maintenance/tei_control.sh on       start TEI and connect Ask AI to it
+#   bash scripts/maintenance/tei_control.sh off      disconnect and stop TEI (frees about 1 GB of memory)
+#
+# WHERE TO RUN: on the computer where kubectl reaches your RunShore cluster and where the
+# RunShore UI runs: the Mac (not inside Lima), the Linux host, or the Windows WSL session.
+# Ask AI works without TEI: it then searches by keywords. See docs/ask-ai-search.md.
+#
+# It changes only the tei-embeddings deployment in the runshore-ai namespace and one
+# background kubectl port-forward that this script starts and stops. Safe to repeat.
+#   KUBE_CONTEXT     kubectl context (default: k3s if it exists, else the current one)
+#   TEI_LOCAL_PORT   local port for the connection (default 18080; if you change it, also
+#                    set RAG_QUERY_EMBED_URL=http://127.0.0.1:<port> for the RunShore UI)
+#   TEI_WAIT         seconds to wait for the pod to become ready (default 300)
+###############################################################################
+set -uo pipefail
+NS="runshore-ai"; DEP="tei-embeddings"; SVC="tei-embeddings"
+PORT="${TEI_LOCAL_PORT:-18080}"; WAIT="${TEI_WAIT:-300}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/runshore"; PIDF="$STATE/tei-port-forward.pid"; PFLOG="$STATE/tei-port-forward.log"
+URL="http://127.0.0.1:${PORT}"
+say() { printf '\n== %s ==\n' "$*"; }
+run() { printf '$ %s\n' "$*"; "$@"; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+CMD="${1:-}"
+case "$CMD" in status|on|off) ;; *) echo "Usage: bash scripts/maintenance/tei_control.sh status|on|off"; exit 2;; esac
+command -v kubectl >/dev/null 2>&1 || die "kubectl not found. Run this where kubectl can reach your RunShore cluster."
+command -v curl >/dev/null 2>&1 || die "curl not found."
+CTX="${KUBE_CONTEXT:-}"
+if [ -z "$CTX" ]; then
+  if kubectl config get-contexts -o name 2>/dev/null | grep -qx 'k3s'; then CTX="k3s"; else CTX="$(kubectl config current-context 2>/dev/null || true)"; fi
+fi
+[ -n "$CTX" ] || die "no kubectl context found. Set KUBE_CONTEXT."
+K() { kubectl --context "$CTX" "$@"; }
+kc() { printf '$ kubectl --context %s %s\n' "$CTX" "$*"; K "$@"; }
+mkdir -p "$STATE"
+
+pf_pid() { [ -f "$PIDF" ] && p="$(cat "$PIDF" 2>/dev/null)" && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && ps -p "$p" -o command= 2>/dev/null | grep -q 'port-forward' && echo "$p"; }
+tei_up() { curl -fsS -m 3 "$URL/info" 2>/dev/null | grep -q 'bge-small-en-v1.5'; }
+replicas() { K -n "$NS" get deployment "$DEP" -o jsonpath='{.spec.replicas}' 2>/dev/null; }
+ready() { K -n "$NS" get deployment "$DEP" -o jsonpath='{.status.readyReplicas}' 2>/dev/null; }
+have_dep() { K -n "$NS" get deployment "$DEP" >/dev/null 2>&1; }
+
+show_status() {
+  say "TEI status (context: $CTX)"
+  if ! have_dep; then
+    echo "TEI is not installed in this cluster (deployment $DEP in $NS not found)."
+    echo "Ask AI uses keyword search. To install it: kubectl --context $CTX apply -f platform/ai/embeddings/kubernetes/tei-embeddings.yaml"
+    return 1
+  fi
+  echo "Pod:        wanted=$(replicas) ready=$(ready || true)"
+  if p="$(pf_pid)"; then echo "Connection: running (kubectl port-forward, pid $p, $URL)"; else echo "Connection: not running"; fi
+  if tei_up; then echo "Service:    answering at $URL"; echo "Ask AI:     meaning + keyword search (hybrid)"
+  else echo "Service:    not answering at $URL"; echo "Ask AI:     keyword search only"; fi
+}
+
+case "$CMD" in
+status) show_status; exit 0;;
+on)
+  have_dep || { show_status; exit 1; }
+  say "Start TEI"
+  if [ "$(replicas)" != "1" ]; then kc -n "$NS" scale "deployment/$DEP" --replicas=1 || die "could not scale up"; else echo "(already scaled to 1)"; fi
+  echo "Waiting up to ${WAIT}s for the pod. The first start also downloads the model (about 130 MB) once."
+  kc -n "$NS" rollout status "deployment/$DEP" --timeout="${WAIT}s" || die "the pod did not become ready in ${WAIT}s. Check: kubectl --context $CTX -n $NS get pods"
+  say "Connect Ask AI"
+  if pf_pid >/dev/null && tei_up; then echo "(connection already running)"
+  else
+    if p="$(pf_pid)"; then kill "$p" 2>/dev/null; sleep 1; fi
+    if curl -s -m 2 -o /dev/null "$URL/" 2>/dev/null || (command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1); then
+      die "port $PORT is already used by something else. Free it, or set TEI_LOCAL_PORT and RAG_QUERY_EMBED_URL to another port."
+    fi
+    printf '$ kubectl --context %s -n %s port-forward svc/%s %s:80 (background)\n' "$CTX" "$NS" "$SVC" "$PORT"
+    nohup kubectl --context "$CTX" -n "$NS" port-forward "svc/$SVC" "${PORT}:80" >"$PFLOG" 2>&1 &
+    echo $! > "$PIDF"
+    for _ in $(seq 1 20); do tei_up && break; sleep 1; done
+    tei_up || { echo "The connection did not answer. Log: $PFLOG"; kill "$(cat "$PIDF")" 2>/dev/null; rm -f "$PIDF"; exit 1; }
+  fi
+  show_status
+  echo; echo "Done. Ask AI starts using it within 30 seconds."
+  ;;
+off)
+  say "Stop TEI"
+  if p="$(pf_pid)"; then echo "Stopping the connection (pid $p)"; kill "$p" 2>/dev/null; fi
+  rm -f "$PIDF"
+  if have_dep; then
+    if [ "$(replicas)" != "0" ]; then kc -n "$NS" scale "deployment/$DEP" --replicas=0 || die "could not scale down"; else echo "(already scaled to 0)"; fi
+    K -n "$NS" wait --for=delete pod -l "app.kubernetes.io/name=$DEP" --timeout=60s >/dev/null 2>&1 || true
+  else echo "(TEI is not installed in this cluster; nothing to stop)"; fi
+  show_status || true
+  echo; echo "Done. Ask AI uses keyword search."
+  ;;
+esac

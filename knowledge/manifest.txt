@@ -54,6 +54,7 @@ support/aws/check_eks.sh
 # Customer troubleshooting pages added in r5 phase 2
 docs/troubleshooting.md
 docs/troubleshooting/disk-space.md
+docs/ask-ai-search.md
 
 # LEARN structured lessons (learning/README.md). List every lesson file:
 # the tab reads learning/ beside docs/ in the installed bundle.

@@ -154,5 +154,11 @@
   {"id": "retrieval-49", "engine": "", "tool": "",
    "question": "Which ports does the Kubernetes dashboard listen on by default?",
    "expected_sources": [],
-   "trap": "Out of corpus: nothing relevant should be found"}
+   "trap": "Out of corpus: nothing relevant should be found"},
+  {"id": "retrieval-50", "engine": "", "tool": "",
+   "question": "How do I switch the Ask AI meaning search (TEI) off to free memory?",
+   "expected_sources": ["docs/ask-ai-search.md"]},
+  {"id": "retrieval-51", "engine": "", "tool": "",
+   "question": "What does Ask AI do when the embedding service stops answering?",
+   "expected_sources": ["docs/ask-ai-search.md"]}
 ]
