@@ -42,9 +42,13 @@ if [ -n "$LIMA" ]; then
   # kubectl inside the VM: plain kubectl if it works, else k3s's own
   if limactl shell "$LIMA" -- kubectl version --request-timeout=10s >/dev/null 2>&1 || limactl shell "$LIMA" -- kubectl get ns --request-timeout=10s >/dev/null 2>&1; then KB="kubectl"; else KB="sudo k3s kubectl"; fi
   CTX="lima:$LIMA"
+  SSHCFG="$HOME/.lima/$LIMA/ssh.config"
+  # Lima keeps one shared ssh connection per VM; a forward added through it outlives our command. Remove ours (and only ours).
+  lima_unforward() { [ -f "$SSHCFG" ] && ssh -F "$SSHCFG" -O cancel -L "${PORT}:127.0.0.1:$((PORT+10000))" "lima-$LIMA" >/dev/null 2>&1; return 0; }
   K() { limactl shell "$LIMA" -- $KB "$@"; }
   kc() { printf '$ [in Lima %s] %s %s\n' "$LIMA" "$KB" "$*"; K "$@"; }
 else
+  lima_unforward() { return 0; }
   CTX="${KUBE_CONTEXT:-}"
   if [ -z "$CTX" ]; then
     # Never fall back to kubectl's "current" context: on a machine that also reaches AWS, Azure or Google clusters it could be a cloud one.
@@ -98,24 +102,25 @@ on)
   if pf_pid >/dev/null && tei_up; then echo "(connection already running)"
   else
     if p="$(pf_pid)"; then kill "$p" 2>/dev/null; sleep 1; fi
+    lima_unforward
     if curl -s -m 2 -o /dev/null "$URL/" 2>/dev/null || (command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1); then
-      die "port $PORT is already used by something else. Free it, or set TEI_LOCAL_PORT and RAG_QUERY_EMBED_URL to another port."
+      owner="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $1" (pid "$2")"}')"
+      die "port $PORT is already used by ${owner:-something else}. Free it, or set TEI_LOCAL_PORT and RAG_QUERY_EMBED_URL to another port."
     fi
     if [ -n "$LIMA" ]; then
       # Do not depend on Lima's automatic port forwarding: open our own ssh tunnel Mac:PORT -> VM:VMPORT, and run the
       # kubectl port-forward inside the VM on VMPORT (a different port, so nothing already listening in the VM can clash).
-      SSHCFG="$HOME/.lima/$LIMA/ssh.config"
       [ -f "$SSHCFG" ] || die "Lima ssh config not found ($SSHCFG)."
       VMPORT=$((PORT+10000))
       printf '$ ssh -F %s -tt -L %s:127.0.0.1:%s lima-%s "%s -n %s port-forward --address 127.0.0.1 svc/%s %s:80" (background)\n' "$SSHCFG" "$PORT" "$VMPORT" "$LIMA" "$KB" "$NS" "$SVC" "$VMPORT"
-      nohup ssh -F "$SSHCFG" -tt -o ExitOnForwardFailure=yes -L "${PORT}:127.0.0.1:${VMPORT}" "lima-$LIMA" "$KB -n $NS port-forward --address 127.0.0.1 svc/$SVC ${VMPORT}:80" </dev/null >"$PFLOG" 2>&1 &
+      nohup ssh -F "$SSHCFG" -tt -o ControlMaster=no -o ControlPath=none -o ControlPersist=no -o ExitOnForwardFailure=yes -L "${PORT}:127.0.0.1:${VMPORT}" "lima-$LIMA" "$KB -n $NS port-forward --address 127.0.0.1 svc/$SVC ${VMPORT}:80" </dev/null >"$PFLOG" 2>&1 &
     else
       printf '$ kubectl --context %s -n %s port-forward svc/%s %s:80 (background)\n' "$CTX" "$NS" "$SVC" "$PORT"
       nohup kubectl --context "$CTX" -n "$NS" port-forward "svc/$SVC" "${PORT}:80" >"$PFLOG" 2>&1 &
     fi
     echo $! > "$PIDF"
     for _ in $(seq 1 20); do tei_up && break; sleep 1; done
-    tei_up || { echo "The connection did not answer. Log ($PFLOG):"; head -5 "$PFLOG" 2>/dev/null | sed 's/^/    /'; kill "$(cat "$PIDF")" 2>/dev/null; rm -f "$PIDF"; exit 1; }
+    tei_up || { echo "The connection did not answer. Log: $PFLOG"; kill "$(cat "$PIDF")" 2>/dev/null; rm -f "$PIDF"; exit 1; }
   fi
   show_status
   echo; echo "Done. Ask AI starts using it within 30 seconds."
@@ -124,6 +129,7 @@ off)
   say "Stop TEI"
   if p="$(pf_pid)"; then echo "Stopping the connection (pid $p)"; kill "$p" 2>/dev/null; fi
   rm -f "$PIDF"
+  lima_unforward
   [ -n "$LIMA" ] && { limactl shell "$LIMA" -- pkill -f "[p]ort-forward.*svc/$SVC" >/dev/null 2>&1 || true; }
   if ! reachable; then echo "WARNING: the cluster ($CTX) did not answer within 15 s, so I could not confirm TEI is stopped. The connection is closed. Try again when the cluster is up."; exit 1; fi
   if have_dep; then
