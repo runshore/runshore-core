@@ -14,7 +14,8 @@
 #
 # It changes only the tei-embeddings deployment in the runshore-ai namespace and one
 # background kubectl port-forward that this script starts and stops. Safe to repeat.
-#   KUBE_CONTEXT     kubectl context (default: k3s if it exists, else the current one)
+#   KUBE_CONTEXT     kubectl context of the LOCAL cluster (default: k3s, or the one Lima context if there is exactly one).
+#                    Cloud-looking contexts (AWS/Azure/Google) are refused. It never uses kubectl's "current" context.
 #   TEI_LOCAL_PORT   local port for the connection (default 18080; if you change it, also
 #                    set RAG_QUERY_EMBED_URL=http://127.0.0.1:<port> for the RunShore UI)
 #   TEI_WAIT         seconds to wait for the pod to become ready (default 300)
@@ -34,9 +35,17 @@ command -v kubectl >/dev/null 2>&1 || die "kubectl not found. Run this where kub
 command -v curl >/dev/null 2>&1 || die "curl not found."
 CTX="${KUBE_CONTEXT:-}"
 if [ -z "$CTX" ]; then
-  if kubectl config get-contexts -o name 2>/dev/null | grep -qx 'k3s'; then CTX="k3s"; else CTX="$(kubectl config current-context 2>/dev/null || true)"; fi
+  # Never fall back to kubectl's "current" context: on a machine that also reaches AWS, Azure or Google clusters it could be a cloud one.
+  ctxs="$(kubectl config get-contexts -o name 2>/dev/null)"
+  if echo "$ctxs" | grep -qx 'k3s'; then CTX="k3s"
+  elif [ "$(echo "$ctxs" | grep -ci 'lima')" = 1 ]; then CTX="$(echo "$ctxs" | grep -i 'lima')"
+  fi
 fi
-[ -n "$CTX" ] || die "no kubectl context found. Set KUBE_CONTEXT."
+[ -n "$CTX" ] || die "no local (k3s or Lima) kubectl context found. Set KUBE_CONTEXT to your local cluster's context (kubectl config get-contexts)."
+# This script manages the LOCAL RunShore cluster only. Refuse contexts that look like a cloud cluster.
+if [ "${TEI_ALLOW_CLOUD:-0}" != "1" ] && echo "$CTX" | grep -qiE 'arn:aws|eks|aks|gke|azure|amazonaws|googleapis'; then
+  die "context '$CTX' looks like a cloud cluster (AWS/Azure/Google). This script is for the local cluster. Nothing changed. (Override only on purpose: TEI_ALLOW_CLOUD=1)"
+fi
 K() { kubectl --context "$CTX" "$@"; }
 kc() { printf '$ kubectl --context %s %s\n' "$CTX" "$*"; K "$@"; }
 mkdir -p "$STATE"
