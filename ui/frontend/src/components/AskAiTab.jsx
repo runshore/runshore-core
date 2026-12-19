@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
+import { normalizeKnowledgeSources, sourceLabel } from "./knowledgeSources.js";
 
 // ASK AI -- chat with the read-only platform assistant
 // (POST /api/v1/ai/chat). Answers are grounded in live platform state via
@@ -620,6 +621,7 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
           citations: Array.isArray(data.citations)
             ? data.citations.filter((c) => c && /^https?:\/\//.test(String(c.url || "")))
             : [],
+          knowledge: normalizeKnowledgeSources(data),
           truncated: Boolean(data.truncated),
         },
       ]);
@@ -803,6 +805,33 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
                     </a>
                   </span>
                 ))}
+              </div>
+            )}
+            {m.knowledge && m.knowledge.cited.length > 0 && (
+              <div style={{ marginTop: "6px", color: "#A4AAB3", fontSize: "10px" }}>
+                From the RunShore knowledge base:{" "}
+                {m.knowledge.cited.map((s, i) => (
+                  <span key={`${s.file}-${s.lineStart}-${i}`}>
+                    {i > 0 && " \u00b7 "}
+                    {sourceLabel(s)}
+                  </span>
+                ))}
+              </div>
+            )}
+            {m.knowledge && m.knowledge.cited.length === 0 && m.knowledge.searched.length > 0 && (
+              <div style={{ marginTop: "6px", color: "#A4AAB3", fontSize: "10px" }}>
+                Searched the knowledge base; the answer names none of:{" "}
+                {m.knowledge.searched.slice(0, 3).map((s, i) => (
+                  <span key={`${s.file}-${s.lineStart}-${i}`}>
+                    {i > 0 && " \u00b7 "}
+                    {sourceLabel(s)}
+                  </span>
+                ))}
+              </div>
+            )}
+            {m.knowledge && m.knowledge.unverified.length > 0 && (
+              <div style={{ marginTop: "6px", color: "#C6B88E", fontSize: "11px" }}>
+                Check before relying on this: the answer names {m.knowledge.unverified.join(", ")}, which this search did not find.
               </div>
             )}
             {m.role === "assistant" &&

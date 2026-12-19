@@ -177,6 +177,12 @@ type ChatResponse struct {
 	Truncated bool `json:"truncated,omitempty"`
 	// Citations are the web sources the answer relied on (shown by the UI).
 	Citations []Citation `json:"citations,omitempty"`
+	// KnowledgeSources are the passages of the shipped knowledge base that search_runbooks
+	// returned for this answer, with file, heading and line range. Cited is true when the
+	// answer names the file.
+	KnowledgeSources []KnowledgeSource `json:"knowledge_sources,omitempty"`
+	// UnverifiedSources are file paths the answer names that were not retrieved this turn.
+	UnverifiedSources []string `json:"unverified_sources,omitempty"`
 	// WebSearch is "on", "off" or "unavailable" for this answer.
 	WebSearch string `json:"web_search,omitempty"`
 }
