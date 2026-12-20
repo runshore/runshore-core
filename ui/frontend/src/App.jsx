@@ -671,7 +671,7 @@ export default function App() {
           continue;
         }
 
-        let statusData = null;
+        let statusData;
 
         try {
           statusData = await statusResponse.json();
