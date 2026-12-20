@@ -46,6 +46,9 @@ type ragRuntime struct {
 	statusUntil  time.Time
 
 	newEmbedder func(baseURL string, dims int, timeout time.Duration) (ragEmbedder, error)
+
+	// tests only: replaces the GET /info probe behind searchStatus().Service
+	probeService func() string
 }
 
 func newRAGRuntime() *ragRuntime {

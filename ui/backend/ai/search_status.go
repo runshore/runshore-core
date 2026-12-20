@@ -22,6 +22,7 @@ type searchStatus struct {
 	Reason  string `json:"reason"`  // ok | configured_keyword | no_index | tei_off | paused | model_mismatch
 	Message string `json:"message"` // plain English for the tab
 	Docs    string `json:"docs"`    // customer page that explains TEI and how to turn it on or off
+	Service string `json:"service"` // "on" or "off": does the embedding service itself answer (independent of the index)
 }
 
 var searchStatusMessages = map[string]string{
@@ -57,7 +58,19 @@ func (r *ragRuntime) searchStatus() searchStatus {
 	return s
 }
 
+// computeSearchStatus adds the service state to the reason. The service is probed even when
+// there is no index, so the AI Search button can always show On or Off.
 func (r *ragRuntime) computeSearchStatus() searchStatus {
+	s := r.computeSearchReason()
+	if r.probeService != nil {
+		s.Service = r.probeService()
+	} else {
+		s.Service = probeEmbeddingService(queryEmbedURL(), searchStatusProbeTimeout)
+	}
+	return s
+}
+
+func (r *ragRuntime) computeSearchReason() searchStatus {
 	mode, err := configuredRAGRetrievalMode()
 	if err == nil && mode == "lexical" {
 		return newSearchStatus("configured_keyword")

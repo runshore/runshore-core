@@ -1,7 +1,7 @@
 // Run: node --test ui/frontend/tests/teiControl.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runTeiAction, teiActionLabel } from "../src/components/teiControl.js";
+import { runTeiAction, teiActionLabel, teiToggleView, fetchTeiService } from "../src/components/teiControl.js";
 
 const json = (body, ok = true) => ({ ok, json: async () => body });
 const noSleep = () => Promise.resolve();
@@ -64,4 +64,28 @@ test("gives up after the time limit with a pointer to the script", async () => {
   const r = await runTeiAction("on", { origin: "http://b", fetchFn, sleep: noSleep, intervalMs: 1, maxMs: 0 });
   assert.equal(r.ok, false);
   assert.match(r.text, /Still running after 10 minutes/);
+});
+
+test("the one button shows the state and does the opposite", () => {
+  assert.deepEqual(teiToggleView("on", null), { label: "AI Search: On", action: "off", dot: "#10B981", disabled: false });
+  assert.deepEqual(teiToggleView("off", null), { label: "AI Search: Off", action: "on", dot: "#6B7280", disabled: false });
+  assert.equal(teiToggleView("on", "off").disabled, true);
+  assert.equal(teiToggleView("off", "on").label, "AI Search: starting...");
+  assert.equal(teiToggleView("on", "off").label, "AI Search: stopping...");
+  for (const odd of ["unknown", undefined, null, "ON", "yes"]) {
+    const v = teiToggleView(odd, null);
+    assert.equal(v.action, null, `no action for ${String(odd)}`);
+    assert.equal(v.disabled, true);
+  }
+});
+
+test("the state comes from the read-only status and falls back to unknown", async () => {
+  const calls = [];
+  const ok = (service) => async (url) => { calls.push(url); return json({ service }); };
+  assert.equal(await fetchTeiService("http://h:8080", ok("on")), "on");
+  assert.equal(await fetchTeiService("http://h:8080", ok("off")), "off");
+  assert.deepEqual(calls, ["http://h:8080/api/v1/ai/search-status", "http://h:8080/api/v1/ai/search-status"]);
+  assert.equal(await fetchTeiService("x", ok("maybe")), "unknown");
+  assert.equal(await fetchTeiService("x", async () => json({}, false)), "unknown");
+  assert.equal(await fetchTeiService("x", async () => { throw new Error("down"); }), "unknown");
 });

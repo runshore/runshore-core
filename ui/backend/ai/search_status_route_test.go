@@ -29,7 +29,7 @@ func TestSearchStatusRoute(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 4 || got["search"] != "keyword" || got["reason"] != "tei_off" {
+	if len(got) != 5 || got["search"] != "keyword" || got["reason"] != "tei_off" || got["service"] != "off" {
 		t.Fatalf("unexpected body: %s", w.Body.String())
 	}
 	if strings.Contains(w.Body.String(), "127.0.0.1") {

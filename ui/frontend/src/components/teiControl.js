@@ -58,3 +58,25 @@ export async function runTeiAction(action, { origin, onUpdate, fetchFn = fetch, 
   say(text, "done");
   return { ok: false, text };
 }
+
+// r5 phase 13: ONE button that shows the state and does the opposite when pressed.
+// service is "on", "off" or anything else (unknown: the backend did not answer).
+export function teiToggleView(service, busyAction) {
+  if (busyAction === "on") return { label: "AI Search: starting...", action: null, dot: "#F59E0B", disabled: true };
+  if (busyAction === "off") return { label: "AI Search: stopping...", action: null, dot: "#F59E0B", disabled: true };
+  if (service === "on") return { label: "AI Search: On", action: "off", dot: "#10B981", disabled: false };
+  if (service === "off") return { label: "AI Search: Off", action: "on", dot: "#6B7280", disabled: false };
+  return { label: "AI Search: ?", action: null, dot: "#6B7280", disabled: true };
+}
+
+// Reads the read-only status the Ask AI tab already uses. Returns "on", "off" or "unknown".
+export async function fetchTeiService(origin, fetchFn = fetch) {
+  try {
+    const resp = await fetchFn(`${origin}/api/v1/ai/search-status`);
+    if (!resp.ok) return "unknown";
+    const data = await resp.json();
+    return data?.service === "on" || data?.service === "off" ? data.service : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
