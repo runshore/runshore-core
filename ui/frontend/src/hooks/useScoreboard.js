@@ -24,16 +24,13 @@ export default function useScoreboard() {
   const [scoreboardLoading, setScoreboardLoading] = useState(true);
   const [scoreboardError, setScoreboardError] = useState(null);
 
-  const refreshScoreboard = useCallback(async () => {
-    setScoreboardLoading(true);
-    setScoreboardError(null);
-
-    try {
-      const payload = await fetchAssessmentScoreboard();
-
+  // The request itself. It sets no state until the answer arrives, so the first load (loading starts as true) can run from an effect.
+  const fetchScoreboard = useCallback(() => fetchAssessmentScoreboard()
+    .then((payload) => {
       setScoreboard(payload.platforms);
       setScoreboardScopes(Array.isArray(payload.scopes) ? payload.scopes : []);
-    } catch (err) {
+    })
+    .catch((err) => {
       setScoreboard([]);
       setScoreboardScopes([]);
 
@@ -42,14 +39,19 @@ export default function useScoreboard() {
           ? err.message
           : "Unable to retrieve assessment scoreboard."
       );
-    } finally {
-      setScoreboardLoading(false);
-    }
-  }, []);
+    })
+    .finally(() => setScoreboardLoading(false)), []);
+
+  // A refresh asked for by the user or by another action: show the loading state first.
+  const refreshScoreboard = useCallback(() => {
+    setScoreboardLoading(true);
+    setScoreboardError(null);
+    return fetchScoreboard();
+  }, [fetchScoreboard]);
 
   useEffect(() => {
-    refreshScoreboard();
-  }, [refreshScoreboard]);
+    fetchScoreboard();
+  }, [fetchScoreboard]);
 
   const resetScoreboard = useCallback(async (filters) => {
     setScoreboardLoading(true);
