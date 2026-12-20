@@ -19,7 +19,7 @@ const CHIPS = [
 ];
 const HEADER = /^===== (.+?) \| (.+?) =====$/;
 
-export function parseDiagnostics(text) {
+function parseDiagnostics(text) {
   const lines = String(text || "").split("\n");
   const sections = [];
   lines.forEach((line, i) => {
@@ -29,7 +29,7 @@ export function parseDiagnostics(text) {
   return { lines, sections };
 }
 
-export function findMatches(lines, query) {
+function findMatches(lines, query) {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const out = [];
