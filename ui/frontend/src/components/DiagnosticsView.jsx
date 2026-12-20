@@ -64,7 +64,6 @@ export default function DiagnosticsView({ entry }) {
   const matches = useMemo(() => findMatches(lines, query), [lines, query]);
   const lineRefs = useRef({});
 
-  useEffect(() => setCurrent(0), [query]);
   useEffect(() => {
     const m = matches[current];
     if (m && lineRefs.current[m.line]) lineRefs.current[m.line].scrollIntoView({ block: "center" });
@@ -122,7 +121,7 @@ export default function DiagnosticsView({ entry }) {
             type="search"
             value={query}
             placeholder="Find in diagnostics (pod, error, OOMKilled, ...)"
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setCurrent(0); }}
             onKeyDown={(e) => { if (e.key === "Enter") step(e.shiftKey ? -1 : 1); }}
             style={{ flex: 1, minWidth: 0, background: C.input, border: `1px solid ${C.border}`, color: C.text, borderRadius: "4px", padding: "5px 8px", fontFamily: "var(--font-sans, inherit)", fontSize: "11px" }}
           />
