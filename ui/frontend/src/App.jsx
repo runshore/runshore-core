@@ -32,6 +32,7 @@ import { getScopeOptions, getScope, runDatabaseDiagnostics, getHostInfo } from "
 import { BACKEND_ORIGIN, PROXY_ORIGIN } from "./services/hosts"; // dbplat-same-host-api
 import { SIDE_WIDTH, PLATFORM_WIDTH, PLATFORM_GRID, RIGHT_COLUMN, THREE_COLUMNS } from "./components/shared/layout";
 import { displayName } from "./components/shared/displayText"; // runshore-sentence-case: top row
+import { runTeiAction, teiActionLabel } from "./components/teiControl"; // r5 phase 10: Ask AI search on/off
 
 
 const styles = {
@@ -550,6 +551,7 @@ export default function App() {
   // reset actually completed, since there's no reliable synchronous
   // signal for that.
   const [resettingStack, setResettingStack] = useState(false);
+  const [teiBusy, setTeiBusy] = useState(false); // r5 phase 10
   const [restartNotice, setRestartNotice] = useState("");
   const [adminCredentialsOpen, setAdminCredentialsOpen] = useState(false);
 
@@ -1179,6 +1181,33 @@ useEffect(() => {
                 >
                   Disk Space
                 </button>
+                {/* r5 phase 10: Ask AI meaning search (TEI) on/off. Two fixed actions, no typed commands;
+                    the script's own output appears in ACTIVITY. Ask AI works without it (keywords only). */}
+                {["on", "off"].map((teiAction) => (
+                  <button
+                    key={`tei-${teiAction}`}
+                    type="button"
+                    style={{ ...btn, ...(teiBusy ? off : {}) }}
+                    disabled={teiBusy}
+                    title={teiAction === "on"
+                      ? "Start the optional meaning-search service for Ask AI (about 1 GB of memory). Ask AI works without it."
+                      : "Stop the meaning-search service and free its memory. Ask AI keeps working with keyword search."}
+                    onClick={async () => {
+                      const show = (logStream) => setActiveLogContext({
+                        type: "ADMIN", name: "SYSTEM", action: "AI SEARCH", logStream,
+                      });
+                      setTeiBusy(true);
+                      setActiveTab("ACTIVITY");
+                      try {
+                        await runTeiAction(teiAction, { origin: BACKEND_ORIGIN, onUpdate: (text) => show(text) });
+                      } finally {
+                        setTeiBusy(false);
+                      }
+                    }}
+                  >
+                    {teiActionLabel(teiAction)}
+                  </button>
+                ))}
                 <button
                   type="button"
                   style={{ ...btn, color: '#F59E0B', borderColor: '#B7791F', ...(resettingStack ? off : {}) }}

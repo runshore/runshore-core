@@ -40,3 +40,13 @@ Running `on` or `off` twice is harmless. If port 18080 is already used by someth
 - If the search index does not match the documents, or TEI is missing, Ask AI says that it used keyword search.
 - If nothing relevant is found, Ask AI should say so, and should not guess.
 - The Ask AI tab shows one line saying which search is in use: "keywords + meaning" or "keywords only", with the reason (for example, the embedding service is off). It checks again every 30 seconds and only reads; it never turns anything on or off.
+
+## Turning meaning search on or off from the app
+
+In the app, the Administration area has two buttons, **AI Search On** and **AI Search Off**. They run the same steps as
+`scripts/maintenance/tei_control.sh on` and `off` and show the output in the Activity tab. They cannot run anything else.
+Ask AI never has access to them.
+
+The app must be started from a terminal where `kubectl` reaches your cluster. With the Lima setup, set
+`TEI_LIMA_INSTANCE=runshore-linux` (your Lima instance name) in that terminal before starting the app, so the buttons can reach it.
+The first start can take a few minutes while the model loads; Ask AI keeps using keyword search until then.
