@@ -20,6 +20,7 @@ import { getLatestLog, tailLog } from '../services/logApi';
 export default function useLiveLogs(pipelineStatus) {
     const [liveLogsOpen, setLiveLogsOpen] = useState(false);
     const [liveLogContent, setLiveLogContent] = useState('');
+    const [liveLogFile, setLiveLogFile] = useState(''); // the file name for the screen (the ref below is for the poller)
     const [liveLogNote, setLiveLogNote] = useState('');
     const liveLogFileRef = useRef('');
     const liveLogOffsetRef = useRef(0);
@@ -54,6 +55,7 @@ export default function useLiveLogs(pipelineStatus) {
         setLiveLogNote('');
         liveLogOffsetRef.current = 0;
         liveLogFileRef.current = '';
+        setLiveLogFile('');
         stopLiveLogPolling();
 
         try {
@@ -63,6 +65,7 @@ export default function useLiveLogs(pipelineStatus) {
                 return;
             }
             liveLogFileRef.current = data.file;
+            setLiveLogFile(data.file);
             await pollLiveLog();
             liveLogIntervalRef.current = setInterval(pollLiveLog, 2000);
         } catch {
@@ -93,6 +96,7 @@ export default function useLiveLogs(pipelineStatus) {
         liveLogContent,
         liveLogNote,
         liveLogFileRef,
+        liveLogFile,
         openLiveLogs,
         closeLiveLogs,
     };
