@@ -384,7 +384,7 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
                 ])].join("\n");
                 const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1500); };
                 if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done).catch(() => {});
-                else { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch (e) { /* ignore */ } document.body.removeChild(t); }
+                else { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch { /* ignore */ } document.body.removeChild(t); }
               }}>{copied ? "Copied" : "Copy log"}</button>
               <button type="button" style={btn} disabled={Boolean(running)} onClick={() => { setResults([]); setShowTools(false); }}>Clear</button>
               </span>

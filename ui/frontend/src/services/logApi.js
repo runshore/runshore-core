@@ -24,8 +24,8 @@ async function get(url) {
 
     try {
         payload = await response.json();
-    } catch (_) {
-        throw new Error("Backend returned an invalid JSON response.");
+    } catch (error) {
+        throw new Error("Backend returned an invalid JSON response.", { cause: error });
     }
 
     if (!response.ok) {

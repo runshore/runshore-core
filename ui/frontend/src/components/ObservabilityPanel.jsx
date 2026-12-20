@@ -1,4 +1,3 @@
-import React from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 
 export default function ObservabilityPanel({

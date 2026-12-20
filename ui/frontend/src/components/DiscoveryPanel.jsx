@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { runTimerLine } from "../hooks/runTimer"; // dbplat-run-timer
 import { runId, runLabel } from "../hooks/activityHistory"; // dbplat-activity-history

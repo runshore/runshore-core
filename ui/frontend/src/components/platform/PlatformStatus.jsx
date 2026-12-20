@@ -1,4 +1,3 @@
-import React from "react";
 import "./PlatformStatus.css";
 
 export default function PlatformStatus({

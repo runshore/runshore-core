@@ -42,7 +42,7 @@ export default function useLiveLogs(pipelineStatus) {
             if (typeof data.newOffset === 'number') {
                 liveLogOffsetRef.current = data.newOffset;
             }
-        } catch (err) {
+        } catch {
             // Transient network hiccup — next poll tick retries, no need to
             // surface every blip as an error in a 2s-interval poller.
         }
@@ -65,7 +65,7 @@ export default function useLiveLogs(pipelineStatus) {
             liveLogFileRef.current = data.file;
             await pollLiveLog();
             liveLogIntervalRef.current = setInterval(pollLiveLog, 2000);
-        } catch (err) {
+        } catch {
             setLiveLogNote('[ERROR] Could not reach the log endpoint.');
         }
     };

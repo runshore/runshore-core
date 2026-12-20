@@ -1,4 +1,3 @@
-import React from "react";
 
 /**
  * LiveLogsModal — the streaming deploy/destroy log viewer. Extracted

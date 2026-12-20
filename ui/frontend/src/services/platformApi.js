@@ -41,8 +41,8 @@ async function post(url, body) {
 
     try {
         payload = await response.json();
-    } catch (_) {
-        throw new Error("Backend returned an invalid JSON response.");
+    } catch (error) {
+        throw new Error("Backend returned an invalid JSON response.", { cause: error });
     }
 
     if (!response.ok) {
@@ -88,8 +88,8 @@ async function get(url) {
 
     try {
         payload = await response.json();
-    } catch (_) {
-        throw new Error("Backend returned an invalid JSON response.");
+    } catch (error) {
+        throw new Error("Backend returned an invalid JSON response.", { cause: error });
     }
 
     if (!response.ok) {

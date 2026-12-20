@@ -1,6 +1,6 @@
 import CollapsibleSection from "./shared/CollapsibleSection"; // runshore-collapse-panels
 import { displayName, sentenceCase } from "./shared/displayText"; // runshore-sentence-case
-import React, { useRef } from "react";
+import { useRef } from "react";
 import useFitToWindow from "./shared/useFitToWindow"; // runshore-fit-window
 
 export default function PlatformStatusPanel({

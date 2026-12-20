@@ -1,4 +1,3 @@
-import React from 'react';
 import './FormControl.css';
 
 export const SelectControl = ({ label, options, ...props }) => (

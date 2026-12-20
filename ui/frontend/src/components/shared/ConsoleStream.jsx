@@ -1,4 +1,3 @@
-import React from 'react';
 import './ConsoleStream.css';
 
 export const ConsoleStream = ({ logs, statusText }) => {

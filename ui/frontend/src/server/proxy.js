@@ -86,7 +86,7 @@ function matchKubeContext(name) {
     try {
         contexts = dbplatExecFileSync("kubectl", ["config", "get-contexts", "-o", "name"], { encoding: "utf8", timeout: 5000 })
             .split("\n").map((s) => s.trim()).filter(Boolean);
-    } catch (err) {
+    } catch {
         return name;
     }
     if (contexts.includes(name)) return name;

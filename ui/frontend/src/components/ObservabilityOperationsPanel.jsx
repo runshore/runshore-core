@@ -1,7 +1,7 @@
 import PanelSelect from "./shared/PanelSelect"; // runshore-panel-select
 import { displayName, sentenceCase } from "./shared/displayText"; // runshore-sentence-case
 import CollapsibleSection from "./shared/CollapsibleSection"; // runshore-collapse-panels
-import React, { useState } from "react";
+import { useState } from "react";
 import usePlatform from "../hooks/usePlatform";
 import { inProgressLabel } from "./operationProgress"; // dbplat-in-progress-label
 

@@ -11,7 +11,7 @@
 //    patch_scripts/), served by GET /api/v1/learn/index | /doc | /search.
 // Read-only apart from the learner's own progress. Markdown is rendered as
 // React elements only, never as raw HTML; only http(s) links are clickable.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 
 const API = `${BACKEND_ORIGIN}/api/v1/learn`;

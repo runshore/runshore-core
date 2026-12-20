@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 
 // Key fields are masked with CSS instead of a password box where the browser
@@ -424,7 +424,7 @@ export default function AdminCredentialsPanel({
       setCredentials(data.credentials || []);
       setSplunkHelp(data.splunk_license_help || "");
       setLicenseFile(data.splunk_license_file || null);
-    } catch (error) {
+    } catch {
       setCredentials([]);
     } finally {
       setLoading(false);

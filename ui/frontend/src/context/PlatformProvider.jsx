@@ -1,4 +1,4 @@
-import React, { useMemo, useReducer } from "react";
+import { useMemo, useReducer } from "react";
 import PlatformContext from "./PlatformContext";
 import platformReducer from "./platformReducer";
 import initialState from "./initialState";

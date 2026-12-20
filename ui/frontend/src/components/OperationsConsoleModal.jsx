@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { PROXY_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 
 const ALLOWED_SCOPES = new Set(["kubernetes", "aws", "azure", "gcp"]);

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 /*
  * ScoreboardTimings (dbplat-scoreboard-timings, dbplat-timings-v2) -- how long each test took,

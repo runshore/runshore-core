@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, cloneElement, isValidElement } from 'react';
+import { useState, useEffect, useRef, useCallback, cloneElement, isValidElement } from 'react';
 import usePipeline from './hooks/usePipeline';
 import { getDatabaseWorkloadStatus } from './context/platformReducer';
 import useConnectionInfo from './hooks/useConnectionInfo';

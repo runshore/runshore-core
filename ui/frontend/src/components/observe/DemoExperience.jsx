@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 // Self-contained product familiarisation. This component uses illustrative data
 // and local UI state only; it does not call RunShore APIs or operate infrastructure.
