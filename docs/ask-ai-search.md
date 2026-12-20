@@ -43,7 +43,7 @@ Running `on` or `off` twice is harmless. If port 18080 is already used by someth
 
 ## Turning meaning search on or off from the app
 
-In the app, the button row at the top (next to Disk Space and Restart App) has one button that shows the state: **AI Search: On**
+In the app, the status strip at the top (after Telemetry) has one button that shows the state: **AI Search: On**
 (green dot) or **AI Search: Off** (grey dot). Pressing it does the opposite. It runs the same steps as
 `scripts/maintenance/tei_control.sh on` and `off` and shows the output in the Activity tab. It cannot run anything else.
 Ask AI never has access to it. The state is read again every 15 seconds and after each press.

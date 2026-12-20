@@ -1158,6 +1158,41 @@ useEffect(() => {
                 <span style={chip}>Scope: <strong style={{color: '#3B82F6'}}>{displayName(domainScope || '')}</strong></span>
                 <span style={chip}>Engine: <strong>{containerList.length > 0 ? 'Active' : 'None'}</strong></span>
                 <span style={chip}>Telemetry: <strong>{containerList.some(c => c.name.includes('pmm')) ? 'Active' : 'None'}</strong></span>
+                {/* r5 phase 13c: the meaning-search state is a status, so it lives in the status strip. Click = do the opposite. */}
+                {(() => {
+                  const view = teiToggleView(teiService, teiBusy);
+                  return (
+                    <button
+                      type="button"
+                      style={{ ...chip, cursor: view.disabled ? 'not-allowed' : 'pointer', opacity: view.disabled ? 0.7 : 1, font: 'inherit', fontSize: '11px', color: 'inherit' }}
+                      disabled={view.disabled}
+                      title={teiService === "on"
+                        ? "The meaning-search service is ON (about 1 GB of memory). Click to turn it off. Ask AI keeps working with keyword search."
+                        : teiService === "off"
+                          ? "The meaning-search service is OFF. Click to turn it on (about 1 GB of memory). Ask AI works without it."
+                          : "Checking the meaning-search service..."}
+                      onClick={async () => {
+                        const action = view.action;
+                        if (!action) return;
+                        const show = (logStream) => setActiveLogContext({
+                          type: "ADMIN", name: "SYSTEM", action: "AI SEARCH", logStream,
+                        });
+                        setTeiBusy(action);
+                        setActiveTab("ACTIVITY");
+                        try {
+                          await runTeiAction(action, { origin: BACKEND_ORIGIN, onUpdate: (text) => show(text) });
+                        } finally {
+                          setTeiBusy(null);
+                          setTimeout(refreshTei, 6000); // the status is cached for a few seconds
+                          refreshTei();
+                        }
+                      }}
+                    >
+                      <span aria-hidden="true" style={{ width: "8px", height: "8px", borderRadius: "50%", background: view.dot, flex: "none" }} />
+                      {view.label}
+                    </button>
+                  );
+                })()}
               </div>
               {appMode !== 'learn' && (
               <div className="runshore-btn-row" style={{ alignItems: 'center', display: 'grid', gridTemplateColumns: PLATFORM_GRID }}>
@@ -1190,40 +1225,6 @@ useEffect(() => {
                 </button>
                 {/* r5 phase 10: Ask AI meaning search (TEI) on/off. Two fixed actions, no typed commands;
                     the script's own output appears in ACTIVITY. Ask AI works without it (keywords only). */}
-                {(() => {
-                  const view = teiToggleView(teiService, teiBusy);
-                  return (
-                    <button
-                      type="button"
-                      style={{ ...btn, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", whiteSpace: "nowrap", ...(view.disabled ? off : {}) }}
-                      disabled={view.disabled}
-                      title={teiService === "on"
-                        ? "The meaning-search service is ON (about 1 GB of memory). Click to turn it off. Ask AI keeps working with keyword search."
-                        : teiService === "off"
-                          ? "The meaning-search service is OFF. Click to turn it on (about 1 GB of memory). Ask AI works without it."
-                          : "Checking the meaning-search service..."}
-                      onClick={async () => {
-                        const action = view.action;
-                        if (!action) return;
-                        const show = (logStream) => setActiveLogContext({
-                          type: "ADMIN", name: "SYSTEM", action: "AI SEARCH", logStream,
-                        });
-                        setTeiBusy(action);
-                        setActiveTab("ACTIVITY");
-                        try {
-                          await runTeiAction(action, { origin: BACKEND_ORIGIN, onUpdate: (text) => show(text) });
-                        } finally {
-                          setTeiBusy(null);
-                          setTimeout(refreshTei, 6000); // the status is cached for a few seconds
-                          refreshTei();
-                        }
-                      }}
-                    >
-                      <span aria-hidden="true" style={{ width: "8px", height: "8px", borderRadius: "50%", background: view.dot, flex: "none" }} />
-                      {view.label}
-                    </button>
-                  );
-                })()}
                 <button
                   type="button"
                   style={{ ...btn, color: '#F59E0B', borderColor: '#B7791F', ...(resettingStack ? off : {}) }}
