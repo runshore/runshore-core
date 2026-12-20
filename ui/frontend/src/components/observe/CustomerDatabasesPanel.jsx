@@ -30,7 +30,8 @@ import {
 } from "./observeApi";
 import ContextBadge from "./ContextBadge";
 import { RegistrationCell, RegistrationDrawer } from "../shared/ObsRegistration";
-import { CollapseButton, headerToggle } from "../shared/CollapsibleSection"; // runshore-collapse-end
+import { CollapseButton } from "../shared/CollapsibleSection";
+import { headerToggle } from "../shared/headerToggle"; // runshore-collapse-end
 import { OBS_TOOLS } from "../shared/obsTools";
 import useCollapsed from "../shared/useCollapsed";
 import CollapsibleSection from "../shared/CollapsibleSection";

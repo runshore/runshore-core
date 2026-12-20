@@ -12,7 +12,8 @@
 // which knows how each workspace registers; this file only decides what to run.
 import { useEffect, useState } from "react";
 import { OBS_TOOLS, toolAvailability } from "./obsTools";
-import CollapsibleSection, { CollapseButton, headerToggle } from "./CollapsibleSection"; // runshore-right-depth; runshore-reg-apps-v1
+import CollapsibleSection, { CollapseButton } from "./CollapsibleSection";
+import { headerToggle } from "./headerToggle"; // runshore-right-depth; runshore-reg-apps-v1
 
 const TONE = {
   registered: { bg: "#12261E", fg: "#56D364", border: "#1F5133", dot: "●", text: "Registered" },
