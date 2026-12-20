@@ -629,10 +629,7 @@ function LibraryView() {
   useEffect(() => {
     clearTimeout(timer.current);
     const q = query.trim();
-    if (!q) { setHits(null); return undefined; }
-    setSelected(null);
-    setDoc(null);
-    setDocError("");
+    if (!q) return undefined;
     timer.current = setTimeout(() => {
       getJSON(`${API}/search?q=${encodeURIComponent(q)}`)
         .then((d) => {
@@ -648,6 +645,15 @@ function LibraryView() {
     }, 300);
     return () => clearTimeout(timer.current);
   }, [query]);
+
+  // Typing resets the results and the open document at once (an event, not an effect).
+  const changeQuery = (value) => {
+    setQuery(value);
+    if (!value.trim()) { setHits(null); return; }
+    setSelected(null);
+    setDoc(null);
+    setDocError("");
+  };
 
   const open = (file, excerpt) => {
     setSelected(file);
@@ -679,7 +685,7 @@ function LibraryView() {
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => changeQuery(e.target.value)}
           placeholder="Search fixes, incidents and guides (e.g. PXC crash, minikube, Splunk HEC)"
           style={{ flex: 1, background: C.code, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "7px 10px", fontFamily: SANS, fontSize: "11px", outline: "none" }}
         />
