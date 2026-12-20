@@ -6,7 +6,6 @@ export default function DatabasePanel({
   setDatabase,
   dbAction,
   setDbAction,
-  workloadStatus,
   executePipeline,
   setWorkloadStatus,
 }) {

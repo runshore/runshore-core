@@ -159,7 +159,6 @@ export default function DatabaseOperationsPanel({
   isDatabaseActionBlocked,
   handleDatabaseExecution,
   pipelineStatus,
-  diagnosticsAvailable = false,
   diagnosticsOutput = "",
   selectedDBDeployed = false,
   selectedDBDeployState = null, // runshore-deploy-state-v1: NONE | STARTING | READY | ERROR

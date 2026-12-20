@@ -89,7 +89,6 @@ function ContainerRow({
   styles,
   container,
   showNamespace,
-  domainScope,
   onInspect,
   inspecting,
 }) {

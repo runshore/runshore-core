@@ -14,7 +14,6 @@ import ObservabilityOperationsPanel from './components/ObservabilityOperationsPa
 import AdminCredentialsPanel from "./components/AdminCredentialsPanel";
 import ObserveWorkspace from "./components/observe/ObserveWorkspace"; // dbplat-observe-mode
 import DemoExperience from "./components/observe/DemoExperience";
-import InhouseImportPanel from "./components/inhouse/InhouseImportPanel"; // runshore-workspace-remap-v1
 import PlatformGate from "./components/shared/PlatformGate"; // runshore-platform-gate-v1
 import usePlatformState from "./hooks/usePlatformState"; // runshore-platform-gate-v1
 import CustomerDatabasesPanel from "./components/observe/CustomerDatabasesPanel"; // dbplat-observe-mode
@@ -386,7 +385,6 @@ export default function App() {
   });
 
   const {
-    containersRunning,
     handleScopeChange,
     scopeSwitching,
     pendingScope,
@@ -397,10 +395,10 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState("ACTIVITY");
-  const [refreshTrigger, setRefreshTrigger] = useState(false);
+  const [refreshTrigger] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
    const [teardownCheckResult, setTeardownCheckResult] = useState(null);
-  const [teardownCheckLoading, setTeardownCheckLoading] = useState(false);
+  const [, setTeardownCheckLoading] = useState(false);
 
   const {
     pipelineStatus,
@@ -413,7 +411,6 @@ export default function App() {
     logHistory, // dbplat-activity-history
     selectedRunKey,
     selectActivityRun,
-    interceptPipeline,
     handleDatabaseExecution,
     handleObservabilityExecution,
     runDemoRegistrationAction,
@@ -439,7 +436,6 @@ export default function App() {
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
-  const workloadRunning = workloadStatus === 'RUNNING';
   const pipelineRunning = pipelineStatus === 'RUNNING';
   const [diagnosticsRunning, setDiagnosticsRunning] = useState(false);
   const [operationsConsoleOpen, setOperationsConsoleOpen] = useState(false);
@@ -577,7 +573,7 @@ export default function App() {
   const [environmentAction, setEnvironmentAction] = useState(null);
   // runshore-platform-gate-v1: the selected scope's platform must answer before any workspace action.
   const platformState = usePlatformState(domainScope, environmentAction);
-  const [environmentMessage, setEnvironmentMessage] = useState(null);
+  const [, setEnvironmentMessage] = useState(null);
   // Structured progress for the selected cloud provider's live inventory audit.
   const [cloudInventoryProgress, setCloudInventoryProgress] = useState(null);
 
@@ -984,9 +980,7 @@ useEffect(() => {
   // inline `domainScope === 'docker' ? ... : ...` ternaries across this
   // block, so adding a provider later (Azure/GCP) is one new entry here
   // rather than hunting down every conditional site by hand.
-  const {
-    renderContainersTab,
-  } = useContainersTab({
+  useContainersTab({
     styles,
     domainScope,
     containerList,
@@ -1270,7 +1264,7 @@ useEffect(() => {
                 <div style={cap}>Scope</div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
                   <div role="radiogroup" aria-label="Scope" style={{ display: 'flex', gap: '6px' }}>
-                    {scopeOptions.flatMap((group) => group.providers).map((provider, i) => {
+                    {scopeOptions.flatMap((group) => group.providers).map((provider) => {
                       const on = domainScope === provider.id;
                       return (
                         <button
@@ -1304,7 +1298,7 @@ useEffect(() => {
                 <div style={cap}>Platform</div>
                 <div className="runshore-btn-row" style={{ alignItems: 'center', display: 'grid', gridTemplateColumns: PLATFORM_GRID }}>
                   <div style={{ display: 'contents' }}>
-                    {envActions.map((action, i) => (
+                    {envActions.map((action) => (
                       <button
                         key={action}
                         type="button"

@@ -28,7 +28,6 @@ import {
   dropInhouseImport,
   dropInhouseOrphan,
 } from "./observeApi";
-import { isLive, readAppMode } from "./observeMode";
 import ContextBadge from "./ContextBadge";
 import { RegistrationCell, RegistrationDrawer } from "../shared/ObsRegistration";
 import { CollapseButton, headerToggle } from "../shared/CollapsibleSection"; // runshore-collapse-end
@@ -101,7 +100,6 @@ const btn = {
   fontFamily: "var(--font-sans)",
 };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
-const btnStop = { ...btn, background: "#383C40", borderColor: "#C66A6A", color: "#F0B1B1" }; // runshore-consistent-demo-v1: stop-type
 // While an action runs, only the pressed button pulses and names the action ("Registering...").
 // The Status column stays as it is until the action has finished (then the list is reloaded).
 const WORKING = { Test: "Testing...", Register: "Registering...", Unregister: "Unregistering...", Remove: "Removing...", Save: "Saving...", Stop: "Stopping...", Start: "Starting...", Drop: "Dropping...", Password: "Changing password..." };

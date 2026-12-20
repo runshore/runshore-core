@@ -39,7 +39,7 @@ function highlightLine(line, query, active) {
 
   if (cursor < line.length) {
     parts.push(
-      <React.Fragment key={`text-${key++}`}>
+      <React.Fragment key={`text-${key}`}>
         {line.slice(cursor)}
       </React.Fragment>
     );

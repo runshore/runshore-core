@@ -54,7 +54,6 @@ export function isPipelineInFlight() {
 
 export default function usePipeline({
   setActiveTab,
-  targetIsDeployed,
   synchronizeDockerEnvironment,
   checkWorkloadStatus,
 }) {

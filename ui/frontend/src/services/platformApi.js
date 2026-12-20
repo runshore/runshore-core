@@ -37,7 +37,7 @@ async function post(url, body) {
         body: JSON.stringify(body),
     });
 
-    let payload = {};
+    let payload;
 
     try {
         payload = await response.json();
@@ -84,7 +84,7 @@ async function post(url, body) {
 async function get(url) {
     const response = await fetch(url);
 
-    let payload = {};
+    let payload;
 
     try {
         payload = await response.json();

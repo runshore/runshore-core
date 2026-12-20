@@ -172,7 +172,6 @@ export default function MonitorPanel({ styles }) {
   // New Relic names a database's entities by its address; the entity search opens filtered to it.
   const openNewRelic = () => window.open(`https://one.eu.newrelic.com/nr1-core?filters=${encodeURIComponent(`(name LIKE '${dbAddress}')`)}`, "_blank", "noopener");
   const agents = state?.agents || [];
-  const running = agents.filter((a) => a.status === "Running").length;
   const panel = styles?.panel || {};
 
   return (

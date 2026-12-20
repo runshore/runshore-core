@@ -33,7 +33,8 @@ function loadScopeContextMap() {
         raw = fs.readFileSync(SCOPES_FILE, "utf8");
     } catch (err) {
         throw new Error(
-            `Unable to read canonical scope configuration ${SCOPES_FILE}: ${err.message}`
+            `Unable to read canonical scope configuration ${SCOPES_FILE}: ${err.message}`,
+            { cause: err }
         );
     }
 
@@ -43,7 +44,8 @@ function loadScopeContextMap() {
         table = JSON.parse(raw);
     } catch (err) {
         throw new Error(
-            `Invalid JSON in canonical scope configuration ${SCOPES_FILE}: ${err.message}`
+            `Invalid JSON in canonical scope configuration ${SCOPES_FILE}: ${err.message}`,
+            { cause: err }
         );
     }
 
@@ -82,7 +84,7 @@ const SCOPE_CONFIG = loadScopeContextMap();
 // context for the cluster (exact name, EKS ARN ".../<name>", GKE "gke_..._<name>").
 function matchKubeContext(name) {
     if (!name) return name;
-    let contexts = [];
+    let contexts;
     try {
         contexts = dbplatExecFileSync("kubectl", ["config", "get-contexts", "-o", "name"], { encoding: "utf8", timeout: 5000 })
             .split("\n").map((s) => s.trim()).filter(Boolean);

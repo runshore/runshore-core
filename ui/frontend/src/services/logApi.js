@@ -20,7 +20,7 @@ const API_BASE = `${PROXY_ORIGIN}/api`;
 async function get(url) {
     const response = await fetch(url);
 
-    let payload = {};
+    let payload;
 
     try {
         payload = await response.json();
