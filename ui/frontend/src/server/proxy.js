@@ -642,7 +642,7 @@ app.post('/api/execute', async (req, res) => {
         });
     }
 
-    let url = "";
+    let url;
 
     const platform =
         target === "postgresql"
