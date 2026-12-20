@@ -203,6 +203,7 @@ export default function App() {
   const [observeView, setObserveViewState] = useState(readObserveView);
   // Switching world keeps the same view where both worlds have it (Databases, Assess, ...);
   // a DEMO-only view switches to Databases in LIVE.
+  const [adminCredentialsOpen, setAdminCredentialsOpen] = useState(false);
   const setAppMode = useCallback((mode, view) => {
     const cur = view || readObserveView();
     const next = mode === "learn" || mode === "inhouse" ? "connect" : mode === "observe" && DEMO_ONLY_VIEWS.includes(cur) ? "connect" : cur;
@@ -556,7 +557,6 @@ export default function App() {
     return () => { clearTimeout(first); clearInterval(timer); };
   }, [refreshTei]);
   const [restartNotice, setRestartNotice] = useState("");
-  const [adminCredentialsOpen, setAdminCredentialsOpen] = useState(false);
 
   useEffect(() => {
     if (!adminCredentialsOpen) {
