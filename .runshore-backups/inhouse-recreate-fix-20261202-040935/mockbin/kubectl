@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -e
+case " $* " in
+  *" get statefulset,service,pvc "*|*" get secret "*)
+    case " $* " in *" -o name "*) : ;; *) printf '{"items":[]}\n' ;; esac ;;
+  *) : ;;
+esac

@@ -1,80 +1,31 @@
 #!/usr/bin/env bash
-###############################################################################
-# SCRIPT: db-platform/sybase/workload/kubernetes/liveness.sh
-# PURPOSE: Classify SAP ASE workload progress using the runner's progress log.
-#
-# WHERE USED:
-#   Sourced by the Sybase workload status script.
-#
-# FUNCTION:
-#   sybase_workload_liveness <namespace> <container> <pod>
-#
-# OUTPUT:
-#   One state: live | degraded | starting | stalled
-#
-# RULES:
-#   - live/degraded: the log is fresh and the operation counter increased
-#     between the latest two progress records. The shared classifier applies
-#     throughput and failure-rate thresholds.
-#   - starting: only one progress record is available.
-#   - stalled: the log is older than 30 s, cannot be read, or the operation
-#     counter did not increase.
-#
-# DEPENDENCIES:
-#   kubectl, bash, grep, sed, stat and platform/lib/workload_health.sh.
-#
-# SAFETY:
-#   Uses kubectl exec only to read the existing progress log inside the pod.
-#   It does not modify the pod or database.
-###############################################################################
-
-# Stage 1: Load the common classifier and Sybase progress parser.
+# dbplat-workload-live: one rule for "is the Sybase workload really working"
+# (sourced by status.sh). The runner inside the ASE pod inserts 100 rows per
+# batch and logs "SYBASE_PROGRESS elapsed=S operations=N ops_sec=X failed=F" after every batch.
+#   sybase_workload_liveness <namespace> <container> <pod> -> live | degraded | starting | stalled
+#   live     : log moved in the last 30 s and operations went up between the last two lines
+#   degraded : they did, but under 1 op/s or failures >= 10% (platform/lib/workload_health.sh)
+#   starting : only one progress line so far
+#   stalled  : no new line for 30 s (ASE frozen) or batches failing (operations not going up)
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)/platform/lib/workload_health.sh"
-
 sybase_workload_liveness() {
-    local namespace="$1"
-    local container="$2"
-    local pod="$3"
-    local captured_output
-    local log_age
-    local previous_operations
-    local latest_operations
-    local operations_per_second
-    local errors_per_second
-
-    # Stage 2: Read the log age and latest two cumulative progress records.
-    # The command inside the pod is deliberately read-only.
-    captured_output="$(
-        kubectl exec -n "${namespace}" -c "${container}" "${pod}" -- bash -lc \
-            'f=/tmp/sybase_workload_runtime.log; echo "AGE $(( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) ))"; grep SYBASE_PROGRESS "$f" 2>/dev/null | tail -2' \
-            2>/dev/null || true
-    )"
-
-    # Stage 3: Extract a named field from the first or second progress record.
-    # The shared parser below calculates rates from the cumulative counters.
-    field() {
-        printf '%s\n' "${captured_output}" |
-            grep SYBASE_PROGRESS |
-            sed -nE "s/.* $1=([0-9.]+).*/\\1/p" |
-            sed -n "$2p"
-    }
-
-    log_age="$(
-        printf '%s\n' "${captured_output}" |
-            sed -nE 's/^AGE (-?[0-9]+)$/\1/p'
-    )"
-    previous_operations="$(field operations 1)"
-    latest_operations="$(field operations 2)"
-
-    # Stage 4: Apply freshness and progress checks before classifying the rate.
-    if [[ -z "${log_age}" ]] || (( log_age > 30 )); then
+    local ns="$1" ctr="$2" pod="$3" out age a b fa fb ea eb ops err
+    out="$(kubectl exec -n "${ns}" -c "${ctr}" "${pod}" -- bash -lc \
+        'f=/tmp/sybase_workload_runtime.log; echo "AGE $(( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) ))"; grep SYBASE_PROGRESS "$f" 2>/dev/null | tail -2' \
+        2>/dev/null || true)"
+    field() { printf '%s\n' "${out}" | grep SYBASE_PROGRESS | sed -nE "s/.* $1=([0-9.]+).*/\\1/p" | sed -n "$2p"; }
+    age="$(printf '%s\n' "${out}" | sed -nE 's/^AGE (-?[0-9]+)$/\1/p')"
+    a="$(field operations 1)"; b="$(field operations 2)"
+    if [[ -z "${age}" ]] || (( age > 30 )); then
         echo stalled
-    elif [[ -z "${latest_operations}" ]]; then
+    elif [[ -z "${b}" ]]; then
         echo starting
-    elif (( latest_operations > previous_operations )); then
-        read -r operations_per_second errors_per_second \
-            <<< "$(workload_text_rates sybase "${captured_output}")"
-        workload_health "${operations_per_second:-0}" "${errors_per_second:-0}"
+    elif (( b > a )); then
+        # dbplat-workload-degraded: failures between the last two batches per second
+        # dbplat-sybase-rates: rates between the last two batches (shared parser);
+        # a failed batch is 100 rows that did not go in
+        read -r ops err <<< "$(workload_text_rates sybase "${out}")"
+        workload_health "${ops:-0}" "${err:-0}"
     else
         echo stalled
     fi

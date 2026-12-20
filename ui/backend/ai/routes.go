@@ -177,6 +177,12 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 		resp.Citations = fetchedPages(out.Content, seen, resp.Citations)
 
 		if out.StopReason == "pause_turn" {
+			// A pause without content cannot be continued: appending it would
+			// create an assistant message with JSON content:null.
+			if len(out.Content) == 0 {
+				resp.Reply = "The model paused without returning content. No follow-up request was sent."
+				return resp, nil
+			}
 			// A long server-side web search paused the turn: send it back
 			// unchanged so the model continues where it stopped.
 			carried = append(carried, out.Content...)
@@ -194,10 +200,22 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 		if out.StopReason != "tool_use" || len(toolUses) == 0 {
 			finalContent := append(carried, out.Content...)
 			answer := collectText(finalContent)
+			// Anthropic can explicitly refuse a request without returning content blocks.
+			// Preserve that refusal instead of treating it as an ordinary empty answer.
+			if answer == noTextResponse && out.StopReason == "refusal" {
+				resp.Reply = "I can't help retrieve, disclose, or guess database administrator credentials. I can help investigate the deployment using authorised, redacted diagnostic evidence."
+				return resp, nil
+			}
 			if out.StopReason == "max_tokens" {
 				answerWasCutOff = true
 			}
 			if answer == noTextResponse && !finalAnswerNudgeUsed {
+				// Do not send a nil/empty assistant content array back to Anthropic.
+				// Thinking-only responses remain eligible for the existing nudge.
+				if len(finalContent) == 0 {
+					resp.Reply = "The model returned an empty response. No answer was generated and no follow-up request was sent."
+					return resp, nil
+				}
 				finalAnswerNudgeUsed = true
 				messages = appendAssistant(messages, finalContent)
 				messages = append(messages, Message{Role: "user", Content: []ContentBlock{{Type: "text", Text: finalAnswerNudge}}})

@@ -23,12 +23,32 @@ if [[ -z "$brew_bin" ]]; then
 fi
 eval "$("$brew_bin" shellenv)"
 
+if command -v rg >/dev/null 2>&1; then
+    echo "[OK] ripgrep already available: $(rg --version | head -1)"
+else
+    echo "[INSTALL] ripgrep (repository-wide diagnostic search tool)"
+    "$brew_bin" install ripgrep
+fi
+
+command -v rg >/dev/null 2>&1 || { echo "[FAIL] ripgrep is still missing" >&2; exit 1; }
+echo "[OK] ripgrep ready: $(rg --version | head -1)"
+
 if command -v limactl >/dev/null 2>&1; then
     echo "[OK] Lima already installed: $(limactl --version)"
 else
     echo "[INSTALL] Lima (macOS runs the Ubuntu guest; it does not run Kubernetes natively)"
     brew install lima
 fi
+
+# RunShore diagnostic scripts use ripgrep (rg).
+if command -v rg >/dev/null 2>&1; then
+    echo "[INFO] ripgrep already installed: $(rg --version | head -1)"
+else
+    brew install ripgrep
+fi
+
+command -v rg >/dev/null 2>&1 || { echo "[FAIL] ripgrep installation did not provide rg"; exit 1; }
+echo "[OK] $(rg --version | head -1)"
 
 command -v limactl >/dev/null 2>&1 || { echo "[FAIL] limactl is still missing" >&2; exit 1; }
 echo "[OK] Lima ready: $(limactl --version)"

@@ -308,7 +308,7 @@ It does not deploy ASE or automatically change the database.
 - **Web UI → VALIDATE** on the environment checks your tools, login and settings.
 - **Cloud readiness** at any time: `bash platform/lib/cloud_login.sh aws` (or
   `azure`, `gcp`) — prints READY TO DEPLOY or the reason it is not.
-- Problems: `docs/troubleshooting.md` and `docs/troubleshooting/common-failures.md`.
+- Problems: `docs/troubleshooting.md` (ASK AI knows it too).
 
 ---
 

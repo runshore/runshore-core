@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -117,6 +119,22 @@ func (c *Client) CreateMessage(ctx context.Context, req MessagesRequest) (*Messa
 	var out MessagesResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("decode Anthropic response: %w", err)
+	}
+	// Opt-in diagnostics deliberately record metadata only. Never log request
+	// bodies, prompts, response text, thinking blocks, or credential values.
+	if os.Getenv("RUNSHORE_AI_DIAGNOSTICS") == "1" {
+		blockTypes := make([]string, 0, len(out.Content))
+		for _, block := range out.Content {
+			switch block.Type {
+			case "text", "tool_use", "tool_result", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result":
+				blockTypes = append(blockTypes, block.Type)
+			default:
+				blockTypes = append(blockTypes, "other")
+			}
+		}
+		log.Printf("[ASK_AI_DIAGNOSTICS] Anthropic response metadata: model=%q stop_reason=%q content_blocks=%d block_types=%q input_tokens=%d output_tokens=%d request_id=%q",
+			out.Model, out.StopReason, len(out.Content), blockTypes,
+			out.Usage.InputTokens, out.Usage.OutputTokens, resp.Header.Get("request-id"))
 	}
 	return &out, nil
 }

@@ -152,7 +152,8 @@ and the LEARN tutor need your own Anthropic API key, entered under ADMIN.
 
 Every database is deployed with a monitoring tool (PMM, New Relic or Splunk);
 setup will not continue without one. MySQL is always deployed with PMM.
-Sybase needs a customer-built SAP ASE image, which is not included. Podman is an optional build tool used only to create that image; the deployed database runs on Kubernetes with K3s/containerd. See `docs/sybase-image.md` for the customer-supplied SAP media workflow.
+Sybase needs the SAP ASE image (`sybase-ase-installed`), which is not included:
+see `docs/sybase-image.md` for where to get the SAP installer and how to build it.
 
 Full client setup guide (accounts, every setting, cloud quotas, costs):
 **docs/CLIENT_SETUP.md**
@@ -172,7 +173,7 @@ Full client setup guide (accounts, every setting, cloud quotas, costs):
 | `setup/` | Guided first-time setup |
 | `tools/` | Read-only check and support scripts |
 | `shared/` | Shared environment defaults and the local secrets store |
-| `docs/` | Client setup, architecture, runbooks, customer troubleshooting, changelog |
+| `docs/` | Client setup, architecture, runbooks, troubleshooting, changelog |
 
 ## Known limitations
 
@@ -182,8 +183,9 @@ Full client setup guide (accounts, every setting, cloud quotas, costs):
 - **LEARN** has lessons for the Operating systems area only; the other six areas are listed as planned.
 - **AI provider.** Ask AI uses the Anthropic API only. A second provider is planned.
 - **SAP ASE.** The sa password is kept off the host command line, but `isql` inside the container still receives it as an argument.
-- **Splunk licensing** in this edition applies to Kubernetes deployments.
+- **The Splunk licence upload** applies to Kubernetes deployments. Docker Splunk runs on the trial licence.
 - **PMM** does not support SAP ASE.
+- **Legacy Docker RESTART** automates Docker Desktop on macOS only; Docker is not installed by the customer setup.
 
 ## Roadmap
 

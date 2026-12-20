@@ -372,6 +372,7 @@ func (d *dispatcher) executeWithContext(ctx context.Context, name string, raw js
 
 	trace.Available = res.Available
 	trace.Source = res.Source
+	annotateRetrievalTrace(&trace, res)
 
 	payload, err := json.Marshal(res)
 	if err != nil {

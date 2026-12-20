@@ -30,15 +30,15 @@ Environments and repository sync. Detail: `docs/history/2026-W47-environments-an
 - `tools/repo-sync.sh`: Mac `macos` -> Linux `linux-k3s` and Windows `wsl-k3s` over GitHub; idempotent; conflicts aborted cleanly; no force-push (738d138)
 - Windows WSL repo connected to GitHub with a repository-scoped deploy key (738d138)
 - Client-app credential files (Django `.env`, IDURAR backend `.env`, WordPress `wp-config.php`) no longer tracked; `.gitignore` block at the end; secrets guard in repo-sync; Linux and Windows keep their local copies (5067d86)
-- Validated application autostart on Linux and WSL. The machine-specific automation used during engineering tests is not included in the consumer package.
-- Added read-only Windows stack health checks for engineering validation; the host-specific helper is not included in the consumer package.
+- `tools/environments/runshore-stack-autostart.sh`: `runshore-stack.service` (systemd) in Linux and WSL, WSL idle timeouts off, Windows logon task. Verified on Windows (21 Nov) and Linux (23 Nov)
+- `tools/environments/runshore-win-stack-check.sh`: read-only Windows stack health check
 - `tools/repo-sync.sh`: reads the Lima VM status first, so a stopped VM is skipped instead of hanging at a hidden "start it now?" prompt (23 Nov)
 - Docs: `docs/windows-wsl/Windows-WSL2-Runbook.md`, `docs/repo-sync/README.md`, troubleshooting section "Windows (WSL2), the three environments and repo sync"
 
 - Cloud ownership guard (AWS, Azure, GCP): `platform/lib/cloud_owner.sh`, wired into the six cloud deploy/destroy orchestrators. One environment (Mac / Linux / Windows) owns each cloud deployment; others are refused; claimed on infrastructure deploy, released after a verified-clean destroy; explicit takeover. Design: `docs/design-decisions/cloud-ownership-guard.md` (23 Nov)
 - ADMIN / setup: AWS key rotation works. Saving a new Access Key ID or Secret that fails against the OLD stored partner holds it as pending (memory only, never written); when the other new half is saved, the pair is checked together with AWS and both are saved. Bad values are still never saved (`ui/backend/routes/admin_credentials.go`, tests `admin_pair_rotation_test.go`) (23 Nov)
 - `scripts/runtime/manage-stack.sh`: port clean-up acts only on processes LISTENING on 5173/9999/8080 (never clients such as the browser) and never on Lima's port forwarder. Before this, a Mac `stop` with the Lima VM running killed the forwarder and took the VM down. `start` now refuses while the Lima VM holds the ports (23 Nov)
-- Improved engineering repository synchronization and backend rebuild validation across development hosts. Those repository-sync and host-specific rebuild helpers are not part of the consumer package (23 Nov).
+- `tools/repo-sync.sh`: when a merge changes the Go backend, Linux and Windows are rebuilt and restarted automatically (vet + tests, build with backup, swap only on success, health check); `RUNSHORE_SYNC_REBUILD=off` to skip. Summary says `SKIPPED (laptop not reachable)` instead of a misleading "GitHub access: NO". New `tools/environments/runshore-rebuild-backend.sh` (same steps, standalone) (23 Nov)
 
 - `scripts/runtime/manage-stack.sh status`: shows `LINUX VM (Lima)` instead of a misleading `ACTIVE` when the Lima VM forwards the RunShore ports on the Mac; proxy/backend checks count only RunShore's own listeners (24 Nov)
 

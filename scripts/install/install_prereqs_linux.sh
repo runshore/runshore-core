@@ -97,7 +97,7 @@ add_repo() { # name keyurl "deb line"
 }
 
 # ---- installers -------------------------------------------------------------
-i_scripts() { apt_i python3 python3-venv python3-pip openjdk-25-jdk-headless maven php-cli php-mysql jq git curl lsof socat; }   # dbplat-no-ansible: nothing live uses Ansible (24 Nov 2026); socat: runshore-db-relay-v1 (app database relay on k3s)
+i_scripts() { apt_i python3 python3-venv python3-pip openjdk-25-jdk-headless maven php-cli php-mysql jq git ripgrep curl lsof socat; }   # dbplat-no-ansible: nothing live uses Ansible (24 Nov 2026); socat: runshore-db-relay-v1 (app database relay on k3s)
 i_go() {
     apt_base
     curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${GOA}.tar.gz" -o /tmp/go.tgz
@@ -318,6 +318,7 @@ export PATH=/usr/local/go/bin:/usr/local/bin:${PATH}
 # maven, php, php-mysql and socat. i_scripts installs them all in one apt call; each check decides.
 java25_ok() { local v; v="$(java -version 2>&1 | sed -nE 's/.*version "([0-9]+)[^"]*".*/\1/p' | head -n 1)"; [[ "${v}" =~ ^[0-9]+$ && "${v}" -ge 25 ]]; }
 SCRIPT_TOOLS="python3|have python3
+ripgrep|have rg
 python3-venv|python3 -c 'import ensurepip, venv'
 pip3|have pip3
 Java-25|java25_ok
@@ -325,7 +326,8 @@ maven|have mvn
 php|have php
 php-mysql|php -m 2>/dev/null | grep -qi mysqli
 socat|have socat
-jq|have jq"
+jq|have jq
+ripgrep|have rg"
 if want scripts;  then echo " Platform scripts"
     # i_scripts installs them all in one apt call: note which are missing now, so each one it adds is
     # shown and recorded (uninstall_prereqs_linux.sh removes exactly what is recorded).

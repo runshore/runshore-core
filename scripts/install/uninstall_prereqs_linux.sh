@@ -9,9 +9,9 @@
 # What it removes comes from the installer's record ~/.local/state/dbplat/installed.list
 # (one tool per line). Tools that were on the machine before the installer ran are never
 # touched, and the operating system's own python3, git and curl are never removed.
-# Order: the RunShore-managed K3s cluster goes first, then the tools, then package
-# sources and keys the installer added, then apt autoremove. Pre-existing runtimes
-# outside this containerd edition are never managed or removed.
+# Order: the minikube cluster and its Docker data go first, then the tools, then the
+# package sources and keys the installer added, then apt autoremove.
+# WARNING: removing Docker deletes all its images, containers and volumes (/var/lib/docker).
 # Safe to run twice. Log: ~/dbplat-uninstall.log
 ###############################################################################
 set -uo pipefail
@@ -32,7 +32,7 @@ SOURCES_CHANGED=0
 case "${ID:-}" in ubuntu|debian) ;; *) echo "[FAIL] ${PRETTY_NAME:-this system}: supported are Ubuntu and Debian"; exit 1;; esac
 
 # ---- what to remove ----------------------------------------------------------
-ORDER="mongosh crictl k3s Podman Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java Java-25 maven php-mysql php pip3 python3-venv socat jq Ansible"   # RunShore-managed tools in the containerd edition
+ORDER="mongosh crictl k3s minikube Docker Podman Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java Java-25 maven php-mysql php pip3 python3-venv socat jq ripgrep Ansible"   # runshore-sap-media-v1: + Podman and the platform script tools
 NEVER="python3"
 WANT=()
 if [[ -s "${MANIFEST}" ]]; then
@@ -49,6 +49,11 @@ if printf '%s\n' "${WANT[@]}" | grep -qx k3s; then
     echo
     echo " WARNING: removing k3s deletes the local cluster and ALL its data (/var/lib/rancher/k3s),"
     echo "          including databases deployed to it. This cannot be undone."
+fi
+if printf '%s\n' "${WANT[@]}" | grep -qx Docker; then
+    echo
+    echo " WARNING: removing Docker deletes ALL its images, containers and volumes (/var/lib/docker),"
+    echo "          including the minikube cluster. This cannot be undone."
 fi
 echo
 if [[ ${YES} -eq 0 ]]; then
@@ -72,6 +77,14 @@ u_k3s() {
     fi
     x rm -f "${HOME}/.kube/k3s.yaml"
     if [[ -x /usr/local/bin/k3s-uninstall.sh ]]; then x ${SUDO} /usr/local/bin/k3s-uninstall.sh; fi
+}
+u_minikube() { if have minikube; then x minikube delete --all --purge; fi; x ${SUDO} rm -f /usr/local/bin/minikube; x rm -rf "${HOME}/.minikube"; }
+u_Docker() {
+    x ${SUDO} systemctl stop docker.socket docker containerd || true
+    apt_purge docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras
+    x ${SUDO} rm -rf /var/lib/docker /var/lib/containerd /etc/docker
+    getent group docker >/dev/null && id -nG "${ME}" | grep -qw docker && x ${SUDO} gpasswd -d "${ME}" docker
+    rm_list docker
 }
 u_Go()       { rm_link_into /usr/local/bin/go /usr/local/go; rm_link_into /usr/local/bin/gofmt /usr/local/go; x ${SUDO} rm -rf /usr/local/go /etc/profile.d/go.sh; }
 u_Node.js()  {
@@ -100,6 +113,7 @@ u_sqsh() {
 }
 u_Java()     { apt_purge default-jre-headless $(pkgs 'openjdk-[0-9]*-jre-headless'); }
 u_jq()       { apt_purge jq; }
+u_ripgrep() { apt_purge ripgrep; }
 # runshore-sap-media-v1: Podman (Sybase image build) and the platform script tools (installed together by
 # i_scripts). Podman's images in /var/lib/containers are left in place.
 u_Podman()   { apt_purge podman; }
@@ -115,11 +129,11 @@ u_Ansible()  { apt_purge ansible ansible-core; }   # dbplat-ansible-core: Ubuntu
 # check that a tool is really gone after its remover ran
 gone() { hash -r   # dbplat-hash-fix: forget remembered command paths, so a tool deleted in this run shows as gone
     case "$1" in
-    mongosh) ! have mongosh;; crictl) ! have crictl;; k3s) ! have k3s;; Go) [[ ! -e /usr/local/go ]] && ! have go;;
+    mongosh) ! have mongosh;; crictl) ! have crictl;; k3s) ! have k3s;; minikube) ! have minikube;; Docker) ! have docker;; Go) [[ ! -e /usr/local/go ]] && ! have go;;
     Node.js) [[ ! -e /usr/local/bin/node ]];; kubectl) ! have kubectl;; Helm) ! have helm;;
     Chrome) ! have google-chrome && ! have google-chrome-stable;; Terraform) ! have terraform;; AWS-CLI) ! have aws;;
     Azure-CLI) ! have az;; gcloud) ! have gcloud;; psql) ! have psql;; mysql) ! have mysql;; MongoDBTools) ! have mongodump && ! have mongorestore;; sqsh) ! have sqsh;; Java) ! have java;;
-    jq) ! have jq;; Ansible) ! have ansible;;
+    jq) ! have jq;; ripgrep) ! have rg;; Ansible) ! have ansible;;
     Podman) ! have podman;; maven) ! have mvn;; php) ! have php;; pip3) ! have pip3;; socat) ! have socat;;
     Java-25) ! { java -version 2>&1 | grep -qE 'version "(2[5-9]|[3-9][0-9])'; };;
     php-mysql) ! { have php && php -m 2>/dev/null | grep -qi mysqli; };;

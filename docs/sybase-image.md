@@ -1,91 +1,108 @@
-# SAP ASE image (customer-supplied media)
+# Sybase (SAP ASE) image
 
-RunShore can assess SAP ASE (Sybase) as a migration source. SAP ASE is licensed
-SAP software and is **not** included in this distribution. You must obtain the
-installer using your organisation's SAP account and entitlement.
+The platform can assess SAP ASE (Sybase) as a migration source, but it does
+**not** ship SAP ASE. SAP ASE is commercial SAP software: the release contains
+only the scripts that build a container image from **your own** SAP installer.
+Until that image exists on your machine, the Sybase DEPLOY cannot run. MySQL,
+PostgreSQL and MongoDB are not affected.
 
-The RunShore customer platform runs database workloads on Kubernetes with
-K3s/containerd. For the optional SAP ASE image-build step, RunShore uses
-**Podman as a build tool**. Podman creates an OCI-compatible image archive;
-the deploy workflow imports that archive into K3s/containerd. Podman is not the
-Kubernetes runtime. Docker Engine and Docker Desktop are not required.
+## 1. Get the installer from SAP
 
-## 1. Obtain the SAP installer
+You need the SAP ASE installation archive for **Linux on x86-64**:
 
-Obtain `ASE_Suite.linuxamd64.tgz` directly from SAP using your organisation's
-SAP account and licence (SAP for Me / SAP Software Download Center). RunShore
-does not download, mirror, bundle, or redistribute the installer.
+    ASE_Suite.linuxamd64.tgz
 
-## 2. Supply the media to RunShore
+Download it from SAP with your organisation's SAP account and licence
+(SAP for Me / SAP Software Download Center). If you are not sure your licence
+covers SAP ASE, or which edition to use for a test environment, ask your SAP
+account team.
 
-In Setup or ADMIN, set **SAP ASE Installer Folder** to the directory containing
-`ASE_Suite.linuxamd64.tgz`. Alternatively, place the archive in
-`software/sybase/media/`, or set `SYBASE_ASE_MEDIA` to the directory or file.
+The platform was built and tested with an SAP ASE 16 Linux build that installs
+into `/opt/sap/ASE-16_1`. Other builds may need changes to the response file.
 
-RunShore validates the supplied archive before unpacking it. The archive is
-unpacked into RunShore's own `software/sybase/media/unpacked/` directory; it is
-not unpacked beside or modified in the customer-supplied location. Never commit
-the SAP installer or a completed ASE image to source control or a public release.
+## 2. Put it where the build looks for it
 
-## 3. Install the optional image-build prerequisite
+The easiest way: in **setup** (or **ADMIN** in the platform), set
+**"SAP ASE Installer Folder"** to the folder that holds the archive. The next
+Sybase DEPLOY builds the image from it automatically (Docker and Kubernetes).
+Saving checks that `ASE_Suite.linuxamd64.tgz` is really in that folder.
 
-Podman is required only when building the SAP ASE image. It is not required for
-MySQL, PostgreSQL, MongoDB, or the K3s/containerd runtime itself. Install the
-Sybase-specific prerequisite profile from the Linux RunShore directory:
+Other ways:
 
-```bash
-bash scripts/install/install_prereqs_linux.sh --only sybase
-```
 
-The installer records Podman if it installs it. Pre-existing tools are not
-recorded as RunShore-installed prerequisites.
+The simplest place is inside the platform folder (git ignores it):
 
-## 4. Build the SAP ASE image
+    software/sybase/media/ASE_Suite.linuxamd64.tgz
 
-The normal Sybase DEPLOY workflow checks whether the image is already present
-in K3s. If it is missing and the supplied media and Podman are available, the
-workflow invokes the image builder automatically. To run the build explicitly:
+Or keep it anywhere and point `SYBASE_ASE_MEDIA` at the folder that contains it:
 
-```bash
-bash db-platform/sybase/image/build.sh
-```
+    export SYBASE_ASE_MEDIA=/path/to/folder-with-the-archive
 
-The builder validates the SAP archive, builds a Rocky Linux base image with
-Podman, installs ASE using the supplied response-file configuration, validates
-the resulting ASE runtime, and saves the image as:
+The build looks in `SYBASE_ASE_MEDIA` first, then `software/sybase/media/`.
 
-- `software/sybase/images/sybase-ase-installed.tar`
-- `software/sybase/images/sybase-ase-installed.tar.sha256`
+Keep the installer out of the repository: never commit it.
 
-The build log is written under `db-platform/sybase/runtime/logs/`. A failed
-build preserves its builder container for diagnosis. Inspect it with:
+## 3. Build the image
 
-```bash
-sudo podman exec -it sybase-ase-image-builder bash
-```
+Docker must be running. On Apple Silicon the image is x86-64 and runs under
+emulation, which is slower.
 
-## 5. Import into K3s/containerd
+    bash db-platform/sybase/image/build.sh
 
-When the current Kubernetes context is `k3s`, the Sybase deploy workflow checks
-for the image in the K3s containerd image store. If the image is not present but
-the saved archive exists, it imports the archive using `k3s ctr`. If neither
-exists, and the SAP media and Podman are available, it builds the image and
-then imports it.
+The build:
 
-The ASE workload itself runs under Kubernetes/K3s using containerd. Podman is
-not used to run the deployed database workload.
+1. builds a base image (Rocky Linux 9 plus the libraries SAP ASE needs),
+2. checks the installer archive's SHA-256: if you set `SYBASE_ASE_SHA256` to the
+   checksum SAP publishes for your download, it must match; otherwise a build
+   other than the one this platform was tested with gives a warning and the
+   build continues,
+3. installs SAP ASE silently with `db-platform/sybase/image/response-file.txt`,
+4. starts ASE once to check it works,
+5. saves the result as the image **`sybase-ase-installed:latest`**, and a copy at
+   `software/sybase/images/sybase-ase-installed.tar` (+ `.sha256`).
 
-## 6. SAP licensing and passwords
+It can take a while. The full log is in
+`db-platform/sybase/runtime/logs/build_image_<time>.log`. If the build fails,
+the build container `sybase-ase-image-builder` is kept so it can be inspected:
+`docker exec -it sybase-ase-image-builder bash`.
 
-Review the SAP response file at `db-platform/sybase/image/response-file.txt`
-and ensure its licence settings comply with your SAP agreement. The default
-sandbox configuration does not install a licence key. Set your own
-`SYBASE_PASSWORD` before any shared or non-local use; do not use a development
-or example password in a customer environment.
+### Licence settings in the response file
 
-## 7. Keep the image private
+`response-file.txt` installs with:
 
-The built image contains SAP software. Store it only in locations permitted by
-your SAP licence. Do not publish it to a public registry or include it in a
-RunShore distribution archive. The release contains instructions and scripts
-only; the installer media and resulting image remain customer-supplied assets.
+    SYBASE_PRODUCT_LICENSE_TYPE=license
+    SYSAM_LICENSE_SOURCE=proceed_without_license
+
+that is, no licence key is installed into the image. Check that this matches
+your SAP licence terms; if you have a licence file or licence server, change the
+`SYSAM_*` settings before building.
+
+## 4. Check the image
+
+    docker image inspect sybase-ase-installed:latest --format '{{.Id}} {{.Size}}'
+
+## 5. How DEPLOY uses it
+
+- **Docker scope:** the Sybase deploy uses `sybase-ase-installed:latest` from
+  your local Docker.
+- **Kubernetes scope (minikube):** if the image is missing, the deploy runs
+  `build.sh` itself; it then loads the image into minikube
+  (`minikube image load`).
+- **Cloud scopes:** put the image in your organisation's **private** registry
+  and set `SYBASE_IMAGE` to its full name.
+
+To reuse a saved copy on another machine instead of rebuilding:
+
+    docker load -i software/sybase/images/sybase-ase-installed.tar
+
+## 6. Do not share the image
+
+The image contains SAP software. Do not push it to a public registry or hand it
+to anyone outside your SAP licence. Keep `software/` out of git (it is ignored)
+and out of release packages.
+
+## 7. Passwords
+
+The deploy uses `SYBASE_USER` (default `sa`) and `SYBASE_PASSWORD`. The built-in
+default password is for a local sandbox only: set your own `SYBASE_PASSWORD`
+before any shared or non-local use.
