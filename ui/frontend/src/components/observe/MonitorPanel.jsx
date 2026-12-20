@@ -171,7 +171,6 @@ export default function MonitorPanel({ styles }) {
   const openSplunk = () => openSplunkPage(`${splunkBase}/en-GB/app/search/search?earliest=-60m&latest=now&q=${encodeURIComponent(`| mstats avg(_value) as value where index=${splunkIndex} AND metric_name="*" AND runshore_database="${selected}" by metric_name span=1m`)}`).catch((error) => setMessage(error.message));
   // New Relic names a database's entities by its address; the entity search opens filtered to it.
   const openNewRelic = () => window.open(`https://one.eu.newrelic.com/nr1-core?filters=${encodeURIComponent(`(name LIKE '${dbAddress}')`)}`, "_blank", "noopener");
-  const agents = state?.agents || [];
   const panel = styles?.panel || {};
 
   return (
