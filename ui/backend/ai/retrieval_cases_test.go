@@ -27,6 +27,7 @@ func TestRetrievalCasesFileIsValid(t *testing.T) {
 	for _, e := range readManifest(t, repoRoot) {
 		inManifest[e] = true
 	}
+	held := readHeldSources(t, repoRoot)
 
 	total := len(extra)
 	for _, c := range readEvaluationCases(t) {
@@ -59,9 +60,12 @@ func TestRetrievalCasesFileIsValid(t *testing.T) {
 		for _, s := range c.ExpectedSources {
 			if filepath.IsAbs(s) || strings.Contains(s, "..") {
 				t.Errorf("case %q has a source path outside the repository: %q", c.ID, s)
-			} else if !inManifest[s] {
+			} else if !inManifest[s] && !c.AwaitingSource {
 				t.Errorf("case %q expects %q, which is not in knowledge/manifest.txt", c.ID, s)
 			}
+		}
+		if c.AwaitingSource {
+			checkAwaitingSources(t, repoRoot, c.ID, c.ExpectedSources, held)
 		}
 		if c.Engine != "" {
 			engines[c.Engine] = true

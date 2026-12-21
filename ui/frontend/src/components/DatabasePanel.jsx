@@ -1,4 +1,3 @@
-import React from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 
 export default function DatabasePanel({
@@ -7,7 +6,6 @@ export default function DatabasePanel({
   setDatabase,
   dbAction,
   setDbAction,
-  workloadStatus,
   executePipeline,
   setWorkloadStatus,
 }) {

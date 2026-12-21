@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 
 // Key fields are masked with CSS instead of a password box where the browser
@@ -232,28 +232,18 @@ function LicenseFileStatus({ licenseFile }) {
 
 function SplunkLicenseSection({ styles, help, licenseFile, onUploaded }) {
   const [status, setStatus] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const loading = status === null; // the status is requested once, when this section first shows
   const [uploadState, setUploadState] = useState("idle");
   const [uploadError, setUploadError] = useState("");
 
-  const loadStatus = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(
-        `${BACKEND_ORIGIN}/api/v1/admin/credentials/splunk-license-status`
-      );
-      const data = await response.json();
-      setStatus(data);
-    } catch (error) {
-      setStatus({ available: false, reason: String(error) });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadStatus();
-  }, [loadStatus]);
+    let gone = false;
+    fetch(`${BACKEND_ORIGIN}/api/v1/admin/credentials/splunk-license-status`)
+      .then((response) => response.json())
+      .then((data) => { if (!gone) setStatus(data); })
+      .catch((error) => { if (!gone) setStatus({ available: false, reason: String(error) }); });
+    return () => { gone = true; };
+  }, []);
 
   const handleUpload = async (event) => {
     const file = event.target.files?.[0];
@@ -406,36 +396,37 @@ export default function AdminCredentialsPanel({
   const [credentials, setCredentials] = useState([]);
   const [splunkHelp, setSplunkHelp] = useState("");
   const [licenseFile, setLicenseFile] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  const loadCredentials = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (domainScope) params.set("scope", domainScope);
-      if (selectedDB && selectedDB !== "NONE") {
-        params.set("database", selectedDB.toLowerCase());
-      }
-
-      const response = await fetch(
-        `${BACKEND_ORIGIN}/api/v1/admin/credentials?${params.toString()}`
-      );
-      const data = await response.json();
-      setCredentials(data.credentials || []);
-      setSplunkHelp(data.splunk_license_help || "");
-      setLicenseFile(data.splunk_license_file || null);
-    } catch (error) {
-      setCredentials([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [domainScope, selectedDB]);
+  const [loadedKey, setLoadedKey] = useState(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+  const requestKey = `${domainScope || ""}|${selectedDB || ""}`;
+  // "Loading…" is derived: what is on screen was loaded for a different scope or database than the selected one.
+  const loading = adminCredentialsOpen && loadedKey !== requestKey;
 
   useEffect(() => {
-    if (adminCredentialsOpen) {
-      loadCredentials();
+    if (!adminCredentialsOpen) return undefined;
+    let gone = false;
+    const params = new URLSearchParams();
+    if (domainScope) params.set("scope", domainScope);
+    if (selectedDB && selectedDB !== "NONE") {
+      params.set("database", selectedDB.toLowerCase());
     }
-  }, [adminCredentialsOpen, loadCredentials]);
+    fetch(`${BACKEND_ORIGIN}/api/v1/admin/credentials?${params.toString()}`)
+      .then((response) => response.json())
+      .then((data) => {
+        if (gone) return;
+        setCredentials(data.credentials || []);
+        setSplunkHelp(data.splunk_license_help || "");
+        setLicenseFile(data.splunk_license_file || null);
+        setLoadedKey(requestKey);
+      })
+      .catch(() => {
+        if (gone) return;
+        setCredentials([]);
+        setLoadedKey(requestKey);
+      });
+    return () => { gone = true; };
+  }, [adminCredentialsOpen, domainScope, selectedDB, requestKey, reloadTick]);
 
   const handleSaveField = async (key, value) => {
     try {
@@ -449,7 +440,7 @@ export default function AdminCredentialsPanel({
       );
       const data = await response.json();
       if (data.success) {
-        loadCredentials();
+        reload();
       }
       return data;
     } catch (error) {
@@ -494,7 +485,7 @@ export default function AdminCredentialsPanel({
         styles={styles}
         help={splunkHelp}
         licenseFile={licenseFile}
-        onUploaded={loadCredentials}
+        onUploaded={reload}
       />
     </div>
   );

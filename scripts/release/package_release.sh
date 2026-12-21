@@ -57,6 +57,17 @@ git archive --format=tar "${VER}" | tar -x -C "${STAGE}" || fail "git archive fa
 # must not depend on the developer checkout or a manually prepared index.
 python3 "${STAGE}/scripts/release/build_knowledge_bundle.py" --root "${STAGE}" \
     || fail "approved Ask AI knowledge bundle could not be built"
+# Ask AI vector index (r5): built from the staged corpus, then verified against it. An index copied from a
+# developer checkout can never ship. Without an embedding service the package ships no index and Ask AI
+# searches by keyword, which works on its own.
+rm -rf "${STAGE}/rag"
+if [[ -n "${RAG_EMBED_URL:-}" ]]; then
+    bash "${STAGE}/scripts/release/build_rag_index.sh" --root "${STAGE}" >"${T}/rag-index.log" 2>&1 \
+        || { tail -20 "${T}/rag-index.log" | sed 's/^/    /'; fail "Ask AI vector index could not be built and verified (log above)"; }
+    ok "Ask AI vector index built from the staged corpus and verified ($(grep -o 'chunks=[0-9]*' "${T}/rag-index.log" | head -1))"
+else
+    ok "RAG_EMBED_URL not set: package ships without a vector index (Ask AI uses keyword search)"
+fi
 cat > "${STAGE}/RELEASE-MANIFEST.md" <<EOF
 # Release Manifest
 

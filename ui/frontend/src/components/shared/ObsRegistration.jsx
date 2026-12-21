@@ -12,7 +12,8 @@
 // which knows how each workspace registers; this file only decides what to run.
 import { useEffect, useState } from "react";
 import { OBS_TOOLS, toolAvailability } from "./obsTools";
-import CollapsibleSection, { CollapseButton, headerToggle } from "./CollapsibleSection"; // runshore-right-depth; runshore-reg-apps-v1
+import CollapsibleSection, { CollapseButton } from "./CollapsibleSection";
+import { headerToggle } from "./headerToggle"; // runshore-right-depth; runshore-reg-apps-v1
 
 const TONE = {
   registered: { bg: "#12261E", fg: "#56D364", border: "#1F5133", dot: "●", text: "Registered" },
@@ -384,7 +385,7 @@ export function RegistrationDrawer({ styles, dbs, statesFor, isCustomer, execute
                 ])].join("\n");
                 const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1500); };
                 if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done).catch(() => {});
-                else { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch (e) { /* ignore */ } document.body.removeChild(t); }
+                else { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch { /* ignore */ } document.body.removeChild(t); }
               }}>{copied ? "Copied" : "Copy log"}</button>
               <button type="button" style={btn} disabled={Boolean(running)} onClick={() => { setResults([]); setShowTools(false); }}>Clear</button>
               </span>

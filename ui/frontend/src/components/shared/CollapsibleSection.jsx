@@ -8,6 +8,7 @@
 // sets the first-time state; a parent that must open the panel itself (e.g. Edit) passes collapsed + onToggle.
 import { Children, cloneElement, isValidElement, useEffect, useRef } from "react";
 import useCollapsed from "./useCollapsed";
+import { headerToggle } from "./headerToggle"; // moved out so this file only exports components
 
 const BTN = {
   width: "26px", height: "26px", padding: 0, margin: 0, flex: "0 0 auto", boxSizing: "border-box",
@@ -34,11 +35,6 @@ export function CollapseButton({ collapsed, onToggle, label = "this panel" }) {
   );
 }
 
-// A click on the header toggles, unless it landed on one of the header's own controls.
-export const headerToggle = (toggle) => (event) => {
-  if (event.target.closest && event.target.closest("button, a, input, select, textarea, label")) return;
-  toggle();
-};
 
 // The header note's plain text, shown on hover when the note is cut short.
 const noteText = (nodes) => nodes
@@ -56,7 +52,7 @@ export default function CollapsibleSection({ id, children, defaultCollapsed = fa
   const setCollapsed = onToggle ? () => onToggle() : setOwn;
   const [head, ...body] = Children.toArray(children);
   const live = useRef({ collapsed, setCollapsed });
-  live.current = { collapsed, setCollapsed };
+  useEffect(() => { live.current = { collapsed, setCollapsed }; }); // kept current after every render, not written while rendering
   useEffect(() => {
     if (!group) return undefined;
     // on first show: an open panel claims the group, unless another panel already holds it

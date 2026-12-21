@@ -1,4 +1,3 @@
-import React from "react";
 import { executeAction } from "../services/platformApi";
 
 export default function RegistrationPanel({

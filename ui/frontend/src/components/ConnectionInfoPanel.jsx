@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { PROXY_ORIGIN, onRunShoreHost } from "../services/hosts"; // dbplat-same-host-api, runshore-web-host-v1
 
 function Status({ deployed, status }) {

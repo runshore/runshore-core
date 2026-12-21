@@ -47,9 +47,10 @@ export async function fetchAssessmentScoreboard() {
 
     try {
         payload = await response.json();
-    } catch (_) {
+    } catch (error) {
         throw new Error(
-            "Assessment scoreboard returned an invalid JSON response."
+            "Assessment scoreboard returned an invalid JSON response.",
+            { cause: error }
         );
     }
 
@@ -101,9 +102,10 @@ export async function resetAssessmentScoreboard(filters = {}) {
     let payload;
     try {
         payload = await response.json();
-    } catch (_) {
+    } catch (error) {
         throw new Error(
-            "Assessment scoreboard reset returned an invalid JSON response."
+            "Assessment scoreboard reset returned an invalid JSON response.",
+            { cause: error }
         );
     }
 

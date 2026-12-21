@@ -1,4 +1,3 @@
-import React from "react";
 import "./OperatorLayout.css";
 
 export default function OperatorLayout({

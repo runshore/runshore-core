@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { runTimerLine } from "../hooks/runTimer"; // dbplat-run-timer
 import { runId, runLabel } from "../hooks/activityHistory"; // dbplat-activity-history
@@ -796,7 +796,6 @@ export default function DiscoveryPanel({
   scoreboardLoading,
   scoreboardError,
   refreshScoreboard,
-  resetScoreboard,
   selectedDB,
   pipelineStatus,
   onOpenOperationsConsole,
@@ -859,7 +858,6 @@ export default function DiscoveryPanel({
     return () => window.cancelAnimationFrame(frame);
   }, [feedRunKey, activeLogContext?.logStream, activeTab, feedCollapsed]);
   // Match the existing database panel pipeline guard.
-  const pipelineRunning = String(pipelineStatus || "").toUpperCase() === "RUNNING";
   const handleClearLog = () => {
     setActiveLogContext(null);
   };

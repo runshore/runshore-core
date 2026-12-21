@@ -20,7 +20,7 @@ const C = {
 };
 const MARK = "INSIGHTS_CHART ";
 
-export function splitInsights(text) {
+function splitInsights(text) {
   const lines = String(text || "").split("\n");
   let data = null;
   const rest = [];
@@ -50,11 +50,14 @@ function TimeChart({ title, points, index, unit, color, tests = [], outages = []
   const top = niceMax(Math.max(...pts.map((p) => p[index])));
   const x = (t) => L + ((t - t0) / span) * (W - L - R);
   const y = (v) => T + (1 - v / top) * (H - T - B);
+  const segs = [];
   let gap = true;   // a missing value (workload stopped) breaks the line
-  const path = points.map((p) => {
-    if (p[index] == null) { gap = true; return ""; }
-    const seg = `${gap ? "M" : "L"}${x(p[0]).toFixed(1)},${y(p[index]).toFixed(1)}`; gap = false; return seg;
-  }).join(" ");
+  for (const p of points) {
+    if (p[index] == null) { gap = true; segs.push(""); continue; }
+    segs.push(`${gap ? "M" : "L"}${x(p[0]).toFixed(1)},${y(p[index]).toFixed(1)}`);
+    gap = false;
+  }
+  const path = segs.join(" ");
   const ticks = [0, 0.5, 1].map((f) => f * top);
   const onMove = (e) => {
     const r = e.currentTarget.getBoundingClientRect();

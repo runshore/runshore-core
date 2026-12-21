@@ -4,7 +4,6 @@
  * Owns rendering of the Containers discovery tab.
  */
 
-import React from "react";
 
 export default function useContainersTab({
   styles,

@@ -12,8 +12,9 @@
 // Database deployed or not: from the container inventory the UI already keeps (the same check
 // as the DATABASE panel: pods in the database's namespace), on the Kubernetes scope only.
 // Backend: ui/backend/routes/client_apps.go.
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CollapseButton, headerToggle } from "./shared/CollapsibleSection"; // runshore-collapse-end
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CollapseButton } from "./shared/CollapsibleSection";
+import { headerToggle } from "./shared/headerToggle"; // runshore-collapse-end
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
 import useFitToWindow from "./shared/useFitToWindow"; // runshore-fit-window
 

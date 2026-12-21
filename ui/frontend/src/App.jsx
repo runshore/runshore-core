@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, cloneElement, isValidElement } from 'react';
+import { useState, useEffect, useRef, useCallback, cloneElement, isValidElement } from 'react';
 import usePipeline from './hooks/usePipeline';
 import { getDatabaseWorkloadStatus } from './context/platformReducer';
 import useConnectionInfo from './hooks/useConnectionInfo';
@@ -14,7 +14,6 @@ import ObservabilityOperationsPanel from './components/ObservabilityOperationsPa
 import AdminCredentialsPanel from "./components/AdminCredentialsPanel";
 import ObserveWorkspace from "./components/observe/ObserveWorkspace"; // dbplat-observe-mode
 import DemoExperience from "./components/observe/DemoExperience";
-import InhouseImportPanel from "./components/inhouse/InhouseImportPanel"; // runshore-workspace-remap-v1
 import PlatformGate from "./components/shared/PlatformGate"; // runshore-platform-gate-v1
 import usePlatformState from "./hooks/usePlatformState"; // runshore-platform-gate-v1
 import CustomerDatabasesPanel from "./components/observe/CustomerDatabasesPanel"; // dbplat-observe-mode
@@ -32,6 +31,7 @@ import { getScopeOptions, getScope, runDatabaseDiagnostics, getHostInfo } from "
 import { BACKEND_ORIGIN, PROXY_ORIGIN } from "./services/hosts"; // dbplat-same-host-api
 import { SIDE_WIDTH, PLATFORM_WIDTH, PLATFORM_GRID, RIGHT_COLUMN, THREE_COLUMNS } from "./components/shared/layout";
 import { displayName } from "./components/shared/displayText"; // runshore-sentence-case: top row
+import { runTeiAction, teiToggleView, fetchTeiService } from "./components/teiControl"; // r5 phase 10: Ask AI search on/off
 
 
 const styles = {
@@ -203,6 +203,7 @@ export default function App() {
   const [observeView, setObserveViewState] = useState(readObserveView);
   // Switching world keeps the same view where both worlds have it (Databases, Assess, ...);
   // a DEMO-only view switches to Databases in LIVE.
+  const [adminCredentialsOpen, setAdminCredentialsOpen] = useState(false);
   const setAppMode = useCallback((mode, view) => {
     const cur = view || readObserveView();
     const next = mode === "learn" || mode === "inhouse" ? "connect" : mode === "observe" && DEMO_ONLY_VIEWS.includes(cur) ? "connect" : cur;
@@ -385,7 +386,6 @@ export default function App() {
   });
 
   const {
-    containersRunning,
     handleScopeChange,
     scopeSwitching,
     pendingScope,
@@ -396,10 +396,10 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState("ACTIVITY");
-  const [refreshTrigger, setRefreshTrigger] = useState(false);
+  const [refreshTrigger] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
    const [teardownCheckResult, setTeardownCheckResult] = useState(null);
-  const [teardownCheckLoading, setTeardownCheckLoading] = useState(false);
+  const [, setTeardownCheckLoading] = useState(false);
 
   const {
     pipelineStatus,
@@ -412,7 +412,6 @@ export default function App() {
     logHistory, // dbplat-activity-history
     selectedRunKey,
     selectActivityRun,
-    interceptPipeline,
     handleDatabaseExecution,
     handleObservabilityExecution,
     runDemoRegistrationAction,
@@ -438,7 +437,6 @@ export default function App() {
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
-  const workloadRunning = workloadStatus === 'RUNNING';
   const pipelineRunning = pipelineStatus === 'RUNNING';
   const [diagnosticsRunning, setDiagnosticsRunning] = useState(false);
   const [operationsConsoleOpen, setOperationsConsoleOpen] = useState(false);
@@ -550,8 +548,15 @@ export default function App() {
   // reset actually completed, since there's no reliable synchronous
   // signal for that.
   const [resettingStack, setResettingStack] = useState(false);
+  const [teiBusy, setTeiBusy] = useState(null); // r5 phase 10: null, "on" or "off" while an action runs
+  const [teiService, setTeiService] = useState("unknown"); // r5 phase 13: "on" | "off" | "unknown"
+  const refreshTei = useCallback(async () => setTeiService(await fetchTeiService(BACKEND_ORIGIN)), []);
+  useEffect(() => {
+    const first = setTimeout(refreshTei, 0); // not called straight in the effect body (lint: set-state-in-effect)
+    const timer = setInterval(refreshTei, 15000);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, [refreshTei]);
   const [restartNotice, setRestartNotice] = useState("");
-  const [adminCredentialsOpen, setAdminCredentialsOpen] = useState(false);
 
   useEffect(() => {
     if (!adminCredentialsOpen) {
@@ -568,7 +573,7 @@ export default function App() {
   const [environmentAction, setEnvironmentAction] = useState(null);
   // runshore-platform-gate-v1: the selected scope's platform must answer before any workspace action.
   const platformState = usePlatformState(domainScope, environmentAction);
-  const [environmentMessage, setEnvironmentMessage] = useState(null);
+  const [, setEnvironmentMessage] = useState(null);
   // Structured progress for the selected cloud provider's live inventory audit.
   const [cloudInventoryProgress, setCloudInventoryProgress] = useState(null);
 
@@ -666,7 +671,7 @@ export default function App() {
           continue;
         }
 
-        let statusData = null;
+        let statusData;
 
         try {
           statusData = await statusResponse.json();
@@ -975,9 +980,7 @@ useEffect(() => {
   // inline `domainScope === 'docker' ? ... : ...` ternaries across this
   // block, so adding a provider later (Azure/GCP) is one new entry here
   // rather than hunting down every conditional site by hand.
-  const {
-    renderContainersTab,
-  } = useContainersTab({
+  useContainersTab({
     styles,
     domainScope,
     containerList,
@@ -1149,6 +1152,41 @@ useEffect(() => {
                 <span style={chip}>Scope: <strong style={{color: '#3B82F6'}}>{displayName(domainScope || '')}</strong></span>
                 <span style={chip}>Engine: <strong>{containerList.length > 0 ? 'Active' : 'None'}</strong></span>
                 <span style={chip}>Telemetry: <strong>{containerList.some(c => c.name.includes('pmm')) ? 'Active' : 'None'}</strong></span>
+                {/* r5 phase 13c: the meaning-search state is a status, so it lives in the status strip. Click = do the opposite. */}
+                {(() => {
+                  const view = teiToggleView(teiService, teiBusy);
+                  return (
+                    <button
+                      type="button"
+                      style={{ ...chip, cursor: view.disabled ? 'not-allowed' : 'pointer', opacity: view.disabled ? 0.7 : 1, font: 'inherit', fontSize: '11px', color: 'inherit' }}
+                      disabled={view.disabled}
+                      title={teiService === "on"
+                        ? "The meaning-search service is ON (about 1 GB of memory). Click to turn it off. Ask AI keeps working with keyword search."
+                        : teiService === "off"
+                          ? "The meaning-search service is OFF. Click to turn it on (about 1 GB of memory). Ask AI works without it."
+                          : "Checking the meaning-search service..."}
+                      onClick={async () => {
+                        const action = view.action;
+                        if (!action) return;
+                        const show = (logStream) => setActiveLogContext({
+                          type: "ADMIN", name: "SYSTEM", action: "AI SEARCH", logStream,
+                        });
+                        setTeiBusy(action);
+                        setActiveTab("ACTIVITY");
+                        try {
+                          await runTeiAction(action, { origin: BACKEND_ORIGIN, onUpdate: (text) => show(text) });
+                        } finally {
+                          setTeiBusy(null);
+                          setTimeout(refreshTei, 6000); // the status is cached for a few seconds
+                          refreshTei();
+                        }
+                      }}
+                    >
+                      <span aria-hidden="true" style={{ width: "8px", height: "8px", borderRadius: "50%", background: view.dot, flex: "none" }} />
+                      {view.label}
+                    </button>
+                  );
+                })()}
               </div>
               {appMode !== 'learn' && (
               <div className="runshore-btn-row" style={{ alignItems: 'center', display: 'grid', gridTemplateColumns: PLATFORM_GRID }}>
@@ -1179,6 +1217,8 @@ useEffect(() => {
                 >
                   Disk Space
                 </button>
+                {/* r5 phase 10: Ask AI meaning search (TEI) on/off. Two fixed actions, no typed commands;
+                    the script's own output appears in ACTIVITY. Ask AI works without it (keywords only). */}
                 <button
                   type="button"
                   style={{ ...btn, color: '#F59E0B', borderColor: '#B7791F', ...(resettingStack ? off : {}) }}
@@ -1224,7 +1264,7 @@ useEffect(() => {
                 <div style={cap}>Scope</div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
                   <div role="radiogroup" aria-label="Scope" style={{ display: 'flex', gap: '6px' }}>
-                    {scopeOptions.flatMap((group) => group.providers).map((provider, i) => {
+                    {scopeOptions.flatMap((group) => group.providers).map((provider) => {
                       const on = domainScope === provider.id;
                       return (
                         <button
@@ -1258,7 +1298,7 @@ useEffect(() => {
                 <div style={cap}>Platform</div>
                 <div className="runshore-btn-row" style={{ alignItems: 'center', display: 'grid', gridTemplateColumns: PLATFORM_GRID }}>
                   <div style={{ display: 'contents' }}>
-                    {envActions.map((action, i) => (
+                    {envActions.map((action) => (
                       <button
                         key={action}
                         type="button"

@@ -127,7 +127,7 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
           <div className="rs-depth-stack" style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, minHeight: 0, height: fullHeight ? "100%" : "auto", overflow: fullHeight ? "hidden" : "visible" }}>
             {embeds ? null : shared}
             {demoExtra}
-            {false ? liveBelow : null /* runshore-customer-scroll-all-v2: the tab panel is on Databases only */ /* runshore-customer-scroll-all: Activity has its own full-height layout */ /* runshore-customer-tabs: Databases puts it in the table column */}
+            {/* The live panel is no longer shown here (it was switched off with `false`). Notes kept: | runshore-customer-scroll-all-v2: the tab panel is on Databases only | runshore-customer-scroll-all: Activity has its own full-height layout | runshore-customer-tabs: Databases puts it in the table column */}
           </div>
         )}
         </div>

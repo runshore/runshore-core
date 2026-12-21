@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BACKEND_ORIGIN } from "../services/hosts"; // dbplat-same-host-api
+import { normalizeKnowledgeSources, sourceLabel } from "./knowledgeSources.js";
+import { normalizeSearchStatus } from "./searchStatus.js";
 
 // ASK AI -- chat with the read-only platform assistant
 // (POST /api/v1/ai/chat). Answers are grounded in live platform state via
@@ -13,6 +15,9 @@ const MAX_MESSAGE_CHARS = 100000;
 // Saved chats (GET/PUT/DELETE /api/v1/ai/chats) -- stored by the backend
 // outside the repository, with disk limits (oldest deleted first).
 const CHATS_URL = AI_URL.replace(/\/chat$/, "/chats");
+// Which search is in use (keywords, or keywords + meaning): read-only, see ui/backend/ai/search_status.go.
+const SEARCH_STATUS_URL = AI_URL.replace(/\/chat$/, "/search-status");
+const SEARCH_STATUS_POLL_MS = 30000;
 const LAST_CHAT_KEY = "dbplat.askai.lastChat";
 
 const MONO =
@@ -435,9 +440,32 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
   const [validationError, setValidationError] = useState("");
   const unsaved = useRef(false);
   const inputRef = useRef(null);
+  const [searchStatus, setSearchStatus] = useState(null);
 
   useEffect(() => {
     if (isOpen) inputRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
+
+  // Show which search is in use. Polled gently while the tab is open; if the
+  // request fails the line simply disappears.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let cancelled = false;
+    const load = () =>
+      fetch(SEARCH_STATUS_URL)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled) setSearchStatus(normalizeSearchStatus(data));
+        })
+        .catch(() => {
+          if (!cancelled) setSearchStatus(null);
+        });
+    load();
+    const timer = setInterval(load, SEARCH_STATUS_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [isOpen]);
 
   // Reopen the last chat when the tab is opened again (tab switch, reload,
@@ -620,6 +648,7 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
           citations: Array.isArray(data.citations)
             ? data.citations.filter((c) => c && /^https?:\/\//.test(String(c.url || "")))
             : [],
+          knowledge: normalizeKnowledgeSources(data),
           truncated: Boolean(data.truncated),
         },
       ]);
@@ -678,6 +707,15 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
           Read-only assistant: explains and diagnoses using live platform state
           ({domainScope} scope). It cannot change anything -- use the buttons for
           actions.
+          {searchStatus && (
+            <span
+              data-testid="ask-ai-search-status"
+              style={{ display: "block", marginTop: "4px", fontSize: "11px", color: searchStatus.tone === "good" ? "#8FC9A0" : "#C6B88E" }}
+            >
+              {searchStatus.text}
+              {searchStatus.hint && <span style={{ color: "#A4AAB3" }}> {searchStatus.hint}</span>}
+            </span>
+          )}
         </span>
         {messages.length > 0 && (
           <button
@@ -803,6 +841,38 @@ export default function AskAiTab({ domainScope, selectedDB, isOpen = true }) {
                     </a>
                   </span>
                 ))}
+              </div>
+            )}
+            {m.knowledge && m.knowledge.cited.length > 0 && (
+              <div style={{ marginTop: "6px", color: "#A4AAB3", fontSize: "10px" }}>
+                From the RunShore knowledge base:{" "}
+                {m.knowledge.cited.map((s, i) => (
+                  <span key={`${s.file}-${s.lineStart}-${i}`}>
+                    {i > 0 && " \u00b7 "}
+                    {sourceLabel(s)}
+                  </span>
+                ))}
+              </div>
+            )}
+            {m.knowledge && m.knowledge.cited.length === 0 && m.knowledge.searched.length > 0 && (
+              <div style={{ marginTop: "6px", color: "#A4AAB3", fontSize: "10px" }}>
+                Searched the knowledge base; the answer names none of:{" "}
+                {m.knowledge.searched.slice(0, 3).map((s, i) => (
+                  <span key={`${s.file}-${s.lineStart}-${i}`}>
+                    {i > 0 && " \u00b7 "}
+                    {sourceLabel(s)}
+                  </span>
+                ))}
+              </div>
+            )}
+            {m.knowledge && m.knowledge.weak && (
+              <div style={{ marginTop: "6px", color: "#C6B88E", fontSize: "11px" }}>
+                Weak match: the shipped RunShore documents may not cover this question.
+              </div>
+            )}
+            {m.knowledge && m.knowledge.unverified.length > 0 && (
+              <div style={{ marginTop: "6px", color: "#C6B88E", fontSize: "11px" }}>
+                Check before relying on this: the answer names {m.knowledge.unverified.join(", ")}, which this search did not find.
               </div>
             )}
             {m.role === "assistant" &&

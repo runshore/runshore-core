@@ -18,4 +18,9 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // r5 phase 14c: the proxy runs under Node, not in the browser
+    files: ['src/server/**/*.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])

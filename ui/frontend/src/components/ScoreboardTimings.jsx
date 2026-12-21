@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 /*
  * ScoreboardTimings (dbplat-scoreboard-timings, dbplat-timings-v2) -- how long each test took,
@@ -38,7 +38,7 @@ const C = {
 // One colour per database, the same in every chart (validated: colour-blind safe on the slate panel).
 const DB_COLOR = { postgres: "#3987E5", mysql: "#D95926", mongodb: "#199E70", sybase: "#C98500" };
 
-export function formatSeconds(value) {
+function formatSeconds(value) {
   const s = Math.max(0, Math.round(Number(value) || 0));
   if (s < 60) return `${s}s`;
   if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;

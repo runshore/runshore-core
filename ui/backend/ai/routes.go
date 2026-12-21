@@ -51,6 +51,8 @@ func RegisterRoutes(r *gin.Engine) {
 		maxIterations: maxToolIterations,
 	}
 	r.POST("/api/v1/ai/chat", agent.handleChat)
+	// Which search is in use (keywords, or keywords + meaning). Read-only; see search_status.go.
+	r.GET("/api/v1/ai/search-status", func(c *gin.Context) { c.JSON(http.StatusOK, agent.dispatcher.rag.searchStatus()) })
 	registerChatHistoryRoutes(r, newChatStore(chatHistoryDir())) // saved chats: chat_history.go
 	registerLearnRoutes(r)                                       // LEARN library: learn.go
 
@@ -153,6 +155,7 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 	}
 	var carried []ContentBlock // text from paused (pause_turn) responses
 	seen := map[string]bool{}
+	var knowledge knowledgeCollector
 	finalAnswerNudgeUsed := false
 	answerWasCutOff := false
 
@@ -229,6 +232,8 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 				answer = strings.TrimSpace(answer) + "\n\n" + answerCutoffNote
 			}
 			resp.Reply = answer
+			resp.KnowledgeSources, resp.UnverifiedSources = knowledge.finish(answer)
+			resp.EvidenceStrength = knowledge.evidenceStrength()
 			return resp, nil
 		}
 		carried = nil
@@ -254,6 +259,9 @@ func (a *Agent) converse(ctx context.Context, client *Client, messages []Message
 
 			content, isError, trace := a.dispatcher.executeWithContext(ctx, use.Name, use.Input, scope, database)
 			resp.ToolCalls = append(resp.ToolCalls, trace)
+			if use.Name == "search_runbooks" && !isError {
+				knowledge.add(content)
+			}
 			results = append(results, ContentBlock{
 				Type:      "tool_result",
 				ToolUseID: use.ID,

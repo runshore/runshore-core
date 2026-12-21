@@ -1,4 +1,3 @@
-import React from "react";
 
 /**
  * LiveLogsModal — the streaming deploy/destroy log viewer. Extracted
@@ -10,7 +9,7 @@ import React from "react";
 export default function LiveLogsModal({
   styles,
   liveLogsOpen,
-  liveLogFileRef,
+  liveLogFile,
   liveLogNote,
   liveLogContent,
   openLiveLogs,
@@ -25,7 +24,7 @@ export default function LiveLogsModal({
       <div style={{ ...styles.modalWindow, width: '780px', maxWidth: '90vw' }}>
         <div style={{ padding: '14px 16px', borderBottom: '1px solid #313742', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ color: '#F9FAFB', fontSize: '12px', fontWeight: 'bold' }}>
-            📜 LIVE LOG — {liveLogFileRef.current || '(locating log file...)'}
+            📜 LIVE LOG — {liveLogFile || '(locating log file...)'}
           </span>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button style={styles.btnRefresh} onClick={() => openLiveLogs('deploy')}>Deploy Log</button>

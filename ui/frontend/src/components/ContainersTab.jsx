@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { inspectContainer } from "../services/platformApi";
 
 // docker is the only scope with a genuinely different container shape
@@ -89,7 +89,6 @@ function ContainerRow({
   styles,
   container,
   showNamespace,
-  domainScope,
   onInspect,
   inspecting,
 }) {

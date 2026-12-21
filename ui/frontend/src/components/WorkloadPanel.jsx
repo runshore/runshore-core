@@ -1,4 +1,3 @@
-import React from "react";
 export default function WorkloadPanel({ database, workloadStatus, executePipeline }) {
   if (!database) return null;
   const workloadRunning = workloadStatus.includes("RUNNING");

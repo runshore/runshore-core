@@ -14,7 +14,13 @@ import (
 )
 
 const (
-	ragQueryTimeout       = 10 * time.Second
+	// ragQueryTimeout bounds one request to the embedding service. A healthy
+	// service answers a query in tens of milliseconds, so 3 s only matters when the
+	// service hangs (accepts the connection and never answers).
+	ragQueryTimeout = 3 * time.Second
+	// ragBreakerCooldown is how long vector search is skipped after a failure of the
+	// embedding service. During it, Ask AI answers from keyword search at once.
+	ragBreakerCooldown    = 30 * time.Second
 	ragMaxIndexBytes      = 64 << 20
 	ragDefaultTEIEndpoint = "http://127.0.0.1:18080"
 	ragVectorCandidates   = 20
@@ -29,7 +35,20 @@ type ragRuntime struct {
 	indexSize    int64
 	embedder     ragEmbedder
 
+	// circuit breaker for the embedding service (see breakerCheck)
+	breakerUntil time.Time
+	breakerErr   error
+	clock        func() time.Time // tests only; nil means time.Now
+	queryTimeout time.Duration    // tests only; zero means ragQueryTimeout
+
+	// short-lived cache for searchStatus (search_status.go)
+	statusCached searchStatus
+	statusUntil  time.Time
+
 	newEmbedder func(baseURL string, dims int, timeout time.Duration) (ragEmbedder, error)
+
+	// tests only: replaces the GET /info probe behind searchStatus().Service
+	probeService func() string
 }
 
 func newRAGRuntime() *ragRuntime {
@@ -126,6 +145,40 @@ func queryEmbedURL() string {
 	return ragDefaultTEIEndpoint
 }
 
+func (r *ragRuntime) now() time.Time {
+	if r.clock != nil {
+		return r.clock()
+	}
+	return time.Now()
+}
+
+// breakerCheck returns an error at once while the embedding service is paused
+// after a failure. Without it, a hung service would cost the full request
+// timeout on every question.
+func (r *ragRuntime) breakerCheck() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if wait := r.breakerUntil.Sub(r.now()); wait > 0 {
+		return fmt.Errorf("embedding service paused for another %ds after a failure; keyword search is used meanwhile (last error: %v)", int((wait+time.Second-1)/time.Second), r.breakerErr)
+	}
+	return nil
+}
+
+func (r *ragRuntime) breakerTrip(err error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.breakerUntil = r.now().Add(ragBreakerCooldown)
+	r.breakerErr = err
+	return err
+}
+
+func (r *ragRuntime) breakerReset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.breakerUntil = time.Time{}
+	r.breakerErr = nil
+}
+
 func (r *ragRuntime) getEmbedder(idx *ragIndex) (ragEmbedder, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -142,7 +195,11 @@ func (r *ragRuntime) getEmbedder(idx *ragIndex) (ragEmbedder, error) {
 			return connectTEIEmbedder(baseURL, teiDefaultModel, dims, timeout)
 		}
 	}
-	emb, err := factory(queryEmbedURL(), idx.Dims, ragQueryTimeout)
+	timeout := ragQueryTimeout
+	if r.queryTimeout > 0 {
+		timeout = r.queryTimeout
+	}
+	emb, err := factory(queryEmbedURL(), idx.Dims, timeout)
 	if err != nil {
 		return nil, fmt.Errorf("connect to RAG embedding service: %w", err)
 	}
@@ -166,20 +223,24 @@ func (r *ragRuntime) vectorSearchForDatabase(query, database string, limit int) 
 	if err != nil {
 		return nil, err
 	}
+	if err := r.breakerCheck(); err != nil {
+		return nil, err
+	}
 	emb, err := r.getEmbedder(idx)
 	if err != nil {
-		return nil, err
+		return nil, r.breakerTrip(err)
 	}
 	vectors, err := emb.Embed([]string{query})
 	if err != nil {
-		return nil, fmt.Errorf("embed RAG query: %w", err)
+		return nil, r.breakerTrip(fmt.Errorf("embed RAG query: %w", err))
 	}
 	if len(vectors) != 1 {
-		return nil, fmt.Errorf("embedding service returned %d vectors for one query", len(vectors))
+		return nil, r.breakerTrip(fmt.Errorf("embedding service returned %d vectors for one query", len(vectors)))
 	}
 	if err := checkRAGVector(vectors[0], idx.Dims); err != nil {
-		return nil, fmt.Errorf("invalid RAG query vector: %w", err)
+		return nil, r.breakerTrip(fmt.Errorf("invalid RAG query vector: %w", err))
 	}
+	r.breakerReset()
 	hits, err := idx.nearestFiltered(vectors[0], limit, func(chunk ragIndexEntry) bool {
 		return ragChunkMatchesDatabase(database, chunk)
 	})

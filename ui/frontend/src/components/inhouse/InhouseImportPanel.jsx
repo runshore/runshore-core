@@ -50,7 +50,7 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
   const [engine, setEngine] = useState("mysql");
   const [source, setSource] = useState("");
   const [servers, setServers] = useState([]);
-  const [serverId, setServerId] = useState("");
+  const [chosenServerId, setServerId] = useState("");
   const [target, setTarget] = useState("");
   const [name, setName] = useState("");
   // runshore-inhouse-import: the import jobs (one per database, grouped by application)
@@ -66,20 +66,18 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
   const IMP = `${BACKEND_ORIGIN}/api/v1/inhouse/imports`;
   const WS = "workspace=inhouse"; // runshore-inhouse-import-v2: every call names its workspace
   const [acting, setActing] = useState("");
-  const loadServers = useCallback(async () => {
-    try {
-      const r = await fetch(`${BACKEND_ORIGIN}/api/v1/inhouse/servers?${WS}`);
-      const d = await r.json();
-      setServers(Array.isArray(d.servers) ? d.servers : []);
-    } catch { /* keep the last server inventory */ }
-  }, [WS]);
-  const loadJobs = useCallback(async () => {
-    try { const r = await fetch(`${IMP}?${WS}`); const d = await r.json(); setJobs(Array.isArray(d.imports) ? d.imports : []); } catch { /* backend not answering: keep the list */ }
-  }, [IMP]);
+  const loadServers = useCallback(() => fetch(`${BACKEND_ORIGIN}/api/v1/inhouse/servers?${WS}`)
+    .then((r) => r.json())
+    .then((d) => setServers(Array.isArray(d.servers) ? d.servers : []))
+    .catch(() => { /* keep the last server inventory */ }), [WS]);
+  const loadJobs = useCallback(() => fetch(`${IMP}?${WS}`)
+    .then((r) => r.json())
+    .then((d) => setJobs(Array.isArray(d.imports) ? d.imports : []))
+    .catch(() => { /* backend not answering: keep the list */ }), [IMP]);
   useEffect(() => { loadJobs(); const t = setInterval(loadJobs, 3000); return () => clearInterval(t); }, [loadJobs]);
   useEffect(() => { loadServers(); const t = setInterval(loadServers, 5000); return () => clearInterval(t); }, [loadServers]);
   useEffect(() => {
-    if (!openJob) { setDetail(null); return undefined; }
+    if (!openJob) return undefined;
     let gone = false;
     const get = () => fetch(`${IMP}/${openJob}?${WS}`).then((r) => r.json()).then((d) => { if (!gone) setDetail(d); }).catch(() => {});
     get(); const t = setInterval(get, 3000);
@@ -100,11 +98,10 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
 
   const versions = ENGINE_VERSIONS[engine]?.versions || [];
   const matchingServers = servers.filter((s) => s.state === "running" && s.engine === engine && s.customer === customer && s.version === target);
-  useEffect(() => {
-    if (engine !== "mysql") { setServerId(""); return; }
-    if (serverId && matchingServers.some((s) => s.id === serverId)) return;
-    setServerId(matchingServers.length === 1 ? matchingServers[0].id : "");
-  }, [engine, customer, target, serverId, servers]);
+  // the shared server in use: the user's choice while it still matches, else the only match, else none (derived, not corrected in an effect)
+  const serverId = engine !== "mysql" ? ""
+    : chosenServerId && matchingServers.some((s) => s.id === chosenServerId) ? chosenServerId
+    : matchingServers.length === 1 ? matchingServers[0].id : "";
 
   const onFile = async (event) => {
     const f = event.target.files && event.target.files[0];
@@ -225,7 +222,7 @@ export default function InhouseImportPanel({ styles, embedded = false }) {
                         {j.serverId ? <span style={{ color: "#A4AAB3" }}>Lifecycle: Database servers</span> : j.status === "done" && (j.state === "stopped"
                           ? <button type="button" style={btn} disabled={Boolean(acting)} title="Starts the copy again if the cluster has room (ADMIN limits)" onClick={() => act(j.id, "start")}>{acting === `${j.id}:start` ? "Starting…" : "Start"}</button>
                           : <button type="button" style={btn} disabled={Boolean(acting)} title="Stops the copy; its data is kept" onClick={() => act(j.id, "stop")}>{acting === `${j.id}:stop` ? "Stopping…" : "Stop"}</button>)}
-                        <button type="button" style={btn} onClick={() => setOpenJob(openJob === j.id ? "" : j.id)}>{openJob === j.id ? "Hide" : "Details"}</button>
+                        <button type="button" style={btn} onClick={() => { setOpenJob(openJob === j.id ? "" : j.id); if (openJob === j.id) setDetail(null); }}>{openJob === j.id ? "Hide" : "Details"}</button>
                         {j.status !== "running" && j.status !== "queued" && (confirmDrop === j.id ? (<>
                           <button type="button" style={{ ...btn, borderColor: "#6B2C2F", color: "#F28B82" }} onClick={() => drop(j.id)}>Yes, drop</button>
                           <button type="button" style={btn} onClick={() => setConfirmDrop("")}>Cancel</button>

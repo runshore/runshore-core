@@ -39,7 +39,7 @@ function highlightLine(line, query, active) {
 
   if (cursor < line.length) {
     parts.push(
-      <React.Fragment key={`text-${key++}`}>
+      <React.Fragment key={`text-${key}`}>
         {line.slice(cursor)}
       </React.Fragment>
     );
@@ -69,7 +69,7 @@ export default function DiagnosticsFindModal({
   onClose,
 }) {
   const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [rawActiveIndex, setActiveIndex] = useState(0);
   const [copyStatus, setCopyStatus] = useState("");
   const inputRef = useRef(null);
   const activeResultRef = useRef(null);
@@ -90,6 +90,8 @@ export default function DiagnosticsFindModal({
       return items;
     }, []);
   }, [lines, query]);
+  // the chosen match can never point past the end of the list (derived, not corrected in an effect)
+  const activeIndex = Math.min(rawActiveIndex, Math.max(0, matches.length - 1));
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -99,12 +101,6 @@ export default function DiagnosticsFindModal({
       }
     };
   }, []);
-
-  useEffect(() => {
-    if (activeIndex >= matches.length) {
-      setActiveIndex(Math.max(0, matches.length - 1));
-    }
-  }, [activeIndex, matches.length]);
 
   useEffect(() => {
     activeResultRef.current?.scrollIntoView({ block: "nearest" });
@@ -163,9 +159,7 @@ export default function DiagnosticsFindModal({
 
   const moveMatch = (direction) => {
     if (!matches.length) return;
-    setActiveIndex((current) =>
-      (current + direction + matches.length) % matches.length
-    );
+    setActiveIndex((activeIndex + direction + matches.length) % matches.length);
   };
 
   const handleSearchKeyDown = (event) => {

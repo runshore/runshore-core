@@ -20,6 +20,7 @@ import { getLatestLog, tailLog } from '../services/logApi';
 export default function useLiveLogs(pipelineStatus) {
     const [liveLogsOpen, setLiveLogsOpen] = useState(false);
     const [liveLogContent, setLiveLogContent] = useState('');
+    const [liveLogFile, setLiveLogFile] = useState(''); // the file name for the screen (the ref below is for the poller)
     const [liveLogNote, setLiveLogNote] = useState('');
     const liveLogFileRef = useRef('');
     const liveLogOffsetRef = useRef(0);
@@ -42,7 +43,7 @@ export default function useLiveLogs(pipelineStatus) {
             if (typeof data.newOffset === 'number') {
                 liveLogOffsetRef.current = data.newOffset;
             }
-        } catch (err) {
+        } catch {
             // Transient network hiccup — next poll tick retries, no need to
             // surface every blip as an error in a 2s-interval poller.
         }
@@ -54,6 +55,7 @@ export default function useLiveLogs(pipelineStatus) {
         setLiveLogNote('');
         liveLogOffsetRef.current = 0;
         liveLogFileRef.current = '';
+        setLiveLogFile('');
         stopLiveLogPolling();
 
         try {
@@ -63,9 +65,10 @@ export default function useLiveLogs(pipelineStatus) {
                 return;
             }
             liveLogFileRef.current = data.file;
+            setLiveLogFile(data.file);
             await pollLiveLog();
             liveLogIntervalRef.current = setInterval(pollLiveLog, 2000);
-        } catch (err) {
+        } catch {
             setLiveLogNote('[ERROR] Could not reach the log endpoint.');
         }
     };
@@ -93,6 +96,7 @@ export default function useLiveLogs(pipelineStatus) {
         liveLogContent,
         liveLogNote,
         liveLogFileRef,
+        liveLogFile,
         openLiveLogs,
         closeLiveLogs,
     };

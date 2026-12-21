@@ -1,4 +1,3 @@
-import React from 'react';
 import './Panel.css';
 
 export const Panel = ({ title, actions, children, statusClass = "" }) => {

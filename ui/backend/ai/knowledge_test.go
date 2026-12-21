@@ -184,17 +184,23 @@ func TestScriptRetrievalIsPassedToLLM(t *testing.T) {
 	}
 }
 
-func TestRepositoryDockerDiskSpaceDemonstration(t *testing.T) {
+// TestCustomerDiskSpaceQuestionRetrievesContainerdGuidance replaces the Docker-era
+// disk-space demonstration. It asks the question in the terms the customer platform
+// uses (a Kubernetes node on K3s/containerd) and searches only the files the
+// release manifest ships, as the packaged product does.
+func TestCustomerDiskSpaceQuestionRetrievesContainerdGuidance(t *testing.T) {
 	t.Setenv("DBPLAT_DOCS_DIR", "")
 	t.Setenv("DBPLAT_PATCH_SCRIPTS_DIR", "")
-	root := docsRoot()
-	if root == "" {
-		t.Fatal("repository docs folder not found from test working directory")
+	t.Setenv("RUNSHORE_KNOWLEDGE_DIR", "")
+	repoRoot := filepath.Clean(filepath.Join("..", "..", ".."))
+	docRoot, missing := buildManifestBundle(t, repoRoot, readManifest(t, repoRoot))
+	if len(missing) > 0 {
+		t.Fatalf("manifest sources are missing from the package: %v", missing)
 	}
-	results, _, _ := searchKnowledge(root, "My local Docker deployment is running out of disk space")
+	results, _, _ := searchKnowledge(docRoot, "My node is running out of disk space and I need to clean up images")
 	var doc, script bool
 	for _, r := range results {
-		if r.SourceType == "doc" && r.File == "docs/troubleshooting.md" && r.LineStart > 0 {
+		if r.SourceType == "doc" && r.File == "docs/troubleshooting/disk-space.md" && r.LineStart > 0 {
 			doc = true
 		}
 		if r.SourceType == "script" && r.File == "support/free_docker_space.sh" && r.LineStart > 0 {
@@ -202,7 +208,7 @@ func TestRepositoryDockerDiskSpaceDemonstration(t *testing.T) {
 		}
 	}
 	if !doc || !script {
-		t.Fatalf("disk-space question did not retrieve both expected repository sources (doc=%t script=%t): %+v", doc, script, results)
+		t.Fatalf("disk-space question did not retrieve both expected shipped sources (doc=%t script=%t): %+v", doc, script, results)
 	}
 }
 

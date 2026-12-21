@@ -48,6 +48,9 @@ func RegisterAll(r *gin.Engine) {
 	RegisterStats(r)
 	RegisterDiskSpace(r) // dbplat-free-disk
 
+	// r5 phase 10: Ask AI meaning search on/off (fixed actions only).
+	RegisterTEIControl(r)
+
 	// Logs.
 	RegisterLogs(r)
 }

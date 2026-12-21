@@ -54,12 +54,11 @@ export default function InhouseServersPanel({ styles }) {
   const [confirmDrop, setConfirmDrop] = useState("");
   const loadingRef = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     // setInterval must never stack slow Kubernetes-backed list requests.
-    if (loadingRef.current) return;
+    if (loadingRef.current) return undefined;
     loadingRef.current = true;
-    try {
-      const { ok, data } = await call(`${API}?${WS}`, {}, 12000);
+    return call(`${API}?${WS}`, {}, 12000).then(({ ok, data }) => {
       if (ok) {
         const nextServers = Array.isArray(data.servers) ? data.servers : [];
         setServers(nextServers);
@@ -77,8 +76,8 @@ export default function InhouseServersPanel({ styles }) {
           setError((current) => /starting now|wait for it to finish/i.test(current) ? "" : current);
         }
       }
-    } catch { /* keep the last known list; the next poll will retry */ }
-    finally { loadingRef.current = false; }
+    }).catch(() => { /* keep the last known list; the next poll will retry */ })
+      .finally(() => { loadingRef.current = false; });
   }, [form.customer, form.engine, form.version]);
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
 
