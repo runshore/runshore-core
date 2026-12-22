@@ -1,15 +1,17 @@
 <#
 scripts/install/windows/install_runshore_windows.ps1 -- install RunShore (containerd edition) on Windows (WSL 2)
-WHERE TO RUN: on the Windows PC, PowerShell "Run as administrator" (or over SSH from the Mac with
-tools/windows/runshore_windows_install.sh --install, which copies everything and runs this):
-    powershell -NoProfile -ExecutionPolicy Bypass -File .\install_runshore_windows.ps1 -Bundle C:\path\runshore.bundle
+WHERE TO RUN: on the Windows PC, PowerShell "Run as administrator" (or RunShore-Setup.exe, or over SSH from the Mac):
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\install_runshore_windows.ps1            (code from GitHub)
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\install_runshore_windows.ps1 -Bundle C:\path\runshore.bundle   (offline)
 WHAT IT DOES (safe to run again; each step reports what it did):
   0. (only with -Rebuild) the existing RunShore distro is exported to %USERPROFILE%\RunShore\backups,
      then unregistered after you type REBUILD. Other WSL distros are never touched.
   1. Windows host: runs prepare_windows_host.ps1 from this same release (WSL, Ubuntu, systemd,
      .wslconfig, logon task). Exit 3 there = create your Linux user / restart Windows, then run again.
-  2. Code: clones the bundle into ~/runshore-v2-containerd inside the distro, or fast-forwards an
-     existing clone (refused if it has local changes -- nothing is overwritten).
+  2. Code: GitHub (default) -- a read-only deploy key is made inside the distro (you add its public key
+     to the repo once), GitHub's host key is checked against its published fingerprint, then the
+     branch is cloned or fast-forwarded and proven equal to GitHub. -Bundle FILE: offline instead.
+     An existing clone with local changes is never overwritten.
   3. Setup: bash setup/setup.sh inside the distro (K3s, tools, the SAP ASE question, Podman only when
      an SAP installer is staged). -SapInstaller answers the SAP question (Windows path is fine).
   4. Check: the RunShore UI answers on http://localhost:5173 from Windows.
@@ -17,7 +19,8 @@ RunShore does not download, bundle or redistribute SAP installation media.
 Log: %USERPROFILE%\RunShore\logs\install-windows-<time>.log (also copied to the clipboard)
 #>
 param(
-  [Parameter(Mandatory = $true)][string]$Bundle,
+  [string]$Bundle = '',
+  [string]$Repo = 'git@github.com:runshore/runshore-v2-containerd.git',
   [string]$Branch = 'work/containerd-runtime',
   [string]$SapInstaller = '',
   [string]$Distro = '',
@@ -100,15 +103,19 @@ function ToWslPath([string]$win) { return (Wsl @('-d', $Distro, '--', 'wslpath',
 if (-not (Test-Path $versionsPath)) { Write-Host "  [FAIL] versions.env missing next to this script: $versionsPath"; Finish 1 }
 $v = @{}; foreach ($l in Get-Content $versionsPath) { if ($l -match '^\s*([A-Z][A-Z0-9_]*)=(.*)$') { $v[$Matches[1]] = $Matches[2].Trim() } }
 if (-not $Distro) { $Distro = "RunShore-Ubuntu-$($v['UBUNTU_VERSION'])" }
-$Bundle = (Resolve-Path -LiteralPath $Bundle -ErrorAction SilentlyContinue).Path
-if (-not $Bundle) { Write-Host '  [FAIL] the code bundle was not found (-Bundle)'; Finish 1 }
+# runshore-github-source: no -Bundle = the code comes from GitHub (the source of truth)
+if ($Bundle) {
+  $Bundle = (Resolve-Path -LiteralPath $Bundle -ErrorAction SilentlyContinue).Path
+  if (-not $Bundle) { Write-Host '  [FAIL] the code bundle was not found (-Bundle)'; Finish 1 }
+}
 if ($SapInstaller -and -not (Test-Path -LiteralPath $SapInstaller)) {
   Write-Host "  [RS-SAP-001] SAP ASE installer not found: $SapInstaller -- continuing; setup will ask for it (Enter skips Sybase)."
   $SapInstaller = ''
 }
 Write-Host '==== RunShore: install on this Windows PC (WSL 2, containerd edition)'
 Write-Host ("  computer: {0}   user: {1}   distro: {2}   branch: {3}" -f $env:COMPUTERNAME, $env:USERNAME, $Distro, $Branch)
-Write-Host ("  bundle: {0} ({1:N0} MiB)" -f $Bundle, ((Get-Item -LiteralPath $Bundle).Length / 1MB))
+if ($Bundle) { Write-Host ("  code: bundle {0} ({1:N0} MiB)" -f $Bundle, ((Get-Item -LiteralPath $Bundle).Length / 1MB)) }
+else { Write-Host "  code: GitHub $Repo (branch $Branch)" }
 if ($SapInstaller) { Write-Host "  SAP ASE installer: $SapInstaller" } else { Write-Host '  SAP ASE installer: not given (setup asks; Enter skips Sybase)' }
 Cmd 'wsl.exe --list --verbose'; Wsl @('--list', '--verbose') | Write-Host
 $list = (Wsl @('--list', '--quiet')) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }
@@ -299,8 +306,9 @@ Row OK 'Windows host' 'ready'
 $linuxUser = LinuxUser $Distro
 Row PASS 'Linux user' $linuxUser
 
-# ---- 2. Code: clone or fast-forward from the bundle
+# ---- 2. Code: from GitHub (default) or from a bundle (-Bundle, offline)
 Step "2. Code: ~/$RepoDir (branch $Branch)"
+if ($Bundle) {
 $bundleWsl = ToWslPath $Bundle
 Row INFO 'bundle (Linux path)' $bundleWsl
 $code = @"
@@ -327,6 +335,60 @@ echo "  HEAD: `$(git log -1 --format='%h %s')"
 $rc = InDistro '' $code
 if ($rc -ne 0) { Row FAIL 'code' "stopped (code $rc, see above)"; Finish 1 }
 Row OK 'code' "~/$RepoDir is at the bundle's $Branch"
+} else {
+Row INFO 'source' "GitHub $Repo"
+# a) deploy key + GitHub host key (pinned to GitHub's published Ed25519 fingerprint)
+$key = @"
+set -e
+command -v git >/dev/null && command -v ssh-keygen >/dev/null || { sudo apt-get update -y && sudo apt-get install -y git openssh-client; }
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+FP='SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU'
+if ! ssh-keygen -F github.com -f ~/.ssh/known_hosts >/dev/null 2>&1; then
+  T=`$(mktemp); ssh-keyscan -t ed25519 github.com 2>/dev/null > "`$T"
+  [ "`$(ssh-keygen -lf "`$T" | awk '{print `$2}')" = "`$FP" ] || { echo "  [FAIL] github.com host key does not match GitHub's published fingerprint `$FP -- not trusted"; rm -f "`$T"; exit 1; }
+  cat "`$T" >> ~/.ssh/known_hosts; rm -f "`$T"; echo "+ github.com host key verified (`$FP)"
+fi
+K=~/.ssh/runshore_deploy_ed25519
+[ -f "`$K" ] || { ssh-keygen -q -t ed25519 -N '' -C "runshore-deploy `$(hostname)" -f "`$K"; echo "+ new read-only deploy key: `$K"; }
+grep -q 'runshore_deploy_ed25519' ~/.ssh/config 2>/dev/null || { printf 'Host github.com\n  IdentityFile ~/.ssh/runshore_deploy_ed25519\n' >> ~/.ssh/config; chmod 600 ~/.ssh/config; }
+if ssh -o BatchMode=yes -T git@github.com 2>&1 | grep -q 'successfully authenticated'; then echo "  GitHub: access OK"; exit 0; fi
+echo; echo "  GitHub does not know this key yet. Add it ONCE as a read-only deploy key:"
+echo "    https://github.com/runshore/runshore-v2-containerd/settings/keys  ->  Add deploy key"
+echo "    Title: RunShore `$(hostname)    Allow write access: leave UNTICKED    Key (public, safe to share):"
+echo; echo "    `$(cat "`$K.pub")"; echo
+exit 10
+"@
+$rc = InDistro '' $key
+while ($rc -eq 10) {
+  if (-not (Ask 'Added the deploy key on GitHub? Check again')) { Row STOP 'code' 'GitHub deploy key not added -- run this installer again when it is'; Finish 1 }
+  $rc = InDistro '' 'ssh -o BatchMode=yes -T git@github.com 2>&1 | grep -q "successfully authenticated" && { echo "  GitHub: access OK"; exit 0; } || { echo "  GitHub still refuses the key"; exit 10; }'
+}
+if ($rc -ne 0) { Row FAIL 'GitHub access' "stopped (code $rc, see above)"; Finish 1 }
+Row OK 'GitHub access' 'read-only deploy key works'
+# b) clone or fast-forward, then prove equal to GitHub
+$code = @"
+set -e
+R="`$HOME/$RepoDir"; BR='$Branch'; REPO='$Repo'
+if [ -d "`$R/.git" ]; then
+  cd "`$R"
+  [ -z "`$(git status --porcelain --untracked-files=no)" ] || { echo "  [STOP] ~/$RepoDir has local changes -- nothing overwritten. Commit or move them, then run again."; git status --short | head -20; exit 2; }
+  echo "+ git remote set-url origin `$REPO; git fetch origin; git merge --ff-only"
+  git remote set-url origin "`$REPO"; git fetch -q origin
+  git checkout -q "`$BR" 2>/dev/null || git checkout -q -b "`$BR" "origin/`$BR"
+  git merge -q --ff-only "origin/`$BR" || { echo "  [STOP] ~/$RepoDir has its own commits and cannot fast-forward to GitHub"; exit 2; }
+  git branch -q --set-upstream-to="origin/`$BR"
+else
+  echo "+ git clone -b `$BR `$REPO ~/$RepoDir"
+  git clone -q -b "`$BR" "`$REPO" "`$R"; cd "`$R"
+fi
+LR=`$(git rev-list --left-right --count HEAD...origin/`$BR)
+[ "`$LR" = "`$(printf '0\t0')" ] || { echo "  [FAIL] not identical to GitHub (ahead/behind: `$LR)"; exit 1; }
+echo "  HEAD: `$(git log -1 --format='%h %s')   = GitHub `$BR"
+"@
+$rc = InDistro '' $code
+if ($rc -ne 0) { Row FAIL 'code' "stopped (code $rc, see above)"; Finish 1 }
+Row OK 'code' "~/$RepoDir equals GitHub $Branch"
+}
 
 # ---- 3. Setup (interactive: the wizard, the SAP ASE question, the boot service question)
 Step '3. Setup: bash setup/setup.sh (inside the distro)'

@@ -461,3 +461,6 @@ _to_delete/
 
 # Audience videos (55 MB) are kept out of git; see docs/audience/assets/README.md
 docs/audience/assets/videos/
+
+# Windows app build output
+scripts/install/windows/app/output/
