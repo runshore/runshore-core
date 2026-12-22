@@ -106,7 +106,7 @@ suite local
 
 echo; echo "######## paths as typed (WSL and Mac)"
 n() { bash "$MSM" --norm "$1"; }
-[ "$(n 'C:\Users\Linus B\Downloads\ASE_Suite.linuxamd64.tgz')" = "/mnt/c/Users/Linus B/Downloads/ASE_Suite.linuxamd64.tgz" ] && ok "WSL: C:\\Users\\...\\ASE_Suite.linuxamd64.tgz -> /mnt/c/Users/.../ASE_Suite.linuxamd64.tgz" || bad "windows path: $(n 'C:\Users\Linus B\Downloads\ASE_Suite.linuxamd64.tgz')"
+[ "$(n 'C:\Users\Example User\Downloads\ASE_Suite.linuxamd64.tgz')" = "/mnt/c/Users/Example User/Downloads/ASE_Suite.linuxamd64.tgz" ] && ok "WSL: C:\\Users\\...\\ASE_Suite.linuxamd64.tgz -> /mnt/c/Users/.../ASE_Suite.linuxamd64.tgz" || bad "windows path: $(n 'C:\Users\Example User\Downloads\ASE_Suite.linuxamd64.tgz')"
 [ "$(n '/mnt/c/Users/me/Downloads/ASE_Suite.linuxamd64.tgz')" = "/mnt/c/Users/me/Downloads/ASE_Suite.linuxamd64.tgz" ] && ok "WSL: /mnt/c/... path kept as given" || bad "/mnt/c path"
 [ "$(n "'/a b/c.tgz'")" = "/a b/c.tgz" ] && [ "$(n '/a\ b/c.tgz')" = "/a b/c.tgz" ] && [ "$(n '  ~/x.tgz ')" = "$HOME/x.tgz" ] && ok "quotes, dragged-in '\\ ' and ~/ handled" || bad "norm"
 

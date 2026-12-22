@@ -1,33 +1,20 @@
-# Troubleshooting
+# RunShore troubleshooting
 
-<!-- dbplat-troubleshooting v1 -->
-Every problem we have solved, written as **symptom → why → what to do**.
-This file is part of the platform's knowledge: ASK AI uses it, so keep it
-accurate. When a fix is added to the platform, its entry is added here in the
-same change. Never put passwords, tokens or keys in this file.
+Use the platform's read-only validation before changing services or database state:
 
----
+```bash
+bash scripts/install/linux_host.sh validate
+```
 
-## PMM (Percona Monitoring and Management)
+For common installation and operational issues, see:
 
-### "PMM server REJECTED the token from ADMIN (HTTP 401)"
-**Why:** a PMM token belongs to one PMM server. PMM DEPLOY removes the old
-server and creates a new one, so a token saved earlier no longer works.
-**What to do:**
-1. Do **not** press PMM DEPLOY again (that makes another new server).
-2. Open the PMM web UI and sign in as `admin`.
-3. Administration → Users and access → **Service accounts** → add an account
-   with the **Admin** role → **Add service account token** → copy the token
-   (PMM shows it only once).
-4. In the platform: **ADMIN** → **PMM Server Token** → paste → **SAVE**.
-5. Press **REGISTER ENABLE** for your database again.
+- [Common failures](troubleshooting/common-failures.md)
+- [Runbooks](runbooks/)
+- [Client setup and configuration](CLIENT_SETUP.md)
 
-### PMM is down after the machine restarted; `pmm-client` keeps "Restarting"
-**Why:** the PMM server container does not start again by itself after a
-restart, and the PMM client waits for its server.
-**What to do:** start the existing server (keeps its data and your token):
-`docker start pmm-server` — the client reconnects on its own.
-Do **not** redeploy PMM to fix this (that invalidates the token).
+RunShore's customer platform uses Kubernetes with K3s/containerd for local
+workloads. The customer installation does not install or manage alternative
+container runtimes. Do not remove system runtime data as a troubleshooting step.
 
 ### REGISTER ENABLE: "No such container: pmm-client"
 **Why:** in releases before v2.2.14, registering a database did not start the

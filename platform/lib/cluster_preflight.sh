@@ -1,61 +1,119 @@
 #!/usr/bin/env bash
 # cluster_preflight.sh -- dbplat-cluster-preflight
 #
-# Run by the UI backend (ui/backend/execution/cluster_preflight.go) in front of
-# every local-Kubernetes action (paths with /kubernetes/), so a stopped or hung
-# local Kubernetes is reported plainly -- instead of a misleading
-# "namespace not found" or a long timeout from deep inside the script.
+# PURPOSE
+#   Check that the selected local Kubernetes context is responding before the
+#   UI backend starts a Kubernetes-related operational script.
 #
-#   bash platform/lib/cluster_preflight.sh "<the command that will run>"
+# WHERE TO RUN
+#   Repository root, through the UI backend:
+#     bash platform/lib/cluster_preflight.sh "<the command that will run>"
 #
-# Exit 0 : not the local Kubernetes scope (nothing to check), or all answering.
-# Exit 1 : Kubernetes not answering. Read-only: changes nothing.
+# PRIVILEGES
+#   No elevated privileges are required.
+#
+# PREREQUISITES
+#   bash, kubectl, and the repository's scope configuration.
+#   jq is used when available to read the configured Kubernetes context.
+#   Perl or the timeout utility provides an additional outer time limit.
+#
+# READ-ONLY GUARANTEE
+#   This script only requests the Kubernetes /readyz endpoint. It does not
+#   deploy, restart, modify, or delete Kubernetes resources.
+#
+# EXIT STATUS
+#   0 - The command is outside the local Kubernetes scope, or Kubernetes is
+#       responding.
+#   1 - Kubernetes did not respond. The requested operational command is not
+#       started by the caller.
+#
+# COMPATIBILITY NOTE
+#   The existing minikube default and no-Perl/no-timeout fallback are retained
+#   deliberately in this readability-only change. They need a separate
+#   behaviour/safety decision and are not silently altered here.
+
 set -uo pipefail
 
-CMD="${1:-}"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+requested_command="${1:-}"
+repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# 1. Which scope will the command run in?  "SCOPE=x ..." in the command wins,
-#    then SCOPE from the environment, then the UI's current scope.
-scope=""
-if [[ "${CMD}" =~ (^|[[:space:]])SCOPE=([A-Za-z]+) ]]; then scope="${BASH_REMATCH[2]}"; fi
-[[ -n "${scope}" ]] || scope="${SCOPE:-}"
-if [[ -z "${scope}" && -f "${ROOT}/runtime/state/scope.json" ]]; then
-    scope="$(sed -n 's/.*"provider"[[:space:]]*:[[:space:]]*"\([A-Za-z]*\)".*/\1/p' "${ROOT}/runtime/state/scope.json" | head -1)"
+# Stage 1: Determine the scope associated with the requested command.
+# Explicit command scope takes precedence over the environment and saved UI
+# state, matching the existing command-wrapper contract.
+selected_scope=""
+if [[ "${requested_command}" =~ (^|[[:space:]])SCOPE=([A-Za-z]+) ]]; then
+    selected_scope="${BASH_REMATCH[2]}"
 fi
-# Only the local Kubernetes scope. Clouds keep their own checks
-# (cluster_deployed_guard.sh: "not deployed -- nothing to validate").
-[[ "${scope}" == "kubernetes" ]] || exit 0
 
-ctx=""
-if command -v jq >/dev/null 2>&1 && [[ -f "${ROOT}/shared/config/scopes.json" ]]; then
-    # K3s on Linux / WSL 2 and inside the macOS Lima guest (DBPLAT_OS: tests only)
+if [[ -z "${selected_scope}" ]]; then
+    selected_scope="${SCOPE:-}"
+fi
+
+if [[ -z "${selected_scope}" && -f "${repository_root}/runtime/state/scope.json" ]]; then
+    selected_scope="$(
+        sed -n 's/.*"provider"[[:space:]]*:[[:space:]]*"\([A-Za-z]*\)".*/\1/p' \
+            "${repository_root}/runtime/state/scope.json" |
+            head -1
+    )"
+fi
+
+# Cloud providers perform their own readiness checks. This helper is limited
+# to local Kubernetes and remains a no-op for every other scope.
+[[ "${selected_scope}" == "kubernetes" ]] || exit 0
+
+# Stage 2: Resolve the Kubernetes context from shared configuration.
+kubernetes_context=""
+if command -v jq >/dev/null 2>&1 && [[ -f "${repository_root}/shared/config/scopes.json" ]]; then
     if [[ "${DBPLAT_OS:-$(uname -s)}" == Linux ]]; then
-        ctx="$(jq -r '.kubernetes.kube_context_linux // .kubernetes.kube_context // ""' "${ROOT}/shared/config/scopes.json" 2>/dev/null)"
+        # Linux, WSL2 and the Lima guest use the configured K3s context.
+        kubernetes_context="$(
+            jq -r '.kubernetes.kube_context_linux // .kubernetes.kube_context // ""' \
+                "${repository_root}/shared/config/scopes.json" 2>/dev/null
+        )"
     else
-        ctx="$(jq -r '.kubernetes.kube_context // ""' "${ROOT}/shared/config/scopes.json" 2>/dev/null)"
+        # macOS uses the general Kubernetes context.
+        kubernetes_context="$(
+            jq -r '.kubernetes.kube_context // ""' \
+                "${repository_root}/shared/config/scopes.json" 2>/dev/null
+        )"
     fi
 fi
-ctx="${ctx:-minikube}"
 
-# macOS has no 'timeout'
+# Preserve the existing default. See the compatibility note in the header.
+kubernetes_context="${kubernetes_context:-minikube}"
+
+# Stage 3: Bound the readiness request where a timeout utility is available.
+# macOS commonly lacks `timeout`, hence the Perl option.
 with_timeout() {
-    local secs="$1"; shift
-    if command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV' "${secs}" "$@"
-    elif command -v timeout >/dev/null 2>&1; then timeout "${secs}" "$@"
-    else "$@"; fi
+    local seconds="$1"
+    shift
+
+    if command -v perl >/dev/null 2>&1; then
+        perl -e 'alarm shift; exec @ARGV' "${seconds}" "$@"
+    elif command -v timeout >/dev/null 2>&1; then
+        timeout "${seconds}" "$@"
+    else
+        # Existing fallback: kubectl still receives its own request timeout.
+        "$@"
+    fi
 }
 
-down() {
+report_unavailable() {
     echo "[ERROR] $1 Nothing was run or changed."
     echo "        Fix: click KUBERNETES DEPLOY (it resumes the databases), then run this again."
     exit 1
 }
 
-echo "[PREFLIGHT] Local Kubernetes (${ctx}): is Kubernetes answering?"
-echo "  \$ kubectl --context ${ctx} get --raw=/readyz        (10 s limit)"
-with_timeout 15 kubectl --context "${ctx}" --request-timeout=10s get --raw=/readyz >/dev/null 2>&1 \
-    || down "Kubernetes (${ctx}) is not answering."
+# Stage 4: Perform the read-only Kubernetes readiness request.
+echo "[PREFLIGHT] Local Kubernetes (${kubernetes_context}): is Kubernetes answering?"
+echo "  \$ kubectl --context ${kubernetes_context} get --raw=/readyz        (10 s limit)"
+
+with_timeout 15 kubectl \
+    --context "${kubernetes_context}" \
+    --request-timeout=10s \
+    get --raw=/readyz >/dev/null 2>&1 ||
+    report_unavailable "Kubernetes (${kubernetes_context}) is not answering."
+
 echo "[PREFLIGHT] OK"
 echo
 exit 0

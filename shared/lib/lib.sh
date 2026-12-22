@@ -1,32 +1,31 @@
 #!/usr/bin/env bash
+# General shared shell helpers.
+#
+# This library intentionally enables errexit and pipefail when sourced, as the
+# original implementation did. Callers should account for that shell contract.
 
 set -eo pipefail
 
-###############################################################################
-# LOAD ENVIRONMENT
-###############################################################################
-
+# Load a caller-selected environment file. Sourcing is intentional: values
+# must remain available in the calling shell.
 load_env() {
+    local env_file="${1:-}"
 
-    local ENV_FILE="${1:-}"
-
-    if [[ -z "${ENV_FILE}" ]]; then
+    if [[ -z "${env_file}" ]]; then
         echo "[ERROR] load_env requires env file path"
         return 1
     fi
 
-    if [[ ! -f "${ENV_FILE}" ]]; then
-        echo "[ERROR] Missing env file: ${ENV_FILE}"
+    if [[ ! -f "${env_file}" ]]; then
+        echo "[ERROR] Missing env file: ${env_file}"
         return 1
     fi
 
-    source "${ENV_FILE}"
+    # shellcheck disable=SC1090
+    source "${env_file}"
 }
 
-###############################################################################
-# LOGGING
-###############################################################################
-
+# Emit consistent informational and error messages.
 log() {
     echo "[INFO] $*"
 }
@@ -35,19 +34,14 @@ error() {
     echo "[ERROR] $*" >&2
 }
 
-###############################################################################
-# REPOSITORY HELPERS
-###############################################################################
-
+# Resolve the directory of the script that called get_script_dir.
 get_script_dir() {
     cd "$(dirname "${BASH_SOURCE[1]}")" && pwd
 }
 
+# Resolve the repository root relative to the calling script's directory.
 get_repo_root() {
-
-    local SCRIPT_DIR
-
-    SCRIPT_DIR="$(get_script_dir)"
-
-    cd "${SCRIPT_DIR}/../.." && pwd
+    local script_dir
+    script_dir="$(get_script_dir)"
+    cd "${script_dir}/../.." && pwd
 }

@@ -35,5 +35,4 @@ REPLICATION CLIENT, RELOAD); network access to the port; the connection details 
 
 ## Lab only
 
-`tools/environments/runshore-customer-site-expose.sh` (plays a customer on the Windows laptop) adds
-`hostssl all all samenet scram-sha-256` for PostgreSQL, so that database accepts network connections only over TLS.
+In the isolated WSL lab, the PostgreSQL test instance was configured with a `hostssl` rule (`hostssl all all samenet scram-sha-256`) so network connections were accepted only over TLS. This is a lab-only setup step; customers configure their own database network and TLS policy.
