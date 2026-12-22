@@ -18,6 +18,8 @@
 #   2. required files present
 #   3. no forbidden paths (secrets, .git, node_modules, runtime state, binaries)
 #   4b. your email (git config user.email) -> your_email in every packaged file
+#   4c. Ask AI corpus boundary: dev-only commands, personal paths and LAN addresses in the
+#      shipped Ask AI docs are reported; once reviewed (--accept), a NEW hit blocks the package
 #   4. credential scan of every file: AWS, GCP, GitHub, Slack, Anthropic,
 #      New Relic (incl. eu01x.../...NRAL licence keys), PMM/Grafana glsa_ tokens,
 #      Azure storage keys, private keys -- file NAMES shown, never values
@@ -139,6 +141,14 @@ if [[ -s "${T}/scan.txt" ]]; then
     fail "possible credentials in committed files (file and kind above; values not shown). Check each one; remove real secrets from git."
 fi
 ok "credential scan: nothing found (AWS, GCP, GitHub, Slack, Anthropic, New Relic, PMM, Azure, private keys)"
+
+# 4c. Ask AI corpus boundary (r5): the shipped Ask AI sources must not carry dev-only commands
+# (docker run/exec/build, minikube), real personal paths or LAN addresses. Warn only until a person has
+# reviewed the hits and run: python3 scripts/release/check_corpus_boundary.py --accept
+# After that, only a NEW hit blocks the package. Held sources (manifest "# HELD" lines) are not shipped.
+python3 "${STAGE}/scripts/release/check_corpus_boundary.py" --root "${STAGE}" \
+    || fail "new dev-only commands, personal paths or LAN addresses in the Ask AI docs (above). Fix them, or review and accept with: python3 scripts/release/check_corpus_boundary.py --accept"
+ok "Ask AI corpus boundary checked (see the lines above for anything awaiting review)"
 
 # 4b. personal email -> your_email (dbplat-scrub-email)
 # Your own address (git config user.email, plus any in RELEASE_SCRUB_EMAILS,
