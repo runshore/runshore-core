@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Continue'; $env:WSL_UTF8 = '1'
 $here = $PSScriptRoot
 $v = @{}; foreach ($l in Get-Content (Join-Path $here 'versions.env')) { if ($l -match '^\s*([A-Z][A-Z0-9_]*)=(.*)$') { $v[$Matches[1]] = $Matches[2].Trim() } }
 $Distro = "RunShore-Ubuntu-$($v['UBUNTU_VERSION'])"
-$Repo = 'runshore-v2-containerd'
+$Repo = 'runshore-core'
 $Url = 'http://127.0.0.1:5173/'
 $logDir = Join-Path $env:USERPROFILE 'RunShore\logs'; New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir ("launcher-{0}-{1}.log" -f $Action, (Get-Date -Format 'yyyyMMdd-HHmmss'))

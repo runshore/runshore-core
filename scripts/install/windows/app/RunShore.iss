@@ -6,7 +6,7 @@
 ; it removes the RunShore distro only if you say yes (backed up first). Other WSL distros: never touched.
 #define AppName "RunShore"
 #define AppVer "0.1.0"
-#define Branch "work/containerd-runtime"
+#define Branch "main"
 #define TaskName "RunShore WSL autostart"
 
 [Setup]

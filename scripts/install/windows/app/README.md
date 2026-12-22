@@ -11,9 +11,9 @@ SmartScreen warns on first run: choose **More info → Run anyway**.
 3. On the last page (ticked): opens a window and runs `install_runshore_windows.ps1`:
    - prepares Windows (WSL 2, Ubuntu 24.04 as `RunShore-Ubuntu-24.04`, systemd, `.wslconfig`, logon task);
    - **code from GitHub**: makes a read-only deploy key inside the distro and shows its public key.
-     Add it once at `https://github.com/runshore/runshore-v2-containerd/settings/keys` (write access
+     Add it once at `https://github.com/runshore/runshore-core/settings/keys` (write access
      unticked), then answer `y`. GitHub's host key is checked against its published fingerprint;
-   - clones `work/containerd-runtime` and proves it equals GitHub;
+   - clones `main` and proves it equals GitHub;
    - runs `setup/setup.sh` (k3s, tools, the optional SAP ASE question, the RunShore service).
 4. Autostart (ticked by default while testing): at Windows logon RunShore starts and opens in Chrome.
 

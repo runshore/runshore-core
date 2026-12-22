@@ -20,11 +20,11 @@ Log: %USERPROFILE%\RunShore\logs\install-windows-<time>.log (also copied to the 
 #>
 param(
   [string]$Bundle = '',
-  [string]$Repo = 'git@github.com:runshore/runshore-v2-containerd.git',
-  [string]$Branch = 'work/containerd-runtime',
+  [string]$Repo = 'git@github.com:runshore/runshore-core.git',
+  [string]$Branch = 'main',
   [string]$SapInstaller = '',
   [string]$Distro = '',
-  [string]$RepoDir = 'runshore-v2-containerd',
+  [string]$RepoDir = 'runshore-core',
   [switch]$Rebuild
 )
 $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
@@ -328,7 +328,7 @@ if [ -d "`$R/.git" ]; then
 else
   echo "+ git clone -b `$BR <bundle> ~/$RepoDir"
   git clone -q -b "`$BR" "`$B" "`$R"
-  cd "`$R"; git remote set-url origin git@github.com:runshore/runshore-v2-containerd.git
+  cd "`$R"; git remote set-url origin git@github.com:runshore/runshore-core.git
 fi
 echo "  HEAD: `$(git log -1 --format='%h %s')"
 "@
@@ -353,7 +353,7 @@ K=~/.ssh/runshore_deploy_ed25519
 grep -q 'runshore_deploy_ed25519' ~/.ssh/config 2>/dev/null || { printf 'Host github.com\n  IdentityFile ~/.ssh/runshore_deploy_ed25519\n' >> ~/.ssh/config; chmod 600 ~/.ssh/config; }
 if ssh -o BatchMode=yes -T git@github.com 2>&1 | grep -q 'successfully authenticated'; then echo "  GitHub: access OK"; exit 0; fi
 echo; echo "  GitHub does not know this key yet. Add it ONCE as a read-only deploy key:"
-echo "    https://github.com/runshore/runshore-v2-containerd/settings/keys  ->  Add deploy key"
+echo "    https://github.com/runshore/runshore-core/settings/keys  ->  Add deploy key"
 echo "    Title: RunShore `$(hostname)    Allow write access: leave UNTICKED    Key (public, safe to share):"
 echo; echo "    `$(cat "`$K.pub")"; echo
 exit 10
