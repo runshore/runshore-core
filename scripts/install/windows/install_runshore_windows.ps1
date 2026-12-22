@@ -348,11 +348,12 @@ if ! ssh-keygen -F github.com -f ~/.ssh/known_hosts >/dev/null 2>&1; then
   [ "`$(ssh-keygen -lf "`$T" | awk '{print `$2}')" = "`$FP" ] || { echo "  [FAIL] github.com host key does not match GitHub's published fingerprint `$FP -- not trusted"; rm -f "`$T"; exit 1; }
   cat "`$T" >> ~/.ssh/known_hosts; rm -f "`$T"; echo "+ github.com host key verified (`$FP)"
 fi
-K=~/.ssh/runshore_deploy_ed25519
-[ -f "`$K" ] || { ssh-keygen -q -t ed25519 -N '' -C "runshore-deploy `$(hostname)" -f "`$K"; echo "+ new read-only deploy key: `$K"; }
-grep -q 'runshore_deploy_ed25519' ~/.ssh/config 2>/dev/null || { printf 'Host github.com\n  IdentityFile ~/.ssh/runshore_deploy_ed25519\n' >> ~/.ssh/config; chmod 600 ~/.ssh/config; }
-if ssh -o BatchMode=yes -T git@github.com 2>&1 | grep -q 'successfully authenticated'; then echo "  GitHub: access OK"; exit 0; fi
-echo; echo "  GitHub does not know this key yet. Add it ONCE as a read-only deploy key:"
+# its own key per repo (GitHub refuses one key on two repos); used only for this clone
+K=~/.ssh/runshore_core_deploy_ed25519
+[ -f "`$K" ] || { ssh-keygen -q -t ed25519 -N '' -C "$RepoDir-deploy `$(hostname)" -f "`$K"; echo "+ new read-only deploy key: `$K"; }
+export GIT_SSH_COMMAND="ssh -F /dev/null -i `$K -o IdentitiesOnly=yes -o BatchMode=yes"
+if git ls-remote '$Repo' >/dev/null 2>&1; then echo "  GitHub: the key can read the repository"; exit 0; fi
+echo; echo "  This key cannot read the repository yet. Add it ONCE as a read-only deploy key:"
 echo "    https://github.com/runshore/runshore-core/settings/keys  ->  Add deploy key"
 echo "    Title: RunShore `$(hostname)    Allow write access: leave UNTICKED    Key (public, safe to share):"
 echo; echo "    `$(cat "`$K.pub")"; echo
@@ -361,7 +362,7 @@ exit 10
 $rc = InDistro '' $key
 while ($rc -eq 10) {
   if (-not (Ask 'Added the deploy key on GitHub? Check again')) { Row STOP 'code' 'GitHub deploy key not added -- run this installer again when it is'; Finish 1 }
-  $rc = InDistro '' 'ssh -o BatchMode=yes -T git@github.com 2>&1 | grep -q "successfully authenticated" && { echo "  GitHub: access OK"; exit 0; } || { echo "  GitHub still refuses the key"; exit 10; }'
+  $rc = InDistro '' $key
 }
 if ($rc -ne 0) { Row FAIL 'GitHub access' "stopped (code $rc, see above)"; Finish 1 }
 Row OK 'GitHub access' 'read-only deploy key works'
@@ -369,6 +370,8 @@ Row OK 'GitHub access' 'read-only deploy key works'
 $code = @"
 set -e
 R="`$HOME/$RepoDir"; BR='$Branch'; REPO='$Repo'
+SSH_CMD='ssh -F /dev/null -i ~/.ssh/runshore_core_deploy_ed25519 -o IdentitiesOnly=yes'
+export GIT_SSH_COMMAND="`$SSH_CMD"
 if [ -d "`$R/.git" ]; then
   cd "`$R"
   [ -z "`$(git status --porcelain --untracked-files=no)" ] || { echo "  [STOP] ~/$RepoDir has local changes -- nothing overwritten. Commit or move them, then run again."; git status --short | head -20; exit 2; }
@@ -381,6 +384,7 @@ else
   echo "+ git clone -b `$BR `$REPO ~/$RepoDir"
   git clone -q -b "`$BR" "`$REPO" "`$R"; cd "`$R"
 fi
+git config core.sshCommand "`$SSH_CMD"   # later fetches in this clone use the same key
 LR=`$(git rev-list --left-right --count HEAD...origin/`$BR)
 [ "`$LR" = "`$(printf '0\t0')" ] || { echo "  [FAIL] not identical to GitHub (ahead/behind: `$LR)"; exit 1; }
 echo "  HEAD: `$(git log -1 --format='%h %s')   = GitHub `$BR"
