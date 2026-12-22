@@ -1,0 +1,10 @@
+# Ask AI corpus review: hits a person has looked at and accepted.
+# Format: path|rule|number of lines. A release fails only when a file has MORE
+# hits of a rule than recorded here. Refresh with:
+#   python3 scripts/release/check_corpus_boundary.py --accept
+docs/CLIENT_SETUP.md|dev command|1
+docs/design-decisions/customer-database-integration.md|dev command|2
+learning/curriculum/databases/postgresql/01-secure-connections-tls.md|LAN address|1
+learning/curriculum/operating-systems/linux/01-filesystem-and-shell.md|dev command|2
+learning/curriculum/operating-systems/macos-vs-linux/01-bsd-vs-gnu.md|dev command|2
+learning/curriculum/operating-systems/macos/03-homebrew-launchd-logs.md|dev command|1

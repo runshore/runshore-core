@@ -116,12 +116,12 @@ Tool: `tools/environments/runshore-customer-db-test.sh setup | status | remove` 
 the Linux Lima VM). It is idempotent, and `remove` undoes everything it created.
 
 - **Customer database:** MySQL 8.0.46 installed directly on the Linux VM (not in k3s), port 3307,
-  listening on the VM address `192.168.5.15`; database `acme` with 5000 sample orders.
+  listening on the VM address `<vm-address>`; database `acme` with 5000 sample orders.
 - **Monitoring account:** `runshore_monitor` with SELECT, PROCESS, REPLICATION CLIENT and RELOAD. The
   password is generated once and kept only in `shared/secrets/runtime/customer-acme-mysql.env`
   (mode 600, git-ignored); it is never printed.
 - **Connectivity:** login from the VM as the monitoring account; TCP from inside k3s (the PMM server pod)
-  to `192.168.5.15:3307`. Both OK.
+  to `<vm-address>:3307`. Both OK.
 - **PMM:** registered as a remote instance with the same `pmm-admin add mysql --host --port` RunShore
   uses for its own MySQL: service `customer-acme-mysql`, environment `customer`, labels
   `customer=acme, k8s=false`. `mysqld_exporter` Running (push), `mysql_perfschema_agent` Running.
