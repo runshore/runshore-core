@@ -115,27 +115,67 @@ add_repo() { # name keyurl "deb line"
     ${SUDO} apt-get update -y
 }
 
+# ---- verified downloads (B1) -------------------------------------------------
+# Every archive is downloaded into a private temp folder (mktemp -d), checked against the SHA-256 the
+# vendor publishes, and only then extracted or run. A short or corrupt download stops the step before
+# anything is written under /usr/local. Retries cover short network drops.
+DL_DIR=""
+dl_begin() { DL_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dbplat-dl.XXXXXX")"; }
+dl_end() { [[ -n "${DL_DIR}" ]] && rm -rf "${DL_DIR}"; DL_DIR=""; return 0; }
+dl_get() { # url dest
+    curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors --connect-timeout 20 -o "$2" "$1"
+}
+dl_verify() { # file expected-sha256
+    local got; got="$(sha256sum "$1" | cut -d' ' -f1)"
+    if [[ -z "$2" || "${got}" != "$2" ]]; then
+        echo "[FAIL] SHA-256 mismatch for $(basename "$1"): expected '$2', got '${got}' -- nothing was installed" >&2
+        return 1
+    fi
+}
+dl_hash_in_list() { # list-file name -> prints the hash for that file name; fails if absent
+    awk -v n="$2" '$2 == n || $2 == "*" n { print $1; f = 1; exit } END { exit !f }' "$1"
+}
+dl_hash_only() { # file holding just one hash
+    tr -d ' \r\n' < "$1" | grep -E '^[0-9a-f]{64}$'
+}
+
 # ---- installers -------------------------------------------------------------
 i_scripts() { apt_i python3 python3-venv python3-pip openjdk-25-jdk-headless maven php-cli php-mysql jq git ripgrep curl lsof socat; }   # dbplat-no-ansible: nothing live uses Ansible (24 Nov 2026); socat: runshore-db-relay-v1 (app database relay on k3s)
 i_go() {
-    apt_base
-    curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${GOA}.tar.gz" -o /tmp/go.tgz
-    ${SUDO} rm -rf /usr/local/go && ${SUDO} tar -C /usr/local -xzf /tmp/go.tgz && rm -f /tmp/go.tgz
+    apt_base; dl_begin
+    local f="go${GO_VERSION}.linux-${GOA}.tar.gz" want
+    dl_get "https://dl.google.com/go/${f}.sha256" "${DL_DIR}/sum" && want="$(dl_hash_only "${DL_DIR}/sum")" \
+        || { echo "[FAIL] could not get the published SHA-256 for ${f}" >&2; dl_end; return 1; }
+    dl_get "https://go.dev/dl/${f}" "${DL_DIR}/${f}" && dl_verify "${DL_DIR}/${f}" "${want}" && gzip -t "${DL_DIR}/${f}" \
+        || { dl_end; return 1; }
+    ${SUDO} rm -rf /usr/local/go && ${SUDO} tar -C /usr/local -xzf "${DL_DIR}/${f}" || { dl_end; return 1; }
+    dl_end
     echo 'export PATH=/usr/local/go/bin:$PATH' | ${SUDO} tee /etc/profile.d/go.sh >/dev/null
     export PATH=/usr/local/go/bin:${PATH}
 }
 i_node() {
-    apt_base
-    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NA}.tar.xz" -o /tmp/node.txz
-    ${SUDO} tar -C /usr/local --strip-components=1 -xJf /tmp/node.txz && rm -f /tmp/node.txz
+    apt_base; dl_begin
+    local f="node-v${NODE_VERSION}-linux-${NA}.tar.xz" base="https://nodejs.org/dist/v${NODE_VERSION}" want
+    dl_get "${base}/SHASUMS256.txt" "${DL_DIR}/SHASUMS256.txt" && want="$(dl_hash_in_list "${DL_DIR}/SHASUMS256.txt" "${f}")" \
+        || { echo "[FAIL] could not get the published SHA-256 for ${f}" >&2; dl_end; return 1; }
+    dl_get "${base}/${f}" "${DL_DIR}/${f}" && dl_verify "${DL_DIR}/${f}" "${want}" && xz -t "${DL_DIR}/${f}" \
+        || { dl_end; return 1; }
+    ${SUDO} tar -C /usr/local --strip-components=1 -xJf "${DL_DIR}/${f}"; local rc=$?
+    dl_end; return ${rc}
 }
 i_kubectl() {
-    apt_base
-    local v; v="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
-    curl -fsSL "https://dl.k8s.io/release/${v}/bin/linux/${KA}/kubectl" -o /tmp/kubectl
+    apt_base; dl_begin
+    local v want; v="${KUBECTL_VERSION:-}"
+    if [[ -z "${v}" ]]; then dl_get https://dl.k8s.io/release/stable.txt "${DL_DIR}/stable" && v="$(tr -d ' \r\n' < "${DL_DIR}/stable")"; fi
+    [[ "${v}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "[FAIL] unexpected kubectl version '${v}'" >&2; dl_end; return 1; }
+    dl_get "https://dl.k8s.io/release/${v}/bin/linux/${KA}/kubectl.sha256" "${DL_DIR}/sum" && want="$(dl_hash_only "${DL_DIR}/sum")" \
+        || { echo "[FAIL] could not get the published SHA-256 for kubectl ${v}" >&2; dl_end; return 1; }
+    dl_get "https://dl.k8s.io/release/${v}/bin/linux/${KA}/kubectl" "${DL_DIR}/kubectl" && dl_verify "${DL_DIR}/kubectl" "${want}" \
+        || { dl_end; return 1; }
     # dbplat-k3s: never write through a kubectl link to k3s -- remove the link first
     if [[ -L /usr/local/bin/kubectl ]]; then ${SUDO} rm -f /usr/local/bin/kubectl; fi
-    ${SUDO} install -m 0755 /tmp/kubectl /usr/local/bin/kubectl && rm -f /tmp/kubectl
+    ${SUDO} install -m 0755 "${DL_DIR}/kubectl" /usr/local/bin/kubectl; local rc=$?
+    dl_end; return ${rc}
 }
 # Local Kubernetes on native Linux, WSL 2 and the macOS Lima guest: K3s runs under systemd.
 # INSTALL_K3S_SYMLINK=skip: no kubectl/crictl/ctr links to k3s -- the standard upstream kubectl is used
@@ -143,10 +183,14 @@ i_kubectl() {
 i_k3s() {
     apt_base
     [[ -d /run/systemd/system ]] || { echo "k3s needs systemd. WSL 2: add [boot] systemd=true to /etc/wsl.conf, then run 'wsl --shutdown' on Windows" >&2; return 1; }
-    curl -sfL https://get.k3s.io -o /tmp/k3s-install.sh
+    # The k3s install script is fetched into a private folder and checked to be a shell script before it runs;
+    # that script then verifies the k3s binary against the SHA-256 list published with the release.
+    dl_begin
+    dl_get https://get.k3s.io "${DL_DIR}/k3s-install.sh" && head -c 2 "${DL_DIR}/k3s-install.sh" | grep -q '#!' && sh -n "${DL_DIR}/k3s-install.sh" \
+        || { echo "[FAIL] the k3s install script did not download correctly -- nothing was installed" >&2; dl_end; return 1; }
     ${SUDO} env INSTALL_K3S_CHANNEL="${K3S_CHANNEL}" ${K3S_VERSION:+INSTALL_K3S_VERSION="${K3S_VERSION}"} \
-        INSTALL_K3S_SYMLINK=skip INSTALL_K3S_EXEC="server --disable traefik --write-kubeconfig-mode 0644" sh /tmp/k3s-install.sh
-    rm -f /tmp/k3s-install.sh
+        INSTALL_K3S_SYMLINK=skip INSTALL_K3S_EXEC="server --disable traefik --write-kubeconfig-mode 0644" sh "${DL_DIR}/k3s-install.sh"
+    local rc=$?; dl_end; return ${rc}
 }
 k3s_ready() { ${SUDO} k3s kubectl get --raw=/readyz >/dev/null 2>&1; }
 # kubectl context 'k3s' added beside any existing contexts (never overwrites them; backup first),
