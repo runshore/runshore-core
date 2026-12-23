@@ -47,7 +47,6 @@ func RegisterRegistration(r *gin.Engine) {
 			"splunk:mysql":    "observability/splunk/registration/kubernetes/mysql/register.sh",
 			"splunk:mongodb":  "observability/splunk/registration/kubernetes/mongodb/register.sh",
 			"splunk:postgres": "observability/splunk/registration/kubernetes/postgres/register.sh",
-			"splunk:sybase":   "observability/splunk/registration/kubernetes/sybase/register.sh",
 
 			"pmm:mysql":    "observability/pmm/registration/kubernetes/mysql/register_pxc_service.sh",
 			"pmm:mongodb":  "observability/pmm/registration/kubernetes/mongodb/register_mongodb_replicaset.sh",
@@ -56,7 +55,6 @@ func RegisterRegistration(r *gin.Engine) {
 			"newrelic:mongodb":  "observability/newrelic/registration/kubernetes/mongodb/register.sh",
 			"newrelic:mysql":    "observability/newrelic/registration/kubernetes/mysql/register.sh",
 			"newrelic:postgres": "observability/newrelic/registration/kubernetes/postgres/register.sh",
-			"newrelic:sybase":   "observability/newrelic/registration/kubernetes/sybase/register.sh",
 		}
 
 		key := tool + ":" + dbName
@@ -141,7 +139,6 @@ func RegisterRegistration(r *gin.Engine) {
 			"splunk:mysql":    "observability/splunk/registration/kubernetes/mysql/validate.sh",
 			"splunk:mongodb":  "observability/splunk/registration/kubernetes/mongodb/validate.sh",
 			"splunk:postgres": "observability/splunk/registration/kubernetes/postgres/validate.sh",
-			"splunk:sybase":   "observability/splunk/registration/kubernetes/sybase/validate.sh",
 
 			"pmm:mysql":    "observability/pmm/registration/kubernetes/mysql/validate.sh", // dbplat-pmm-inventory: was a path that does not exist
 			"pmm:mongodb":  "observability/pmm/registration/kubernetes/mongodb/validate.sh",
@@ -150,7 +147,6 @@ func RegisterRegistration(r *gin.Engine) {
 			"newrelic:mongodb":  "observability/newrelic/registration/kubernetes/mongodb/validate.sh",
 			"newrelic:mysql":    "observability/newrelic/registration/kubernetes/mysql/validate.sh",
 			"newrelic:postgres": "observability/newrelic/registration/kubernetes/postgres/validate.sh",
-			"newrelic:sybase":   "observability/newrelic/registration/kubernetes/sybase/validate.sh",
 		}
 
 		key := tool + ":" + dbName
@@ -190,7 +186,6 @@ var kubernetesUnregistrationScripts = map[string]string{
 	"splunk:mysql":    "observability/splunk/registration/kubernetes/mysql/unregister.sh",
 	"splunk:mongodb":  "observability/splunk/registration/kubernetes/mongodb/unregister.sh",
 	"splunk:postgres": "observability/splunk/registration/kubernetes/postgres/unregister.sh",
-	"splunk:sybase":   "observability/splunk/registration/kubernetes/sybase/unregister.sh",
 
 	"pmm:mysql":    "observability/pmm/registration/kubernetes/mysql/unregister.sh",
 	"pmm:mongodb":  "observability/pmm/registration/kubernetes/mongodb/unregister.sh",
@@ -199,5 +194,4 @@ var kubernetesUnregistrationScripts = map[string]string{
 	"newrelic:mongodb":  "observability/newrelic/registration/kubernetes/mongodb/unregister.sh",
 	"newrelic:mysql":    "observability/newrelic/registration/kubernetes/mysql/unregister.sh",
 	"newrelic:postgres": "observability/newrelic/registration/kubernetes/postgres/unregister.sh",
-	"newrelic:sybase":   "observability/newrelic/registration/kubernetes/sybase/unregister.sh",
 }

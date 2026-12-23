@@ -113,7 +113,7 @@ func TestCustomerDBScriptForPaths(t *testing.T) {
 	if got := customerDBScriptFor("pmm", "mysql"); got != "observability/pmm/registration/remote/mysql/customer_db.sh" {
 		t.Fatal(got)
 	}
-	if got := customerDBScriptFor("newrelic", "sybase"); got != "observability/newrelic/registration/remote/sybase/customer_db.sh" {
+	if got := customerDBScriptFor("newrelic", "mysql"); got != "observability/newrelic/registration/remote/mysql/customer_db.sh" {
 		t.Fatal(got)
 	}
 	if registeredAnywhere(customerDB{}) || !registeredAnywhere(customerDB{Tools: map[string]bool{"newrelic": true}}) {

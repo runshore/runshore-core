@@ -33,7 +33,6 @@ var observabilityGuardDatabases = []struct{ id, name string }{
 	{"postgres", "PostgreSQL"},
 	{"mysql", "MySQL"},
 	{"mongodb", "MongoDB"},
-	{"sybase", "Sybase"},
 }
 
 // Replaceable in tests.

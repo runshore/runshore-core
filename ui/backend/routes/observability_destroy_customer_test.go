@@ -23,13 +23,13 @@ func TestDestroyRefusedWhileCustomerDBRegistered(t *testing.T) {
 	guardDiscoverKubernetes = fakeDiscover(nil)
 	guardCustomerDBUsers = func(tool string) ([]string, error) {
 		if tool == "splunk" {
-			return []string{"spring-ase", "wordpress-mysql"}, nil
+			return []string{"orders-postgres", "wordpress-mysql"}, nil
 		}
 		return nil, nil
 	}
 	for _, scope := range []string{"docker", "kubernetes", "aws"} {
 		msg := observabilityDestroyBlocked("splunk", scope)
-		if !strings.Contains(msg, "[BLOCKED]") || !strings.Contains(msg, "spring-ase, wordpress-mysql") {
+		if !strings.Contains(msg, "[BLOCKED]") || !strings.Contains(msg, "orders-postgres, wordpress-mysql") {
 			t.Errorf("%s: %q", scope, msg)
 		}
 		if cmd, blocked := observabilityDestroyCommand("splunk", scope, "destroy"); cmd != "" || blocked == "" {

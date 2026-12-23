@@ -55,7 +55,7 @@ var credentialRegistry = []credentialDef{
 	{
 		Key:         "PMM_SERVER_TOKEN",
 		Label:       "PMM Server Token",
-		Description: "Lets the platform register your databases with PMM. Used for MySQL, PostgreSQL and MongoDB (PMM is not available for Sybase).",
+		Description: "Lets the platform register your databases with PMM. Used for MySQL, PostgreSQL and MongoDB.",
 		Scopes:      nil,
 		Databases:   []string{"mysql", "postgres", "mongodb"},
 		Secret:      true,
@@ -105,17 +105,15 @@ var credentialRegistry = []credentialDef{
 	{
 		Key:         "NEW_RELIC_ACCOUNT_ID",
 		Label:       "New Relic Account ID",
-		Description: "Needed for Sybase monitoring in New Relic.",
+		Description: "Needed for New Relic dashboards and monitoring.",
 		Scopes:      nil,
-		Databases:   []string{"sybase"},
 		Secret:      false,
 	},
 	{
 		Key:         "NEW_RELIC_INSERT_KEY",
 		Label:       "New Relic Insert Key",
-		Description: "Needed with the account ID above for Sybase monitoring in New Relic.",
+		Description: "Needed with the account ID above for New Relic monitoring.",
 		Scopes:      nil,
-		Databases:   []string{"sybase"},
 		Secret:      true,
 	},
 	{
@@ -138,14 +136,6 @@ var credentialRegistry = []credentialDef{
 		Label:       "Splunk terms accepted",
 		Description: "Splunk is Splunk's software: read the Splunk General Terms (https://www.splunk.com/en_us/legal/splunk-general-terms.html) and type yes to accept them. Splunk DEPLOY works only after this; RunShore never accepts the terms for you.",
 		Scopes:      nil,
-		Secret:      false,
-	},
-	{
-		Key:         "SYBASE_ASE_MEDIA",
-		Label:       "SAP ASE Installer Folder",
-		Description: "Sybase is SAP software, so the platform builds its Sybase image from your own SAP installer the first time you deploy Sybase. Setup puts it in software/sybase/media for you; set this only if you keep it elsewhere: the folder that holds ASE_Suite.linuxamd64.tgz, or the full path to the file (download it from SAP with your licence; see docs/sybase-image.md).",
-		Scopes:      nil,
-		Databases:   []string{"sybase"},
 		Secret:      false,
 	},
 	{
@@ -475,13 +465,6 @@ func validateSingle(key, value string) (bool, string) {
 		if len(value) < 20 {
 			return false, "doesn't look like a real New Relic license key (too short)"
 		}
-	case "SYBASE_ASE_MEDIA": // runshore-sap-media-v1: the same rule as setup and the image build
-		home, _ := os.UserHomeDir()
-		archive, _ := resolveASEMedia(value, "", home)
-		if !nonEmptyFile(archive) {
-			return false, "no SAP ASE installer at " + archive + " (on the machine running the platform). Enter the folder that holds " + aseArchiveName + ", or the full path to the file."
-		}
-		return true, "SAP ASE installer found: " + archive
 	case "NEW_RELIC_USER_API_KEY": // dbplat-nr-dashboards
 		if !strings.HasPrefix(value, "NRAK-") {
 			return false, "doesn't look like a New Relic User API key (it starts with NRAK-)"

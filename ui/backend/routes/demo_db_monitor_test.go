@@ -41,17 +41,6 @@ func TestDemoDBMonitorPostgresRegisteredWithPMM(t *testing.T) {
 	}
 }
 
-func TestDemoDBMonitorSybaseNotSupportedByPMM(t *testing.T) {
-	stubDemoRegistration(t, map[string]bool{"sybase/splunk": true})
-	_, cols := demoDBMonitorResult("demo-sybase")
-	if got := demoCollectorFor(cols, "pmm").Status; got != "not_supported" {
-		t.Fatalf("pmm for sybase: got %q, want not_supported", got)
-	}
-	if got := demoCollectorFor(cols, "splunk").Status; got != "registered" {
-		t.Fatalf("splunk for sybase: got %q, want registered", got)
-	}
-}
-
 func TestDemoDBMonitorNothingRegistered(t *testing.T) {
 	stubDemoRegistration(t, map[string]bool{})
 	checks, _ := demoDBMonitorResult("demo-mysql")

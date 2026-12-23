@@ -27,7 +27,7 @@ echo "RESULT=OK"
 func inhouseServersSetup(t *testing.T) (*gin.Engine, string) {
 	t.Helper()
 	r, root := inhouseServer(t, inhouseFakeAdapter)
-	for _, e := range []string{"mysql", "postgresql", "mongodb", "sybase"} {
+	for _, e := range []string{"mysql", "postgresql", "mongodb"} {
 		p := filepath.Join(root, "inhouse", "server", e, "server.sh")
 		_ = os.MkdirAll(filepath.Dir(p), 0o755)
 		_ = os.WriteFile(p, []byte(inhouseFakeServerAdapter), 0o755)
@@ -226,8 +226,8 @@ func TestInhouseServerRefusals(t *testing.T) {
 	}
 	writeInhouseScopes(t, root)
 	writeInhouseSettings(t, root, map[string]string{"INHOUSE_KUBE_CONTEXT": "database-assessment-platform-eks"})
-	if code, out := inhouseServerPost(r, "", `{"customer":"acme","engine":"sybase","version":"16.1","expectedMB":700}`); code != http.StatusBadRequest || !strings.Contains(fmt.Sprint(out["error"]), "local only") {
-		t.Errorf("ASE on AWS: %d %v", code, out)
+	if code, out := inhouseServerPost(r, "", `{"customer":"acme","engine":"sybase","version":"16.1","expectedMB":700}`); code != http.StatusBadRequest {
+		t.Errorf("an engine RunShore does not offer must be refused: %d %v", code, out)
 	}
 	// on a cloud the disk is the cloud's: the plan warns, it does not refuse
 	_, out := inhouseServerPost(r, "&plan=1", `{"customer":"acme","engine":"postgresql","version":"16","expectedMB":700}`)

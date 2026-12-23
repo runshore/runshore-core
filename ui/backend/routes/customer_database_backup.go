@@ -206,10 +206,6 @@ func customerDatabaseBackupHandler(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if strings.EqualFold(rec.Engine, "sybase") {
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "SAP ASE customer backup requires a configured Backup Server and dump device; it is not available through the client-streaming backup path."})
-		return
-	}
 	if _, supported := customerBackupExtension(rec.Engine); !supported {
 		c.JSON(http.StatusNotImplemented, gin.H{"error": "Customer backup is not implemented for this database engine."})
 		return

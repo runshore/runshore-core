@@ -13,7 +13,7 @@ import (
 )
 
 // inhouseEngineBaseMB: room each engine needs for itself (system databases, logs), beside the data.
-var inhouseEngineBaseMB = map[string]int{"mysql": 1024, "postgresql": 512, "mongodb": 1024, "sybase": 2048}
+var inhouseEngineBaseMB = map[string]int{"mysql": 1024, "postgresql": 512, "mongodb": 1024}
 
 type inhousePlan struct {
 	Checks    []customerDBCheck `json:"checks"`

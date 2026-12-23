@@ -38,9 +38,6 @@ var kubernetesCredentialSources = map[string]kubernetesCredentialSource{
 		{"mongodb-psmdb-db-secrets", "MONGODB_CLUSTER_ADMIN_PASSWORD"},
 		{"internal-mongodb-psmdb-db-users", "MONGODB_CLUSTER_ADMIN_PASSWORD_ESCAPED"},
 	}},
-	"sybase": {"sybase", []secretCandidate{
-		{"platform-sybase-credentials", "password"},
-	}},
 }
 
 func firstKubernetesSecret(contextName string, src kubernetesCredentialSource) (string, error) {
@@ -76,8 +73,6 @@ var dockerCredentialSources = map[string]dockerCredentialSource{
 	"mongodb": {[]string{"MONGODB_USER", "MONGO_INITDB_ROOT_USERNAME"},
 		[]string{"MONGODB_PASSWORD", "MONGO_INITDB_ROOT_PASSWORD"}, "",
 		[]string{"shared/env/runtime.env", "db-platform/mongodb/shared/env/mongodb.env"}},
-	"sybase": {[]string{"SYBASE_USER"}, []string{"SYBASE_PASSWORD", "SA_PASSWORD"}, "sa",
-		[]string{"shared/env/runtime.env"}},
 }
 
 // firstEnvValue returns the value of the first key present in a Docker
@@ -182,10 +177,6 @@ func newRelicKubernetesDetails(contextName string) (map[string]string, string) {
 	if kubectlOutput(contextName, "get", "deployment", "-A", "-l",
 		"app.kubernetes.io/name=mongodb-newrelic-exporter", "-o", "name") != "" {
 		registered = append(registered, "MongoDB (Metric mongodb_*)")
-	}
-	if kubectlOutput(contextName, "get", "deployment", "newrelic-sybase-nridb",
-		"-n", "newrelic", "-o", "name") != "" {
-		registered = append(registered, "Sybase (SYBASE)")
 	}
 	if len(registered) == 0 {
 		details["Registered databases"] = "none yet -- press REGISTER on a database"

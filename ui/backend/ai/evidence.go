@@ -227,9 +227,6 @@ func validEvidenceSourcePath(requested string) (string, error) {
 		if len(segments) == 4 && containsString(validDatabases, segments[1]) && segments[2] == "runtime" && (segments[3] == "evidence" || segments[3] == "logs") {
 			allowed = true
 		}
-		if clean == "db-platform/sybase/runtime/assessment/evidence" {
-			allowed = true
-		}
 	}
 	if !allowed {
 		return "", fmt.Errorf("evidence source path is outside the approved runtime evidence directories")

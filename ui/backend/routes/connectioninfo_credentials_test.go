@@ -7,7 +7,7 @@ import (
 
 // dbplat-conninfo-passwords
 func TestEveryDatabaseHasACredentialSource(t *testing.T) {
-	for _, db := range []string{"postgres", "mysql", "mongodb", "sybase"} {
+	for _, db := range []string{"postgres", "mysql", "mongodb"} {
 		if _, ok := kubernetesCredentialSources[db]; !ok {
 			t.Errorf("%s: no Kubernetes credential source", db)
 		}

@@ -77,7 +77,7 @@ func TestRetrievalCasesFileIsValid(t *testing.T) {
 			traps++
 		}
 	}
-	for _, e := range []string{"mysql", "postgresql", "mongodb", "sap_ase"} {
+	for _, e := range []string{"mysql", "postgresql", "mongodb"} {
 		if !engines[e] {
 			t.Errorf("no retrieval case covers engine %q", e)
 		}

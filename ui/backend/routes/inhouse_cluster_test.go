@@ -1,7 +1,7 @@
 package routes
 
 // inhouse_cluster_test.go (runshore-inhouse-import-v2): workspace guard, ADMIN settings, scope of a
-// context (all four scopes), ASE local only, capacity guard, pinned context, stop / start, auto-stop.
+// context (all four scopes), capacity guard, pinned context, stop / start, auto-stop.
 
 import (
 	"encoding/json"
@@ -212,14 +212,10 @@ func TestInhouseScopeOfEveryScope(t *testing.T) {
 	}
 }
 
-func TestInhouseSybaseLocalOnlyOtherEnginesOnCloud(t *testing.T) {
+func TestInhouseEnginesRunOnCloud(t *testing.T) {
 	r, root := inhouseServer(t, inhouseFakeAdapter)
 	writeInhouseScopes(t, root)
 	writeInhouseSettings(t, root, map[string]string{"INHOUSE_KUBE_CONTEXT": "database-assessment-platform-aks"})
-	ase := map[string]string{"customer": "acme", "application": "shop", "name": "shop-ase", "engine": "sybase", "source": "16.1", "target": "16.1"}
-	if w := inhousePost(r, ase, "x"); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "local only") {
-		t.Fatalf("ASE on Azure: %d %s", w.Code, w.Body.String())
-	}
 	if w := inhousePost(r, inhouseGood, "-- MySQL dump\n"); w.Code != http.StatusAccepted {
 		t.Fatalf("MySQL on Azure: %d %s", w.Code, w.Body.String())
 	}

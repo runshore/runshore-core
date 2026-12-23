@@ -22,11 +22,9 @@ func clientAppsTestEngine() *gin.Engine {
 
 func TestClientAppScriptsAreFixed(t *testing.T) {
 	want := map[string]string{
-		"wordpress/start":           "RUNSHORE_NO_BROWSER=1 bash apps/runshore_apps.sh start wordpress",
-		"idurar/stop":               "bash apps/runshore_apps.sh stop idurar",
-		"django/workload-start":     "bash apps/django/workload.sh start --minutes 5",
-		"sybasejava/workload-stop":  "bash apps/sybase-java/workload.sh stop",
-		"sybasejava/workload-start": "bash apps/sybase-java/workload.sh start --minutes 5",
+		"wordpress/start":       "RUNSHORE_NO_BROWSER=1 bash apps/runshore_apps.sh start wordpress",
+		"idurar/stop":           "bash apps/runshore_apps.sh stop idurar",
+		"django/workload-start": "bash apps/django/workload.sh start --minutes 5",
 	}
 	for k, w := range want {
 		p := strings.SplitN(k, "/", 2)
@@ -88,7 +86,6 @@ func TestClientAppWorkloadPID(t *testing.T) {
 	defer func() { clientAppStateDir, clientAppProcessCommand = oldDir, oldCmd }()
 	clientAppStateDir = func() string { return dir }
 
-	sj, _ := findClientApp("sybasejava")
 	wp, _ := findClientApp("wordpress")
 
 	// no PID file
@@ -96,7 +93,6 @@ func TestClientAppWorkloadPID(t *testing.T) {
 		t.Errorf("no pid file: got %d", pid)
 	}
 	os.WriteFile(filepath.Join(dir, "wordpress-workload.pid"), []byte("4242\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "sybasejava-workload.pid"), []byte("4343"), 0o600)
 
 	// process gone (stale PID file)
 	clientAppProcessCommand = func(int) string { return "" }
@@ -112,17 +108,6 @@ func TestClientAppWorkloadPID(t *testing.T) {
 	clientAppProcessCommand = func(int) string { return "php /x/apps/wordpress/workload.php run" }
 	if pid := clientAppWorkloadPID(wp); pid != 4242 {
 		t.Errorf("running workload: got %d, want 4242", pid)
-	}
-	// Customer Orders: the app itself is not its workload (both markers needed)
-	clientAppProcessCommand = func(int) string { return "java -jar sybase-customer-orders-1.0.0.jar" }
-	if pid := clientAppWorkloadPID(sj); pid != 0 {
-		t.Errorf("app process counted as workload: got %d", pid)
-	}
-	clientAppProcessCommand = func(int) string {
-		return "java -jar sybase-customer-orders-1.0.0.jar --spring.profiles.active=workload"
-	}
-	if pid := clientAppWorkloadPID(sj); pid != 4343 {
-		t.Errorf("sybasejava workload: got %d, want 4343", pid)
 	}
 }
 
@@ -145,8 +130,8 @@ func TestClientAppsStatus(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if len(body.Apps) != 4 {
-		t.Fatalf("got %d apps, want 4", len(body.Apps))
+	if len(body.Apps) != 3 {
+		t.Fatalf("got %d apps, want 3", len(body.Apps))
 	}
 	if body.Apps[0]["id"] != "wordpress" || body.Apps[0]["app_up"] != true || body.Apps[0]["db_link_up"] != true {
 		t.Errorf("wordpress: %v", body.Apps[0])

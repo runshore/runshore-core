@@ -469,17 +469,6 @@ func kubernetesDatabaseDefinitions() []kubernetesDatabaseDefinition {
 			Username:      "clusterAdmin",
 			SecretHint:    "internal-mongodb-psmdb-db-users",
 		},
-		{
-			Platform:      "sybase",
-			Namespace:     "sybase",
-			PodSelector:   "platform-sybase",
-			Service:       "platform-sybase",
-			ExecCommand:   "kubectl exec -it <sybase-pod> -n sybase -- bash",
-			PortForward:   "kubectl port-forward -n sybase svc/platform-sybase 5000:5000",
-			ClientCommand: "isql -S localhost -p 5000 -U sa -P <password>",
-			Username:      "sa",
-			SecretHint:    "platform-sybase-credentials",
-		},
 	}
 }
 
@@ -668,10 +657,6 @@ func kubernetesDatabaseToJSON(info dbConnectionInfo) gin.H {
 }
 
 func execPodPlaceholder(platform string) string {
-	if platform == "sybase" {
-		return "<sybase-pod>"
-	}
-
 	return ""
 }
 

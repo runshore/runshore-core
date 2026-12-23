@@ -35,7 +35,6 @@ var inhouseServerVersions = map[string][]string{
 	"mysql":      {"5.7", "8.0", "8.4"},
 	"postgresql": {"13", "14", "15", "16", "17"},
 	"mongodb":    {"6.0", "7.0", "8.0"},
-	"sybase":     {"16.1"},
 }
 
 type inhouseDBServer struct {
@@ -294,7 +293,7 @@ func createInhouseServerHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Customer: 2-31 characters, lower case letters, digits and dashes."})
 		return
 	case inhouseServerVersions[in.Engine] == nil:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Engine must be mysql, postgresql, mongodb or sybase."})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Engine must be mysql, postgresql or mongodb."})
 		return
 	case !offered:
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Version %s is not offered for %s (%s).", in.Version, in.Engine, strings.Join(inhouseServerVersions[in.Engine], ", "))})
@@ -310,10 +309,6 @@ func createInhouseServerHandler(c *gin.Context) {
 		return
 	}
 	scope := inhouseScopeOf(root, kctx)
-	if in.Engine == "sybase" && scope != "kubernetes" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "SAP ASE servers are local only (ASE is not offered on AWS, Azure or GCP). The Inhouse cluster is " + kctx + " (" + scope + ")."})
-		return
-	}
 	id := inhouseServerID(in.Customer, in.Engine, in.Version)
 	if old, loadErr := loadInhouseServer(root, id); loadErr == nil {
 		// Serialize reconciliation against an in-flight start/stop/drop. If the prior Drop removed

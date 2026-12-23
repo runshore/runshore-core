@@ -15,12 +15,12 @@ func TestDestroyUnregistersFirst(t *testing.T) {
 	oldD, oldK, oldU := guardDiscoverDocker, guardDiscoverKubernetes, guardUnregisterScript
 	defer func() { guardDiscoverDocker, guardDiscoverKubernetes, guardUnregisterScript = oldD, oldK, oldU }()
 	guardUnregisterScript = func(tool, db, scope string) (string, bool) {
-		if db == "sybase" {
+		if db == "postgres" {
 			return "", false
 		}
 		return "observability/" + tool + "/registration/" + scope + "/" + db + "/unregister.sh", true
 	}
-	guardDiscoverKubernetes = fakeDiscover(map[string]bool{"mongodb/pmm": true, "mysql/pmm": true, "sybase/newrelic": true})
+	guardDiscoverKubernetes = fakeDiscover(map[string]bool{"mongodb/pmm": true, "mysql/pmm": true, "postgres/newrelic": true})
 	guardDiscoverDocker = fakeDiscover(map[string]bool{})
 
 	cmd, msg := observabilityDestroyCommand("pmm", "kubernetes", "SCOPE=kubernetes destroy.sh")

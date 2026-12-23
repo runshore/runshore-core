@@ -10,7 +10,6 @@ package routes
 //     INHOUSE_SPARE_GIB free after this copy's memory limit.
 //   - Auto-stop: a copy not registered with any observability tool is scaled to 0 (data kept) after
 //     INHOUSE_AUTOSTOP_MINUTES.
-//   - SAP ASE copies are local only (ASE is not offered on AWS, Azure or GCP).
 
 import (
 	"context"
@@ -48,7 +47,6 @@ var inhouseEngineMemory = map[string]inhouseMemory{
 	"mysql":      {"512Mi", "1Gi", 1 << 30},
 	"postgresql": {"256Mi", "512Mi", 512 << 20},
 	"mongodb":    {"512Mi", "1Gi", 1 << 30},
-	"sybase":     {"1Gi", "2Gi", 2 << 30},
 }
 
 // inhouseLocalContexts: the same order the local Kubernetes scope uses (scope/manager.go).
@@ -389,8 +387,6 @@ func inhouseEngineOfImage(image string) string {
 		return "mysql"
 	case strings.Contains(image, "postgres"):
 		return "postgresql"
-	case strings.Contains(image, "sybase"):
-		return "sybase"
 	}
 	return ""
 }

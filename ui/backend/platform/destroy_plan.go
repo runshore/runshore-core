@@ -4,7 +4,7 @@ func buildCloudDestroyPlan(cp cloudProvider, platform string) executionPlan {
 	plan := executionPlan{Action: "destroy", Platform: platform, Provider: cp.Name, RequiresApproval: true, ClusterIdentifier: cp.ClusterIdentifier}
 
 	switch platform {
-	case "postgres", "mysql", "mongodb", "sybase":
+	case "postgres", "mysql", "mongodb":
 		plan.Steps = []planStep{
 			{Step: "Destroy " + platform, Conditional: false, Warning: "This deletes the running deployment."},
 		}
@@ -12,8 +12,8 @@ func buildCloudDestroyPlan(cp cloudProvider, platform string) executionPlan {
 		// NOTE: these three give a generic single-step plan below, same as
 		// the confirmed database scripts above — but destroy_pmm.sh,
 		// destroy_newrelic.sh, and Splunk's destroy script have never
-		// actually been read this session, unlike postgres/mysql/mongodb/
-		// sybase (all confirmed). This plan text is not backed by the same
+		// actually been read this session, unlike postgres/mysql/mongodb
+		// (all confirmed). This plan text is not backed by the same
 		// verification the others are. Flagging honestly rather than
 		// silently leaving it looking equally confident.
 		plan.Steps = []planStep{

@@ -4,7 +4,7 @@ package routes
 //
 // REGISTER is refused up front when the database is not deployed in the
 // current scope -- the same rule for every database (MySQL, PostgreSQL,
-// MongoDB, Sybase), every tool (Splunk, New Relic, PMM) and every scope
+// MongoDB), every tool (Splunk, New Relic, PMM) and every scope
 // (Docker, local Kubernetes, AWS, Azure, GCP). Seen live (27 Oct, Azure):
 // SPLUNK REGISTER (MongoDB) on a new cluster without MongoDB went into the
 // script and stopped without a reason.
@@ -19,7 +19,6 @@ var dockerDatabaseContainers = map[string]string{
 	"mysql":    "mysql-assessment",
 	"postgres": "postgres-assessment",
 	"mongodb":  "mongodb-assessment",
-	"sybase":   "sybase-assessment",
 }
 
 // Replaceable in tests. (exists, known): known=false when Docker could not be asked.

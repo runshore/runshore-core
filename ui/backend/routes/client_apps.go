@@ -54,9 +54,6 @@ var clientApps = []clientApp{
 	{ID: "django", Name: "Django", Database: "PostgreSQL", Dir: "django",
 		URL: "http://127.0.0.1:8001/admin/", AppPort: 8001, DBPort: 5433,
 		Markers: []string{"runshore_workload run"}},
-	{ID: "sybasejava", Name: "Customer Orders (Spring Boot)", Database: "SAP ASE", Dir: "sybase-java",
-		URL: "http://127.0.0.1:8082/", AppPort: 8082, DBPort: 15000,
-		Markers: []string{"sybase-customer-orders", "profiles.active=workload"}},
 }
 
 // Replaceable in tests.

@@ -11,7 +11,7 @@ import (
 const basePrompt = `You are the operational intelligence assistant for the Database Assessment Platform.
 
 Platform scope:
-- Databases: PostgreSQL, MySQL, MongoDB, SAP ASE / Sybase.
+- Databases: PostgreSQL, MySQL, MongoDB.
 - Observability: PMM, New Relic, Splunk.
 - Execution scopes: docker, kubernetes, aws, azure, gcp.
 

@@ -36,8 +36,6 @@ func workloadRuntime(scope string) (string, error) {
 // internally on scope.
 //
 // MongoDB now uses the common Kubernetes workload lifecycle.
-//
-// Sybase has a Kubernetes workload implementation including status.sh.
 func workloadScriptPath(dbName, runtimeDir, action string) (string, bool) {
 	if dbName == "mysql" {
 		return "bash db-platform/mysql/workload/" + action + ".sh", true

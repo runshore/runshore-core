@@ -9,14 +9,13 @@ package routes
 import "strings"
 
 // canonicalDatabases are the names used in credentialRegistry.Databases.
-var canonicalDatabases = []string{"mysql", "postgres", "mongodb", "sybase"}
+var canonicalDatabases = []string{"mysql", "postgres", "mongodb"}
 
 // databaseAliases: key = lowercase name with spaces, '-' and '_' removed.
 var databaseAliases = map[string]string{
 	"mysql": "mysql", "pxc": "mysql", "perconaxtradb": "mysql", "perconaxtradbcluster": "mysql",
 	"postgres": "postgres", "postgresql": "postgres", "pg": "postgres", "cnpg": "postgres", "cloudnativepg": "postgres",
 	"mongodb": "mongodb", "mongo": "mongodb", "psmdb": "mongodb", "perconaservermongodb": "mongodb",
-	"sybase": "sybase", "ase": "sybase", "sapase": "sybase", "sybasease": "sybase",
 }
 
 // canonicalDatabase maps any spelling to the registry name. Unknown names

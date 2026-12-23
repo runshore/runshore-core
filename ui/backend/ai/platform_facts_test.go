@@ -9,7 +9,7 @@ func TestPlatformFactsInPromptForEveryDatabase(t *testing.T) {
 	p := systemPrompt("aws")
 	for _, want := range []string{
 		"MySQL = Percona XtraDB Cluster", "PostgreSQL = CloudNativePG",
-		"MongoDB = Percona Server for MongoDB", "Sybase = SAP ASE",
+		"MongoDB = Percona Server for MongoDB",
 		"PMM", "New Relic", "Splunk", "not runtime state",
 	} {
 		if !strings.Contains(p, want) {

@@ -15,7 +15,7 @@ func TestRecoverScriptsExistForAllDatabases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, db := range []string{"mysql", "postgres", "mongodb", "sybase"} {
+	for _, db := range []string{"mysql", "postgres", "mongodb"} {
 		rel := "db-platform/" + db + "/deploy/kubernetes/recover_cluster.sh"
 		st, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {

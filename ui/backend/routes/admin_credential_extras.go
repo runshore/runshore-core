@@ -14,12 +14,11 @@ import "strings"
 var credentialHelp = map[string]string{
 	"WORKLOAD_MAX_MINUTES": "Minutes before every workload stops by itself (default 60, 0 = no limit). STATUS shows when it stops; FINISHED when the limit was reached.", // dbplat-workload-timer
 	// runshore-inhouse-import-v2
-	"INHOUSE_KUBE_CONTEXT":     "kubectl config get-contexts -o name lists the names. Leave empty for the local cluster; a cloud cluster works too (SAP ASE copies stay local).",
-	"INHOUSE_MAX_RUNNING":      "Each running copy uses memory on the Inhouse cluster (MySQL and MongoDB up to 1 GiB, PostgreSQL 512 MiB, SAP ASE 2 GiB). Stop copies you are not using.",
+	"INHOUSE_KUBE_CONTEXT":     "kubectl config get-contexts -o name lists the names. Leave empty for the local cluster; a cloud cluster works too.",
+	"INHOUSE_MAX_RUNNING":      "Each running copy uses memory on the Inhouse cluster (MySQL and MongoDB up to 1 GiB, PostgreSQL 512 MiB). Stop copies you are not using.",
 	"INHOUSE_SPARE_GIB":        "Keeps the cluster healthy for everything else on it (observability tools, DEMO). When a copy is refused, Import shows the real free memory.",
 	"INHOUSE_HEADROOM_PERCENT": "RunShore only advises: when a server does not fit, move to a cloud scope (Inhouse cluster) or ask your engineers to add storage.",
 	"INHOUSE_AUTOSTOP_MINUTES": "Registered copies keep running (monitoring needs them). Start a stopped copy again in INHOUSE > Import.",
-	"SYBASE_ASE_MEDIA":         "The folder that holds ASE_Suite.linuxamd64.tgz, or the full path to the file. Only needed for Sybase, and only if setup did not already put it in software/sybase/media. The platform cannot download it for you.",
 	"ANTHROPIC_MODEL":          "Empty = claude-sonnet-5-5 (the default). To override, enter a Claude model name from docs.claude.com -> Models, for example claude-sonnet-5-5 (balanced), claude-opus-5-5 (most capable) or claude-haiku-5-5 (fastest). Your API key must have access to it.", // runshore-setup-checklist-v1, runshore-default-model-v1
 	"ANTHROPIC_API_KEY":        "console.anthropic.com -> Settings -> API keys -> Create key (starts sk-ant-). Optional: only ASK AI needs it.",
 	"NEW_RELIC_LICENSE_KEY":    "one.newrelic.com -> your name (bottom left) -> API keys -> copy the key of type INGEST - LICENSE.",

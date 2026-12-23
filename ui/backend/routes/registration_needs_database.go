@@ -18,7 +18,6 @@ var databaseNamespaces = map[string]string{
 	"postgres": "postgres",
 	"mysql":    "mysql",
 	"mongodb":  "mongodb",
-	"sybase":   "sybase",
 }
 
 // Replaceable in tests. Returns (exists, known); known=false when the cluster

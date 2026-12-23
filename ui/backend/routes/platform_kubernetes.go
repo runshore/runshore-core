@@ -223,7 +223,6 @@ var supportedKubernetesAssessmentPlatforms = map[string]string{
 	"postgres": "db-platform/postgres/pitr/kubernetes/run_pitr_demo.sh",
 	"mysql":    "db-platform/mysql/pitr/kubernetes/run_pitr_demo.sh",
 	"mongodb":  "db-platform/mongodb/pitr/kubernetes/run_pitr_demo.sh",
-	"sybase":   "db-platform/sybase/assessment/kubernetes/run_assessment.sh",
 }
 
 // supportedKubernetesObservabilityScripts contains confirmed Kubernetes
@@ -456,8 +455,6 @@ func startPlatformKubernetesRecover(target, scope string, c *gin.Context) {
 		scriptPath = "db-platform/postgres/deploy/kubernetes/recover_cluster.sh"
 	case "mongodb", "mongo":
 		scriptPath = "db-platform/mongodb/deploy/kubernetes/recover_cluster.sh"
-	case "sybase":
-		scriptPath = "db-platform/sybase/deploy/kubernetes/recover_cluster.sh"
 
 	default:
 		c.JSON(http.StatusOK, gin.H{

@@ -12,14 +12,14 @@ import (
 
 // DemoDatabase is one demo database RunShore deployed, as discovery sees it now.
 type DemoDatabase struct {
-	Engine   string // mysql, postgresql, mongodb, sybase (the ids the screens use)
+	Engine   string // mysql, postgresql, mongodb (the ids the screens use)
 	Status   string // running or stopped
 	Where    string // kubernetes or docker
 	Location string // Kubernetes namespace or Docker container name
 }
 
 // demoEngines are every engine RunShore deploys for the demo, in screen order.
-var demoEngines = []string{"mysql", "postgresql", "mongodb", "sybase"}
+var demoEngines = []string{"mysql", "postgresql", "mongodb"}
 
 // DemoDatabases reports the demo databases present on the active scope right now.
 // Multicloud has no live discovery yet, so it reports none rather than guessing.

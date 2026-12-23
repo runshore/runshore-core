@@ -285,7 +285,7 @@ func TestEvidenceRegistrySupportsManyToManyDatabaseAndScopeLinks(t *testing.T) {
 	registry := evidenceSourceRegistry{Version: 1, Sources: []evidenceSource{
 		{
 			ID: "shared-platform", Name: "Shared platform evidence", Path: "runtime/evidence", Category: "shared",
-			Databases: []string{"postgres", "mysql", "mongodb", "sybase"},
+			Databases: []string{"postgres", "mysql", "mongodb"},
 			Scopes:    []string{"docker", "kubernetes", "aws", "azure", "gcp"},
 		},
 		{
@@ -301,7 +301,7 @@ func TestEvidenceRegistrySupportsManyToManyDatabaseAndScopeLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, pair := range [][2]string{{"postgres", "kubernetes"}, {"mysql", "aws"}, {"mongodb", "azure"}, {"sybase", "gcp"}} {
+	for _, pair := range [][2]string{{"postgres", "kubernetes"}, {"mysql", "aws"}, {"mongodb", "azure"}, {"mongodb", "gcp"}} {
 		if !sourceMatches(registry.Sources[0], pair[0], pair[1]) {
 			t.Errorf("shared source should link database=%s scope=%s", pair[0], pair[1])
 		}
@@ -391,7 +391,7 @@ func TestShippedEvidenceSourceRegistryValidatesAllDatabases(t *testing.T) {
 	if err != nil {
 		t.Fatalf("shipped evidence registry did not validate: %v", err)
 	}
-	for _, database := range []string{"postgres", "mysql", "mongodb", "sybase"} {
+	for _, database := range []string{"postgres", "mysql", "mongodb"} {
 		found := false
 		for _, source := range registry.Sources {
 			if containsString(source.Databases, database) {
@@ -403,8 +403,8 @@ func TestShippedEvidenceSourceRegistryValidatesAllDatabases(t *testing.T) {
 			t.Errorf("no registered evidence source for database %q", database)
 		}
 	}
-	if len(registry.Sources) != 42 {
-		t.Fatalf("registered evidence source count = %d, want 42", len(registry.Sources))
+	if len(registry.Sources) != 37 {
+		t.Fatalf("registered evidence source count = %d, want 37", len(registry.Sources))
 	}
 }
 

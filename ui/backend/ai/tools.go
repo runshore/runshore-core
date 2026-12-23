@@ -25,7 +25,7 @@ import (
 const maxToolResultBytes = 60000
 
 var (
-	validDatabases          = []string{"postgres", "mysql", "mongodb", "sybase"}
+	validDatabases          = []string{"postgres", "mysql", "mongodb"}
 	validObservabilityTools = []string{"pmm", "newrelic", "splunk"}
 	validScopes             = []string{"docker", "kubernetes", "aws", "azure", "gcp"}
 	replicationDatabases    = []string{"postgres", "mysql", "mongodb"}
@@ -199,8 +199,6 @@ func normalizeDatabase(db string) string {
 		return "postgres"
 	case "mongo":
 		return "mongodb"
-	case "ase", "sap-ase", "sapase":
-		return "sybase"
 	}
 	return db
 }

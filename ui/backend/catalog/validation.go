@@ -5,7 +5,6 @@ var ValidPlatforms = map[string]bool{
 	"postgres": true,
 	"mysql":    true,
 	"mongodb":  true,
-	"sybase":   true,
 }
 
 // Supported observability integrations.
@@ -25,7 +24,6 @@ var ValidDeployActions = map[string]bool{
 	"postgres": true,
 	"mysql":    true,
 	"mongodb":  true,
-	"sybase":   true,
 
 	"pmm":      true,
 	"newrelic": true,
@@ -42,7 +40,6 @@ var ValidDestroyActions = map[string]bool{
 
 	"postgres": true,
 	"mysql":    true,
-	"sybase":   true,
 
 	"pmm":      true,
 	"newrelic": true,

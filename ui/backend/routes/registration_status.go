@@ -110,7 +110,6 @@ func RegisterRegistrationStatus(r *gin.Engine) {
 //	postgres-splunk-collector
 //	mysql-splunk-collector
 //	mongodb-splunk-collector
-//	sybase-splunk-collector
 func discoverDockerRegistration(
 	database string,
 	tool string,
@@ -145,7 +144,6 @@ func discoverDockerRegistration(
 //	postgres -> postgres-splunk-collector
 //	mysql    -> mysql-splunk-collector
 //	mongodb  -> mongodb-splunk-collector
-//	sybase   -> sybase-splunk-collector
 func discoverSplunkRegistration(
 	database string,
 ) (bool, string, string) {
@@ -185,9 +183,6 @@ func discoverKubernetesRegistration(
 		if database == "postgres" {
 			return discoverSplunkRegistrationKubernetesPostgres()
 		}
-		if database == "sybase" {
-			return discoverSplunkRegistrationKubernetesSybase()
-		}
 		if database == "mysql" {
 			return discoverSplunkRegistrationKubernetesMySQL()
 		}
@@ -205,9 +200,6 @@ func discoverKubernetesRegistration(
 		}
 		if database == "postgres" {
 			return discoverNewRelicRegistrationKubernetesPostgres()
-		}
-		if database == "sybase" {
-			return discoverNewRelicRegistrationKubernetesSybase()
 		}
 		if database == "mongodb" {
 			return discoverNewRelicRegistrationKubernetesMongoDB()
@@ -257,68 +249,6 @@ func discoverSplunkRegistrationKubernetesPostgres() (bool, string, string) {
 			return false,
 				"",
 				"No Kubernetes Splunk registration has been recorded yet for postgres"
-		}
-		return false, "", "Unable to read Kubernetes Splunk registration state"
-	}
-
-	var state splunkKubernetesRegistrationState
-	if err := json.Unmarshal(data, &state); err != nil {
-		return false, "", "Kubernetes Splunk registration state file is malformed"
-	}
-
-	if state.Status != "REGISTERED" {
-		reason := state.Reason
-		if reason == "" {
-			reason = "Last registration attempt did not succeed"
-		}
-		return false,
-			state.Marker,
-			reason + " (as of " + state.VerifiedAt + ")"
-	}
-
-	return true,
-		state.Marker,
-		"End-to-end delivery to Splunk proven as of " + state.VerifiedAt
-}
-
-// discoverSplunkRegistrationKubernetesSybase reads the persisted state
-// marker for Sybase, mirroring the Postgres function above exactly.
-//
-// NOTE: as of this session, nothing yet writes
-// runtime/state/splunk-registration/sybase-kubernetes.json -- the
-// Sybase Splunk logging pipeline itself is proven working (real
-// end-to-end delivery confirmed manually: shared-logs bridge -> Fluent
-// Bit -> Splunk, 333 real events observed), but there is no automated
-// register.sh/validate.sh yet that generates a deterministic marker,
-// confirms it in SYBASE.log, confirms it in Splunk, and persists this
-// state file -- that is a real, separate, not-yet-solved problem (no
-// raiserror/print reaches SYBASE.log; a "use <dbname>" based marker is
-// the leading untested candidate). Until that script exists, this
-// function will correctly and honestly report "not yet registered"
-// rather than falsely claiming either NOT_IMPLEMENTED (wrong -- it
-// works) or REGISTERED (wrong -- no automated proof exists yet). Wiring
-// this in now means the real register.sh, once built, needs no further
-// Go changes to take effect.
-func discoverSplunkRegistrationKubernetesSybase() (bool, string, string) {
-	repoRoot, err := execution.RepositoryRoot()
-	if err != nil {
-		return false, "", "Unable to resolve repository root"
-	}
-
-	statePath := filepath.Join(
-		repoRoot,
-		"runtime",
-		"state",
-		"splunk-registration",
-		"sybase-kubernetes.json",
-	)
-
-	data, err := os.ReadFile(statePath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false,
-				"",
-				"No Kubernetes Splunk registration has been recorded yet for sybase"
 		}
 		return false, "", "Unable to read Kubernetes Splunk registration state"
 	}
@@ -397,8 +327,6 @@ func pmmServiceRegistered(
 //	postgres -> newrelic-postgres-integration
 //	mysql    -> newrelic-mysql-integration
 //	mongodb  -> newrelic-mongodb-integration
-//
-// Sybase does not currently have a Docker New Relic registration resource.
 func discoverNewRelicRegistration(
 	database string,
 ) (bool, string, string) {
@@ -414,7 +342,7 @@ func discoverNewRelicRegistration(
 // New Relic DaemonSet ready count matching desired, and a live
 // monitoring-user login test via `SELECT 1`.
 //
-// Unlike the mysql/mongodb/sybase New Relic scripts (see the comment in
+// Unlike the mysql/mongodb New Relic scripts (see the comment in
 // discoverKubernetesRegistration above), this one has real pass/fail
 // logic and genuinely proves the integration is live and working, not
 // merely that some pods exist.
@@ -492,67 +420,6 @@ func discoverNewRelicRegistrationKubernetesPostgres() (bool, string, string) {
 	}
 
 	return true, clusterName, "PostgreSQL New Relic integration is configured with agents Ready"
-}
-
-// discoverNewRelicRegistrationKubernetesSybase verifies the Kubernetes
-// registration resources created by the Sybase New Relic registration
-// workflow.
-//
-// This is registration-resource status, not an end-to-end delivery test.
-// Delivery is validated independently by the New Relic event evidence.
-func discoverNewRelicRegistrationKubernetesSybase() (bool, string, string) {
-	const namespace = "newrelic"
-	const deploymentName = "newrelic-sybase-nridb"
-	const configSecret = "newrelic-sybase-nridb-config"
-	const envSecret = "newrelic-sybase-nridb-env"
-
-	desiredOutput, err := exec.Command(
-		"kubectl", "get", "deployment", deploymentName,
-		"-n", namespace,
-		"-o", "jsonpath={.spec.replicas}",
-	).CombinedOutput()
-
-	if err != nil {
-		return false, deploymentName, "New Relic Sybase deployment is not currently deployed"
-	}
-
-	desired := strings.TrimSpace(string(desiredOutput))
-
-	if desired == "" || desired == "0" {
-		return false, deploymentName, "New Relic Sybase deployment has no desired replicas"
-	}
-
-	readyOutput, err := exec.Command(
-		"kubectl", "get", "deployment", deploymentName,
-		"-n", namespace,
-		"-o", "jsonpath={.status.readyReplicas}",
-	).CombinedOutput()
-
-	if err != nil {
-		return false, deploymentName, "Unable to determine New Relic Sybase deployment readiness"
-	}
-
-	ready := strings.TrimSpace(string(readyOutput))
-
-	if ready != desired {
-		return false, deploymentName, "New Relic Sybase deployment is not fully Ready"
-	}
-
-	if err := exec.Command(
-		"kubectl", "get", "secret", configSecret,
-		"-n", namespace,
-	).Run(); err != nil {
-		return false, deploymentName, "New Relic Sybase configuration secret is missing"
-	}
-
-	if err := exec.Command(
-		"kubectl", "get", "secret", envSecret,
-		"-n", namespace,
-	).Run(); err != nil {
-		return false, deploymentName, "New Relic Sybase environment secret is missing"
-	}
-
-	return true, deploymentName, "New Relic Sybase registration is deployed and Ready"
 }
 
 // newRelicKubernetesRegistrationState records the completion state of the

@@ -1,8 +1,7 @@
 package platform
 
 // buildCloudDeployPlan mirrors deploy_postgres/deploy_mysql/deploy_mongodb/
-// deploy_sybase in platform/cloud/aws/bootstrap/deploy.sh step-for-step —
-// which skip storage entirely (sybase, which only calls ensure_kubernetes).
+// in platform/cloud/aws/bootstrap/deploy.sh step-for-step.
 // Provider-parameterized: cp carries whatever wording differs per cloud —
 // the step SEQUENCE itself (what depends on what) is identical regardless
 // of provider, confirmed from the real orchestrator script, which has no
@@ -31,13 +30,6 @@ func buildCloudDeployPlan(cp cloudProvider, platform string) executionPlan {
 			kubernetesPlanStep(cp),
 			storagePlanStep(cp),
 			{Step: "Deploy MongoDB (deploy.sh)", Conditional: false},
-		}
-	case "sybase":
-		// deploy_sybase() only calls ensure_kubernetes — no storage/metrics
-		// dependency. Confirmed from the script, not assumed for symmetry.
-		plan.Steps = []planStep{
-			kubernetesPlanStep(cp),
-			{Step: "Deploy Sybase", Conditional: false},
 		}
 	case "pmm", "newrelic", "splunk":
 		plan.Steps = []planStep{

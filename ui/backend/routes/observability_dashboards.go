@@ -10,7 +10,7 @@ package routes
 //	  "path":"/en-US/app/search/dbplat_workload_mysql"}, {"database":"*", ...}]}
 //
 // "database" "*" = all databases; "path" is joined to the tool's Web UI address,
-// "url" (absolute) is used as is; "note" explains a missing one (PMM + Sybase).
+// "url" (absolute) is used as is; "note" explains a missing one (for a database PMM cannot monitor).
 // Only the deployed databases' dashboards are shown, plus the "*" ones.
 
 import (
@@ -48,7 +48,7 @@ var dashboardKindWords = map[string]string{
 }
 
 var dashboardDatabaseNames = map[string]string{
-	"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB", "sybase": "Sybase",
+	"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB",
 }
 
 func readDashboardRecords(tool string) []dashboardRecord {
@@ -89,10 +89,10 @@ func toolWebUI(info gin.H) string {
 }
 
 // dashboardLinks builds the rows for one tool: deployed databases first
-// (in the order MySQL, PostgreSQL, MongoDB, Sybase), then "all databases".
+// (in the order MySQL, PostgreSQL, MongoDB), then "all databases".
 func dashboardLinks(records []dashboardRecord, webUI string, deployed map[string]bool) []gin.H {
 	base := webBase(webUI)
-	order := []string{"mysql", "postgres", "mongodb", "sybase", "*"}
+	order := []string{"mysql", "postgres", "mongodb", "*"}
 	links := []gin.H{}
 	for _, db := range order {
 		if db != "*" && !deployed[db] {

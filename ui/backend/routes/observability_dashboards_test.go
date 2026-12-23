@@ -13,17 +13,17 @@ func TestDashboardLinksOnlyDeployedDatabases(t *testing.T) {
 		{Database: "*", Title: "Overview", Path: "/en-US/app/search/dbplat_database_overview"},
 		{Database: "mysql", Title: "Workload - MySQL", Path: "/en-US/app/search/dbplat_workload_mysql"},
 		{Database: "postgres", Title: "Workload - PostgreSQL", Path: "/en-US/app/search/dbplat_workload_postgres"},
-		{Database: "sybase", Note: "PMM does not monitor Sybase ASE"},
+		{Database: "mongodb", Note: "PMM does not monitor this database"},
 	}
-	got := dashboardLinks(recs, "http://localhost:18000/", map[string]bool{"mysql": true, "sybase": true})
+	got := dashboardLinks(recs, "http://localhost:18000/", map[string]bool{"mysql": true, "mongodb": true})
 	if len(got) != 3 {
-		t.Fatalf("want mysql, sybase note, overview; got %v", got)
+		t.Fatalf("want mysql, mongodb note, overview; got %v", got)
 	}
 	if got[0]["url"] != "http://localhost:18000/en-US/app/search/dbplat_workload_mysql" || got[0]["label"] != "Dashboard (MySQL)" {
 		t.Fatalf("mysql row wrong: %v", got[0])
 	}
-	if got[1]["note"] != "PMM does not monitor Sybase ASE" || got[1]["url"] != nil {
-		t.Fatalf("sybase note row wrong: %v", got[1])
+	if got[1]["note"] != "PMM does not monitor this database" || got[1]["url"] != nil {
+		t.Fatalf("mongodb note row wrong: %v", got[1])
 	}
 	if got[2]["label"] != "Dashboard (all databases)" {
 		t.Fatalf("overview row wrong: %v", got[2])
@@ -84,14 +84,14 @@ func TestAttachDashboardsReadsStateFiles(t *testing.T) {
 func TestDashboardLinksAllKinds(t *testing.T) {
 	recs := []dashboardRecord{
 		{Database: "*", Kind: "overview", Title: "Platform Overview", URL: "https://nr/o"},
-		{Database: "sybase", Kind: "assessment", Title: "Assessment - Sybase ASE", URL: "https://nr/a"},
-		{Database: "sybase", Kind: "observability", Title: "K8s - SYBASE Database Observability", URL: "https://nr/k"},
-		{Database: "sybase", Title: "Workload - Sybase ASE", URL: "https://nr/w"},
+		{Database: "postgres", Kind: "assessment", Title: "Assessment - PostgreSQL", URL: "https://nr/a"},
+		{Database: "postgres", Kind: "observability", Title: "K8s - POSTGRES Database Observability", URL: "https://nr/k"},
+		{Database: "postgres", Title: "Workload - PostgreSQL", URL: "https://nr/w"},
 		{Database: "*", Title: "Database platform - full overview", URL: "https://nr/f"},
 		{Database: "mongodb", Kind: "observability", Title: "K8s - MONGODB", URL: "https://nr/m"},
 	}
-	got := dashboardLinks(recs, "", map[string]bool{"sybase": true})
-	want := []string{"Dashboard (Sybase)", "Observability (Sybase)", "Assessment (Sybase)", "Dashboard (all databases)", "Overview (all databases)"}
+	got := dashboardLinks(recs, "", map[string]bool{"postgres": true})
+	want := []string{"Dashboard (PostgreSQL)", "Observability (PostgreSQL)", "Assessment (PostgreSQL)", "Dashboard (all databases)", "Overview (all databases)"}
 	if len(got) != len(want) {
 		t.Fatalf("want %d rows (MongoDB not deployed: none), got %v", len(want), got)
 	}

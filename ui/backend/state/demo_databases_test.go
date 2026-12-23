@@ -14,16 +14,14 @@ func TestDemoDatabasesFromKubernetesFacts(t *testing.T) {
 		{"runtime": "kubernetes", "namespace": "mongodb", "name": "mongodb-psmdb-db-rs0-2", "status": "Pending 0/4 ready, 0 restarts"},
 		{"runtime": "kubernetes", "namespace": "mongodb", "name": "psmdb-operator-67d6ffc8bf-ab123", "status": "Running 1/1 ready, 0 restarts"},
 		{"runtime": "kubernetes", "namespace": "mongodb", "name": "minio-88dc5dcd8b-ab123", "status": "Running 1/1 ready, 0 restarts"},
-		{"runtime": "kubernetes", "namespace": "sybase", "name": "platform-sybase-cdd6f67bc-2vzj6", "status": "Running 2/2 ready, 0 restarts"},
-		{"runtime": "kubernetes", "namespace": "sybase", "name": "otel-collector-sybase-abc12", "status": "Running 1/1 ready, 0 restarts"},
 		{"runtime": "kubernetes", "namespace": "pmm", "name": "pmm-server-0", "status": "Running 1/1 ready, 0 restarts"},
 	}
 
 	got := demoDatabasesFromFacts("kubernetes", facts)
-	if len(got) != 4 {
-		t.Fatalf("want all four database workloads only, got %+v", got)
+	if len(got) != 3 {
+		t.Fatalf("want all three database workloads only, got %+v", got)
 	}
-	want := []string{"mysql", "postgresql", "mongodb", "sybase"}
+	want := []string{"mysql", "postgresql", "mongodb"}
 	for i, engine := range want {
 		if got[i].Engine != engine {
 			t.Errorf("row %d: want %s, got %+v", i, engine, got[i])
@@ -41,7 +39,6 @@ func TestDemoDatabasesIgnoreHelperOnlyNamespaces(t *testing.T) {
 		{"runtime": "kubernetes", "namespace": "postgres", "name": "minio-0", "status": "Running 1/1 ready, 0 restarts"},
 		{"runtime": "kubernetes", "namespace": "mongodb", "name": "psmdb-operator-0", "status": "Running 1/1 ready, 0 restarts"},
 		{"runtime": "kubernetes", "namespace": "mongodb", "name": "minio-0", "status": "Running 1/1 ready, 0 restarts"},
-		{"runtime": "kubernetes", "namespace": "sybase", "name": "otel-collector-sybase-abc12", "status": "Running 1/1 ready, 0 restarts"},
 	}
 	if got := demoDatabasesFromFacts("kubernetes", facts); len(got) != 0 {
 		t.Fatalf("helper pods must not make databases appear deployed: %+v", got)
@@ -63,8 +60,6 @@ func TestKubernetesDatabasePodNames(t *testing.T) {
 		{"postgres", "minio-0", false},
 		{"mongodb", "mongodb-psmdb-db-rs0-2", true},
 		{"mongodb", "psmdb-operator-0", false},
-		{"sybase", "platform-sybase-cdd6f67bc-2vzj6", true},
-		{"sybase", "otel-collector-sybase-abc12", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.engine+"/"+tc.name, func(t *testing.T) {

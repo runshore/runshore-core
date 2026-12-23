@@ -18,7 +18,7 @@ func collectorByTool(lines []collectorStatus) map[string]collectorStatus {
 
 // One line per known tool, for every engine, in the same order.
 func TestCustomerDBCollectorsEveryToolEveryEngine(t *testing.T) {
-	for _, engine := range []string{"mysql", "postgresql", "mongodb", "sybase", "mariadb"} {
+	for _, engine := range []string{"mysql", "postgresql", "mongodb", "mariadb"} {
 		lines := customerDBCollectors(engine, nil)
 		if len(lines) != len(collectorTools) {
 			t.Fatalf("%s: %d lines, want %d", engine, len(lines), len(collectorTools))
@@ -58,11 +58,8 @@ func TestCustomerDBCollectorsPMMStates(t *testing.T) {
 	if s := collectorByTool(customerDBCollectors("mysql", json.RawMessage(`not json`)))["pmm"]; s.Status != "unknown" {
 		t.Errorf("bad reading: %+v", s)
 	}
-	if s := collectorByTool(customerDBCollectors("sybase", nil))["pmm"]; s.Status != "not_supported" || !strings.Contains(s.Detail, "SAP ASE") {
-		t.Errorf("sybase: %+v", s)
-	}
-	if s := collectorByTool(customerDBCollectors("sybase", nil))["splunk"]; s.Status != "unknown" {
-		t.Errorf("sybase splunk: %+v", s)
+	if s := collectorByTool(customerDBCollectors("mariadb", nil))["pmm"]; s.Status != "not_supported" || !strings.Contains(s.Detail, "MariaDB") {
+		t.Errorf("mariadb: %+v", s)
 	}
 }
 

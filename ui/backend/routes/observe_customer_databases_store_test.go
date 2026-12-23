@@ -320,8 +320,8 @@ func TestCustomerDBPostgreSQLDatabase(t *testing.T) {
 		t.Fatalf("MySQL keeps no database name, got %q", got)
 	}
 	in.Engine, in.Database = "sybase", ""
-	if problem := validateCustomerDB(in, nil); problem != "" {
-		t.Fatalf("Sybase ASE must be accepted (runshore-cdb-sybase-v1): %s", problem)
+	if problem := validateCustomerDB(in, nil); problem == "" {
+		t.Fatal("an engine RunShore does not offer (sybase) must be refused")
 	}
 	in.Engine = "oracle"
 	if problem := validateCustomerDB(in, nil); problem == "" {

@@ -10,7 +10,6 @@ var databaseSpellings = map[string][]string{
 	"mysql":    {"mysql", "MySQL", "PXC", "Percona XtraDB Cluster"},
 	"postgres": {"postgres", "PostgreSQL", "postgresql", "pg", "CNPG", "CloudNativePG"},
 	"mongodb":  {"mongodb", "MongoDB", "mongo", "PSMDB", "Percona Server MongoDB"},
-	"sybase":   {"sybase", "Sybase", "ASE", "SAP ASE", "sap-ase", "Sybase ASE"},
 }
 
 func visibleKeys(scope, db string) string {
@@ -72,15 +71,9 @@ func TestDatabaseSpecificCredentials(t *testing.T) {
 		if !has(db, "PMM_SERVER_TOKEN") {
 			t.Errorf("PMM_SERVER_TOKEN hidden for %s", db)
 		}
-		if has(db, "NEW_RELIC_INSERT_KEY") {
-			t.Errorf("Sybase-only key shown for %s", db)
+		if !has(db, "NEW_RELIC_INSERT_KEY") {
+			t.Errorf("NEW_RELIC_INSERT_KEY hidden for %s", db)
 		}
-	}
-	if has("SAP ASE", "PMM_SERVER_TOKEN") {
-		t.Error("PMM shown for Sybase (not supported)")
-	}
-	if !has("SAP ASE", "NEW_RELIC_INSERT_KEY") || !has("Sybase", "NEW_RELIC_ACCOUNT_ID") {
-		t.Error("Sybase New Relic keys hidden")
 	}
 	for db := range databaseSpellings {
 		if !has(db, "NEW_RELIC_LICENSE_KEY") {

@@ -56,11 +56,11 @@ not json
 
 func TestTimingsUntimedRunsStillCount(t *testing.T) {
 	root := writeTimingFiles(t, `
-{"database":"sybase","scope":"kubernetes","test":"PITR","check":"OVERALL","outcome":"PASS","end":10,"duration_s":30}
-{"database":"sybase","scope":"kubernetes","test":"PITR","check":"OVERALL","outcome":"FAIL","end":20}
-{"database":"sybase","scope":"kubernetes","test":"PITR","check":"OVERALL","outcome":"PASS","end":30,"duration_s":null}
+{"database":"mongodb","scope":"kubernetes","test":"PITR","check":"OVERALL","outcome":"PASS","end":10,"duration_s":30}
+{"database":"mongodb","scope":"kubernetes","test":"PITR","check":"OVERALL","outcome":"FAIL","end":20}
+{"database":"mongodb","scope":"kubernetes","test":"PITR","check":"OVERALL","outcome":"PASS","end":30,"duration_s":null}
 `, "", "")
-	got := loadAssessmentTimings(root)["sybase"]["kubernetes"]["PITR"]
+	got := loadAssessmentTimings(root)["mongodb"]["kubernetes"]["PITR"]
 	if got.Runs != 3 || got.Passed != 2 || got.Failed != 1 || got.Untimed != 2 || !got.LatestUntimed || got.TypicalSeconds != 30 {
 		t.Fatalf("untimed runs: %+v", got)
 	}

@@ -21,8 +21,6 @@ func databaseMarkers(values ...string) map[string]bool {
 				found["mysql"] = true
 			case "mongo", "mongodb", "psmdb":
 				found["mongodb"] = true
-			case "sybase", "ase", "sapase":
-				found["sybase"] = true
 			}
 		}
 	}

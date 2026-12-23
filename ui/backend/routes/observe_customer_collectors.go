@@ -23,8 +23,8 @@ type collectorTool struct {
 
 var collectorTools = []collectorTool{
 	{ID: "pmm", Label: "PMM", Engines: []string{"mysql", "postgresql", "mongodb"}, Connected: true},
-	{ID: "newrelic", Label: "New Relic", Engines: []string{"mysql", "postgresql", "mongodb", "sybase"}, Connected: true},
-	{ID: "splunk", Label: "Splunk", Engines: []string{"mysql", "postgresql", "mongodb", "sybase"}, Connected: true}, // runshore-cdb-splunk
+	{ID: "newrelic", Label: "New Relic", Engines: []string{"mysql", "postgresql", "mongodb"}, Connected: true},
+	{ID: "splunk", Label: "Splunk", Engines: []string{"mysql", "postgresql", "mongodb"}, Connected: true}, // runshore-cdb-splunk
 }
 
 // collectorStatus is one line of the Collector box.
@@ -172,8 +172,6 @@ func engineLabel(engine string) string {
 		return "PostgreSQL"
 	case "mongodb":
 		return "MongoDB"
-	case "sybase":
-		return "SAP ASE (Sybase)"
 	case "mariadb":
 		return "MariaDB"
 	}

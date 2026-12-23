@@ -45,17 +45,6 @@ func TestMonitorAllNewRelicOnly(t *testing.T) {
 	}
 }
 
-// Sybase: PMM does not support it, New Relic is asked.
-func TestMonitorAllSybase(t *testing.T) {
-	asked := withFakeMonitor(t, map[string]string{"newrelic": strings.ReplaceAll(nrOK, "nri-mysql", "nri-db")})
-	rec := customerDB{Name: "spring-ase", Engine: "sybase", Tools: map[string]bool{"newrelic": true}}
-	_, result, _, cols := customerDBMonitorAll("", rec)
-	c := collectorByTool(cols)
-	if result != "OK" || len(*asked) != 1 || c["pmm"].Status != "not_supported" || c["newrelic"].Status != "registered" {
-		t.Fatalf("result %s asked %v cols %+v", result, *asked, cols)
-	}
-}
-
 // PMM and New Relic both registered: both asked; one failing fails the check, with the tool named.
 func TestMonitorAllBothOneFails(t *testing.T) {
 	pmmOK := "CHECK PASS registered\nMONITOR_JSON {\"registered\":true,\"agents\":[],\"up\":1}\nRESULT=OK\n"
@@ -79,15 +68,6 @@ func TestMonitorAllNotRegistered(t *testing.T) {
 	c := collectorByTool(cols)
 	if result != "FAIL" || len(*asked) != 1 || checks[0].Status != "FAIL" || c["pmm"].Status != "not_registered" || c["newrelic"].Status != "not_registered" {
 		t.Fatalf("result %s asked %v checks %+v cols %+v", result, *asked, checks, cols)
-	}
-}
-
-// Sybase registered nowhere: no tool to ask, and the check says so.
-func TestMonitorAllSybaseNowhere(t *testing.T) {
-	asked := withFakeMonitor(t, map[string]string{})
-	checks, result, _, _ := customerDBMonitorAll("", customerDB{Name: "s", Engine: "sybase"})
-	if result != "FAIL" || len(*asked) != 0 || !strings.Contains(checks[0].Text, "not registered with any monitoring tool") {
-		t.Fatalf("result %s asked %v checks %+v", result, *asked, checks)
 	}
 }
 

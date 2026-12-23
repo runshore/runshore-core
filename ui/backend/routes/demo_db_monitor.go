@@ -4,7 +4,7 @@ package routes
 //
 // The Monitor screen calls POST /api/v1/observe/customer-databases/<name>/monitor
 // for every database on screen. Demo databases (demo-postgresql, demo-mysql,
-// demo-mongodb, demo-sybase) have no customer record, so that call used to
+// demo-mongodb) have no customer record, so that call used to
 // answer 409 "arrive in the next step" and Monitor showed "Not available yet".
 //
 // For a demo database this answers from the registration discovery the
@@ -12,7 +12,7 @@ package routes
 // observability tool, is THIS database registered with it, on its own evidence
 // (PMM inventory, the New Relic integration config, a Splunk event that really
 // arrived). A tool that cannot monitor the engine is shown as not supported
-// (PMM and SAP ASE), never as missing. Read-only: nothing is registered,
+// (for example PMM and MariaDB), never as missing. Read-only: nothing is registered,
 // changed or restarted.
 
 import (

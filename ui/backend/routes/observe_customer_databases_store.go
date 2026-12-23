@@ -45,15 +45,14 @@ const (
 )
 
 // customerDBEngines lists the engines OBSERVE accepts. Each follows the same contract (customer_db.sh
-// per engine). runshore-cdb-mongodb-v1: MongoDB added. runshore-cdb-sybase-v1: SAP ASE added (Test with
-// FreeTDS tsql; monitored by New Relic and Splunk, not PMM).
-var customerDBEngines = map[string]bool{"mysql": true, "postgresql": true, "mongodb": true, "sybase": true}
+// per engine). runshore-cdb-mongodb-v1: MongoDB added.
+var customerDBEngines = map[string]bool{"mysql": true, "postgresql": true, "mongodb": true}
 
 // customerDBReserved are BUILD names; a customer database may never use one,
 // so a BUILD action can never be pointed at a customer database by name.
 var customerDBReserved = map[string]bool{
 	"mysql": true, "postgres": true, "postgresql": true, "mongodb": true, "mongo": true,
-	"sybase": true, "pmm": true, "newrelic": true, "splunk": true, "runshore": true,
+	"pmm": true, "newrelic": true, "splunk": true, "runshore": true,
 }
 
 var customerDBNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,40}$`)
@@ -127,7 +126,7 @@ func demoDBName(engine string) string { return "demo-" + engine }
 
 // isDemoDBName reports whether name is a deployed demo database's name.
 func isDemoDBName(name string) bool {
-	for _, e := range []string{"mysql", "postgresql", "mongodb", "sybase"} {
+	for _, e := range []string{"mysql", "postgresql", "mongodb"} {
 		if name == demoDBName(e) {
 			return true
 		}
@@ -325,7 +324,7 @@ func validateCustomerDB(in customerDBInput, existing []customerDB) string {
 		return "Environment must be production, staging, test or development (or left empty)."
 	}
 	if !customerDBEngines[in.Engine] {
-		return "Only MySQL, PostgreSQL, MongoDB and Sybase ASE can be added."
+		return "Only MySQL, PostgreSQL and MongoDB can be added."
 	}
 	if in.Engine == "postgresql" && !customerDBDatabasePattern.MatchString(in.Database) {
 		return "Enter the database name (letters, digits, _ $ -; up to 63 characters)."

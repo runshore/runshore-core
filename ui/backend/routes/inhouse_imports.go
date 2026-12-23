@@ -36,7 +36,7 @@ const inhouseImportDir = "runtime/inhouse/imports"
 
 var inhouseImportStages = []string{"validate", "provision", "load", "verify"}
 
-var inhouseImportEngines = map[string]bool{"mysql": true, "postgresql": true, "mongodb": true, "sybase": true}
+var inhouseImportEngines = map[string]bool{"mysql": true, "postgresql": true, "mongodb": true}
 
 var inhouseImportName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,30}$`)
 
@@ -257,7 +257,7 @@ func startInhouseImportHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Database name: 2-31 characters, lower case letters, digits and dashes."})
 		return
 	case !inhouseImportEngines[job.Engine]:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Engine must be mysql, postgresql, mongodb or sybase."})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Engine must be mysql, postgresql or mongodb."})
 		return
 	case job.Source == "" || job.Target == "":
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Choose the source and target versions."})
@@ -303,10 +303,6 @@ func startInhouseImportHandler(c *gin.Context) {
 			return
 		}
 		job.Scope = inhouseScopeOf(root, job.Context)
-		if job.Engine == "sybase" && job.Scope != "kubernetes" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "SAP ASE copies are local only (ASE is not offered on AWS, Azure or GCP). The Inhouse cluster is " + job.Context + " (" + job.Scope + ")."})
-			return
-		}
 		if checks, ok := inhouseCapacity(cfg, job.Context, job.Engine, job.Name); !ok {
 			c.JSON(http.StatusConflict, gin.H{"error": inhouseFirstFail(checks), "checks": checks})
 			return
