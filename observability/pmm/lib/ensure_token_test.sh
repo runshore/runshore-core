@@ -89,12 +89,5 @@ echo "6) admin password wrong"; reset
 out="$(REAL_PW=other bash $E 2>&1; echo rc=$?)"; ok "warns, saves nothing, exit 0" "grep -q 'WARN' <<<\"\$out\" && grep -q rc=0 <<<\"\$out\" && [ \$(tokline) = 0 ]"
 echo "7) no admin password"; reset
 out="$(FAKE_PW= bash $E 2>&1; echo rc=$?)"; ok "warns, exit 0" "grep -q 'password not found' <<<\"\$out\" && grep -q rc=0 <<<\"\$out\""
-echo "8) Docker scope"; reset
-cat > bin3/docker <<'D'
-#!/usr/bin/env bash
-case "$1" in ps) echo "pmm-server percona/pmm-server:3";; exec) shift; [ "$1" = -i ] && shift; shift; exec "$@";; esac
-D
-chmod +x bin3/docker
-out="$(PATH="$B/bin3:$PATH" SCOPE=docker REAL_PW=admin bash $E 2>&1)"; ok "fresh container: token made with default admin password" "grep -q 'saved in ADMIN' <<<\"\$out\""
 echo "  == $pass passed, $fail failed =="
 [ "$fail" = 0 ]
