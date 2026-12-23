@@ -9,15 +9,14 @@ cd "${ROOT_DIR}"
 
 # Each entry: directory relative to ROOT_DIR, and the validate.sh path
 # relative to that directory. Kept explicit per-entry rather than assuming
-# one fixed suffix, since database platforms use deploy/kubernetes/ (or
-# deploy/vm/ for sybase) while platform/cloud/aws still uses the older bootstrap/
+# one fixed suffix, since database platforms use deploy/kubernetes/
+# while platform/cloud/aws still uses the older bootstrap/
 # layout that was never part of the restructuring.
 PLATFORMS=(
     "platform/cloud/aws:bootstrap/validate.sh"
     "db-platform/mongodb:deploy/kubernetes/validate.sh"
     "db-platform/mysql:deploy/kubernetes/validate.sh"
     "db-platform/postgres:deploy/kubernetes/validate.sh"
-    "db-platform/sybase:deploy/vm/validate.sh"
     "observability/newrelic:deploy/kubernetes/validate.sh"
     "observability/pmm:deploy/kubernetes/validate.sh"
     "observability/splunk:deploy/kubernetes/validate.sh"

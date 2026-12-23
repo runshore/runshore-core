@@ -240,19 +240,6 @@ destroy_mongodb() {
         "${DATABASE_ROOT}/mongodb/deploy/kubernetes/destroy.sh"
 }
 
-destroy_sybase() {
-    echo
-    echo "[PLATFORM] Sybase"
-    echo "[NOT IMPLEMENTED] Sybase has no AWS/EKS deployment implementation."
-    echo "[NOT IMPLEMENTED] The only existing Sybase destroy path"
-    echo "[NOT IMPLEMENTED] (db-platform/sybase/deploy/vm/destroy.sh) stops a"
-    echo "[NOT IMPLEMENTED] local UTM virtual machine and has no meaning under"
-    echo "[NOT IMPLEMENTED] this AWS orchestrator -- skipping rather than"
-    echo "[NOT IMPLEMENTED] silently attempting to stop a local VM that has no"
-    echo "[NOT IMPLEMENTED] relationship to this cloud environment."
-    return 0
-}
-
 destroy_pmm() {
     ensure_kubernetes
 
@@ -289,7 +276,6 @@ destroy_full() {
     destroy_postgres
     destroy_mysql
     destroy_mongodb
-    destroy_sybase
 
     destroy_pmm
     destroy_newrelic
@@ -347,10 +333,6 @@ case "${ACTION}" in
         destroy_mongodb
         ;;
 
-    sybase)
-        destroy_sybase
-        ;;
-
     pmm)
         destroy_pmm
         ;;
@@ -376,7 +358,6 @@ case "${ACTION}" in
         echo "  $0 postgres"
         echo "  $0 mysql"
         echo "  $0 mongodb"
-        echo "  $0 sybase"
         echo "  $0 pmm"
         echo "  $0 newrelic"
         echo "  $0 splunk"

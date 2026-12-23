@@ -24,7 +24,7 @@ done
 
 echo
 echo "[CHECK] Required GCP deployment targets"
-for target in infrastructure kubernetes storage metrics postgres mysql mongodb sybase pmm newrelic splunk full; do
+for target in infrastructure kubernetes storage metrics postgres mysql mongodb pmm newrelic splunk full; do
     grep -qE "^[[:space:]]*${target}\)" \
         "${ROOT_DIR}/orchestrator_gcp_deploy.sh" || {
         echo "[ERROR] Missing GCP target: ${target}"

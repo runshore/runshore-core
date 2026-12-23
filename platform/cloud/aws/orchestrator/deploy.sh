@@ -222,16 +222,6 @@ deploy_mongodb() {
     bash "${deploy_script}"
 }
 
-deploy_sybase() {
-    # dbplat-sybase-local-only: same rule on every cloud (UI greys Sybase out too).
-    echo
-    echo "[PLATFORM] Sybase"
-    echo "[SKIP] Sybase on AWS is available on request (it needs your licensed SAP"
-    echo "       image in a private registry on AWS). Included now: Docker and local"
-    echo "       Kubernetes. Nothing to deploy on AWS."
-    return 0
-}
-
 case "${ACTION}" in
     infrastructure)
         run_infrastructure
@@ -260,10 +250,6 @@ case "${ACTION}" in
 
     mongodb)
         deploy_mongodb
-        ;;
-
-    sybase)
-        deploy_sybase
         ;;
 
     pmm)
@@ -295,7 +281,6 @@ case "${ACTION}" in
         deploy_postgres
         deploy_mysql
         deploy_mongodb
-        deploy_sybase
 
         bash "${0}" pmm
         bash "${0}" newrelic
@@ -311,7 +296,6 @@ case "${ACTION}" in
         echo "  $0 postgres"
         echo "  $0 mysql"
         echo "  $0 mongodb"
-        echo "  $0 sybase"
         echo "  $0 pmm"
         echo "  $0 newrelic"
         echo "  $0 splunk"

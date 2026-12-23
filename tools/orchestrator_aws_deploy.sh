@@ -212,19 +212,6 @@ deploy_mongodb() {
     bash "${deploy_script}"
 }
 
-deploy_sybase() {
-    echo
-    echo "[PLATFORM] Sybase"
-    echo "[NOT IMPLEMENTED] Sybase has no AWS/EKS deployment implementation."
-    echo "[NOT IMPLEMENTED] The only existing Sybase deploy path"
-    echo "[NOT IMPLEMENTED] (db-platform/sybase/deploy/vm/deploy.sh) starts a"
-    echo "[NOT IMPLEMENTED] local UTM virtual machine and has no meaning under"
-    echo "[NOT IMPLEMENTED] this AWS orchestrator -- skipping rather than"
-    echo "[NOT IMPLEMENTED] silently hanging waiting for a local VM that will"
-    echo "[NOT IMPLEMENTED] never come up in this context."
-    return 0
-}
-
 case "${ACTION}" in
     infrastructure)
         run_infrastructure
@@ -253,10 +240,6 @@ case "${ACTION}" in
 
     mongodb)
         deploy_mongodb
-        ;;
-
-    sybase)
-        deploy_sybase
         ;;
 
     pmm)
@@ -288,7 +271,6 @@ case "${ACTION}" in
         deploy_postgres
         deploy_mysql
         deploy_mongodb
-        deploy_sybase
 
         bash "${0}" pmm
         bash "${0}" newrelic
@@ -304,7 +286,6 @@ case "${ACTION}" in
         echo "  $0 postgres"
         echo "  $0 mysql"
         echo "  $0 mongodb"
-        echo "  $0 sybase"
         echo "  $0 pmm"
         echo "  $0 newrelic"
         echo "  $0 splunk"

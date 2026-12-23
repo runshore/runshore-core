@@ -205,16 +205,6 @@ deploy_mongodb() {
     SCOPE="azure" bash "${deploy_script}"
 }
 
-deploy_sybase() {
-    # dbplat-sybase-local-only: same rule on every cloud (UI greys Sybase out too).
-    echo
-    echo "[PLATFORM] Sybase"
-    echo "[SKIP] Sybase on Azure is available on request (it needs your licensed SAP"
-    echo "       image in a private registry on Azure). Included now: Docker and local"
-    echo "       Kubernetes. Nothing to deploy on Azure."
-    return 0
-}
-
 deploy_pmm() {
     ensure_kubernetes
 
@@ -255,7 +245,6 @@ deploy_full() {
     deploy_postgres
     deploy_mysql
     deploy_mongodb
-    deploy_sybase
 
     deploy_pmm
     deploy_newrelic
@@ -281,9 +270,6 @@ case "${ACTION}" in
     mongodb)
         deploy_mongodb
         ;;
-    sybase)
-        deploy_sybase
-        ;;
     pmm)
         deploy_pmm
         ;;
@@ -301,7 +287,7 @@ case "${ACTION}" in
         echo "Usage:"
         echo "  $0 all | infrastructure | kubernetes"
         echo "  $0 storage | metrics"
-        echo "  $0 postgres | mysql | mongodb | sybase"
+        echo "  $0 postgres | mysql | mongodb"
         echo "  $0 pmm | newrelic | splunk"
         echo "  $0 full"
         exit 2

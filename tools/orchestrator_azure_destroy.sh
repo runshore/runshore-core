@@ -215,14 +215,6 @@ destroy_mongodb() {
 }
 
 
-destroy_sybase() {
-    ensure_kubernetes
-
-    run_destroy_script \
-        "Sybase" \
-        "${DATABASE_ROOT}/sybase/deploy/vm/destroy.sh"
-}
-
 
 destroy_pmm() {
     ensure_kubernetes
@@ -262,7 +254,6 @@ destroy_full() {
     destroy_postgres
     destroy_mysql
     destroy_mongodb
-    destroy_sybase
 
     destroy_pmm
     destroy_newrelic
@@ -305,10 +296,6 @@ case "${ACTION}" in
         destroy_mongodb
         ;;
 
-    sybase)
-        destroy_sybase
-        ;;
-
     pmm)
         destroy_pmm
         ;;
@@ -334,7 +321,6 @@ case "${ACTION}" in
         echo "  $0 postgres"
         echo "  $0 mysql"
         echo "  $0 mongodb"
-        echo "  $0 sybase"
         echo "  $0 pmm"
         echo "  $0 newrelic"
         echo "  $0 splunk"

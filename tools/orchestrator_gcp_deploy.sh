@@ -165,15 +165,6 @@ deploy_mongodb() {
     SCOPE="gcp" bash "${deploy_script}"
 }
 
-deploy_sybase() {
-    ensure_kubernetes
-
-    echo
-    echo "[PLATFORM] Sybase"
-
-    bash "${DATABASE_ROOT}/sybase/deploy/vm/deploy.sh"
-}
-
 deploy_pmm() {
     ensure_kubernetes
 
@@ -214,7 +205,6 @@ deploy_full() {
     deploy_postgres
     deploy_mysql
     deploy_mongodb
-    deploy_sybase
 
     deploy_pmm
     deploy_newrelic
@@ -251,10 +241,6 @@ case "${ACTION}" in
         deploy_mongodb
         ;;
 
-    sybase)
-        deploy_sybase
-        ;;
-
     pmm)
         deploy_pmm
         ;;
@@ -284,7 +270,6 @@ case "${ACTION}" in
         echo "  $0 postgres"
         echo "  $0 mysql"
         echo "  $0 mongodb"
-        echo "  $0 sybase"
         echo "  $0 pmm"
         echo "  $0 newrelic"
         echo "  $0 splunk"
