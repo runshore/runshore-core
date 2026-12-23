@@ -97,6 +97,15 @@ function InDistro([string]$user, [string]$script) {
   & wsl.exe @wa | Out-Host   # shown, not returned
   return $LASTEXITCODE
 }
+# runshore-busy-distro: a distro that is exporting, installing etc. can be left out of 'wsl --list --quiet'.
+# Treating it as missing would start a fresh install over it. Returns the busy state, or ''.
+function BusyState([string]$verboseList, [string[]]$registered, [string]$name) {
+  $m = [regex]::Match($verboseList, "(?im)^\s*\*?\s*$([regex]::Escape($name))\s+(\S+)\s+\d+\s*$")
+  if (-not $m.Success) { return '' }
+  $state = $m.Groups[1].Value
+  if ($state -match '^(Exporting|Installing|Uninstalling|Converting)$' -or $registered -notcontains $name) { return $state }
+  return ''
+}
 function ToWslPath([string]$win) { return (Wsl @('-d', $Distro, '--', 'wslpath', '-u', ($win -replace '\\', '/'))) }
 
 # ---- versions / distro name (the same source as prepare_windows_host.ps1)
@@ -119,6 +128,9 @@ else { Write-Host "  code: GitHub $Repo (branch $Branch)" }
 if ($SapInstaller) { Write-Host "  SAP ASE installer: $SapInstaller" } else { Write-Host '  SAP ASE installer: not given (setup asks; Enter skips Sybase)' }
 Cmd 'wsl.exe --list --verbose'; Wsl @('--list', '--verbose') | Write-Host
 $list = (Wsl @('--list', '--quiet')) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+
+$busy = BusyState ((Wsl @('--list', '--verbose')) + "`n" + (Wsl @('--list', '--all', '--verbose'))) $list $Distro
+if ($busy) { Row STOP 'distro busy' "'$Distro' is $busy -- nothing changed. Wait for that to finish (wsl --list --verbose), then run this again."; Finish 1 }
 
 # ---- 0. optional rebuild (fresh export + temporary restore test + explicit approval)
 if ($Rebuild -and ($list -contains $Distro)) {
