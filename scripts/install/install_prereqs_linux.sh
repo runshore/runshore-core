@@ -72,7 +72,26 @@ step() { # name, check-command, install-function
 case "${ID}" in ubuntu|debian) ;; *) echo "[FAIL] ${PRETTY_NAME}: supported are Ubuntu and Debian"; exit 1;; esac
 ARCH="$(dpkg --print-architecture)"   # amd64 | arm64
 case "${ARCH}" in amd64) GOA=amd64; NA=x64; KA=amd64; AWSA=x86_64;; arm64) GOA=arm64; NA=arm64; KA=arm64; AWSA=aarch64;; *) echo "[FAIL] CPU ${ARCH} not supported"; exit 1;; esac
-[[ -n "${SUDO}" ]] && { sudo -n true 2>/dev/null || sudo -v || { echo "[FAIL] this needs sudo"; exit 1; }; }
+# Require visible, interactive sudo authentication before starting installation.
+if [[ -n "${SUDO}" ]]; then
+    echo
+    echo "[INFO] Administrator privileges are required to install RunShore prerequisites."
+
+    if [[ ! -t 0 || ! -t 2 ]]; then
+        echo "[FAIL] No interactive terminal is available for sudo authentication." >&2
+        echo "[FAIL] Run this installer directly in an interactive terminal." >&2
+        exit 1
+    fi
+
+    echo "[INFO] If prompted, enter your Linux user password."
+    echo "[INFO] Password characters will not be displayed while typing."
+    if ! sudo -v; then
+        echo "[FAIL] Administrator authentication failed; installation aborted." >&2
+        exit 1
+    fi
+
+    echo "[INFO] Administrator authentication successful."
+fi
 # WSL 2 is still Linux for the shared K3s/containerd installer. Its browser runs on Windows.
 IS_WSL=0; { [[ -n "${WSL_DISTRO_NAME:-}" ]] || grep -qi microsoft /proc/version 2>/dev/null; } && IS_WSL=1
 echo
