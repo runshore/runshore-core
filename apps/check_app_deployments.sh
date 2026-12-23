@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 ###############################################################################
-# apps/check_app_deployments.sh  [wordpress|idurar|django|sybasejava|all]   (default: all)
+# apps/check_app_deployments.sh  [wordpress|idurar|django|all]   (default: all)
 #   bash apps/check_app_deployments.sh django      (one app)
 #
 # Baseline before the client-app refactor: confirms each RunShore client app
@@ -12,11 +12,9 @@
 #                               deploy: runshore_apps.sh setup idurar (its one question answered y)
 #   Django      -> PostgreSQL   clean: runshore_apps.sh stop django
 #                               deploy: django/setup/setup-django-postgres.sh
-#   Sybase Java -> SAP ASE      clean: sybase-java/teardown.sh (rows exported first)
-#                               deploy: sybase-java/deploy.sh
 #
-# Only Sybase Java has a teardown today; the other three are cleaned by stopping
-# them (giving them deploy.sh/teardown.sh is the refactor).
+# No app has a teardown script today; each is cleaned by stopping it (giving them
+# deploy.sh/teardown.sh is the refactor).
 # Each app is then checked here, independently of its own script (the launcher
 # always exits 0, so exit codes alone are not trusted).
 # An app whose database is not deployed is NOT TESTED: deploy that database in
@@ -53,23 +51,18 @@ bad()  { echo "  [FAIL] $*"; FAILED=1; }
 db_wordpress()  { k get svc -A --no-headers 2>/dev/null | awk '$2=="pxc-db-haproxy"{f=1} END{exit !f}'; }
 db_idurar()     { [ "$(k get psmdb -n mongodb -o jsonpath='{.items[0].status.state}' 2>/dev/null)" = ready ]; }
 db_django()     { [ -n "$(k get pods -n postgres -l cnpg.io/cluster=platform-postgres,role=primary -o name 2>/dev/null)" ]; }
-db_sybasejava() { [ "$(k get deployment platform-sybase -n sybase -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" = 1 ]; }
-dbname() { case "$1" in wordpress) echo MySQL;; idurar) echo MongoDB;; django) echo PostgreSQL;; sybasejava) echo "Sybase ASE";; esac; }
-label()  { case "$1" in wordpress) echo WordPress;; idurar) echo IDURAR;; django) echo Django;; sybasejava) echo "Sybase Java";; esac; }
+dbname() { case "$1" in wordpress) echo MySQL;; idurar) echo MongoDB;; django) echo PostgreSQL;; esac; }
+label()  { case "$1" in wordpress) echo WordPress;; idurar) echo IDURAR;; django) echo Django;; esac; }
 
 # ---------------------------------------------------------------- clean + deploy
 clean_app() {
-  case "$1" in
-    sybasejava) run bash "$APPS/sybase-java/teardown.sh";;
-    *)          run bash "$LAUNCHER" stop "$1";;
-  esac
+  run bash "$LAUNCHER" stop "$1"
 }
 deploy_app() {
   case "$1" in
     wordpress)  run bash "$APPS/wordpress/setup/setup-wordpress.sh";;
     idurar)     run env RUNSHORE_TEST_ANSWER=y bash "$LAUNCHER" setup idurar;;
     django)     run bash "$APPS/django/setup/setup-django-postgres.sh";;
-    sybasejava) run bash "$APPS/sybase-java/deploy.sh";;
   esac
 }
 
@@ -104,22 +97,17 @@ verify_app() {
       c="$(code http://127.0.0.1:8001/admin/login/)"; [ "$c" = 200 ] && ok "http://127.0.0.1:8001/admin/login/ HTTP 200" || bad "http://127.0.0.1:8001/admin/login/ HTTP $c"
       if grep -q '\[PASS\] PostgreSQL database' "$LOGD/django.log" 2>/dev/null; then ok "$(grep -o 'PostgreSQL database .*' "$LOGD/django.log" | tail -1)"
       else bad "setup did not report its PostgreSQL table check"; fi ;;
-    sybasejava)
-      b="$(curl -s -m 10 http://127.0.0.1:8082/api/health 2>/dev/null)"
-      grep -q '"database" *: *"connected"' <<< "$b" && ok "/api/health: database connected" || bad "/api/health: ${b:-no answer}"
-      m="$(curl -s -m 10 http://127.0.0.1:8082/api/summary 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["order_count"])' 2>/dev/null)"
-      [ "$m" = 7 ] && ok "7 orders (3 seed + 4 smoke test) -- started from empty tables" || bad "order count ${m:-unknown}, expected 7 after a clean deploy" ;;
   esac
 }
 
 # ---------------------------------------------------------------- main
 main() {
 echo "== RunShore client apps: deployment check (clean -> deploy -> verify) == $(date '+%Y-%m-%d %H:%M:%S %Z')"
-case "$WANT" in all) APPLIST="wordpress idurar django sybasejava";; wordpress|idurar|django|sybasejava) APPLIST="$WANT";;
-  *) echo "usage: bash $0 [wordpress|idurar|django|sybasejava|all]"; return 2;; esac
+case "$WANT" in all) APPLIST="wordpress idurar django";; wordpress|idurar|django) APPLIST="$WANT";;
+  *) echo "usage: bash $0 [wordpress|idurar|django|all]"; return 2;; esac
 
 say "1. Preflight (read-only)"
-for t in kubectl curl python3 node php java mvn lsof; do
+for t in kubectl curl python3 node php lsof; do
   if command -v "$t" >/dev/null; then echo "  [OK] $t"; else echo "  [WARN] $t not found"; fi
 done
 [ -x "$LAUNCHER" ] || [ -f "$LAUNCHER" ] || { echo "  [STOP] $LAUNCHER not found"; return 1; }
@@ -131,11 +119,9 @@ CUR="$(kubectl config current-context 2>/dev/null)"; echo "  kubectl current con
 PLAN=""; SKIP=""
 for a in $APPLIST; do
   if ! "db_$a"; then SKIP="$SKIP $a"; echo "  $(label $a): $(dbname $a) NOT deployed -> NOT TESTED"
-  elif [ "$a" = sybasejava ] && [ "$CUR" != "$CTX" ]; then SKIP="$SKIP $a"; echo "  Sybase Java: kubectl current context is '$CUR', not '$CTX' (its scripts use the current context) -> NOT TESTED"
   else PLAN="$PLAN $a"; echo "  $(label $a): $(dbname $a) deployed -> clean, deploy, verify"; fi
 done
 [ -n "$PLAN" ] || { echo; echo "  Nothing to test: deploy a database in the UI first."; summary; return 1; }
-case " $PLAN " in *" sybasejava "*) echo; echo "  Note: Sybase Java teardown exports then DROPS its 3 tables in runshore_app (database kept); deploy rebuilds them.";; esac
 
 echo
 printf '  Run clean -> deploy -> verify for:%s? (Type y and Enter. Do not paste other commands while this waits.) ' "$PLAN"
@@ -167,10 +153,10 @@ summary
 summary() {
   say "RESULT"
   local all=1 a r
-  for a in wordpress idurar django sybasejava; do
+  for a in wordpress idurar django; do
     case " $APPLIST " in *" $a "*) ;; *) continue;; esac
     r="$(tr '|' '\n' <<< "${RES:-}" | awk -v a="$a" '$1==a{print $2" ("$3")"}')"
-    case " $SKIP " in *" $a "*) r="NOT TESTED ($(dbname $a) not deployed, or wrong kubectl context)";; esac
+    case " $SKIP " in *" $a "*) r="NOT TESTED ($(dbname $a) not deployed)";; esac
     [ -n "$r" ] || r="NOT RUN"
     case "$r" in PASS*) ;; *) all=0;; esac
     printf '  %-12s %-11s %s\n' "$(label $a)" "$(dbname $a)" "$r"

@@ -7,7 +7,7 @@
 #   bash workload.sh status
 #   bash workload.sh clean       remove every order (customers and products kept) -- start from 0
 #
-# Same pattern as the WordPress, IDURAR and Sybase Java workloads:
+# Same pattern as the WordPress and IDURAR workloads:
 #   * its own background process; PID in ~/.runshore-apps/django-workload.pid
 #   * stops by itself after --minutes (so it never runs on and fills disk)
 #   * stop is graceful: a stop file ends the current cycle; TERM after 30 s; -9 only after 40 s

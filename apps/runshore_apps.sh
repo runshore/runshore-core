@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# runshore_apps.sh  start|stop|status  [wordpress|idurar|django|sybasejava|all]   (default: status all)
+# runshore_apps.sh  start|stop|status  [wordpress|idurar|django|all]   (default: status all)
 #                   setup idurar   (one time: database user, backend/.env, npm install, IDURAR's own setup)
 # Starts and stops the client apps that use the RunShore databases (local Minikube scope).
 #
@@ -16,12 +16,6 @@
 #             (svc/platform-postgres-rw, under the keeper). start runs django/setup/setup-django-postgres.sh,
 #             which creates only what is missing (venv, database user, project) and starts it.
 #             stop ends a running Django workload first (gracefully, django/workload.sh), then the app.
-#  sybasejava Spring Boot Customer Orders on 127.0.0.1:8082 + a port-forward 127.0.0.1:15000 to the
-#             SAP ASE relay (deployment/runshore-app-ase-relay -> svc/platform-sybase:5000, under the
-#             keeper). Logs in as runshore_app (SELECT only); password from Secret runshore-app-credentials.
-#             A fresh start opens http://127.0.0.1:8082/ in the browser once the app is ready
-#             (not again when it is already running; RUNSHORE_NO_BROWSER=1 turns this off).
-#             stop ends a running Customer Orders workload first (gracefully), then the app.
 #
 # Everything starts detached (its own session): closing the Terminal cannot stop it.
 # stop stops only this app's own processes (PHP on 8088, the keeper and kubectl port-forward on 13307);
@@ -558,134 +552,10 @@ django_stop() {
   echo "  [OK] stopped: :$DJ_PORT $( [ -z "$(listener $DJ_PORT)" ] && echo free || echo 'in use'), :$DJ_DB_PORT $( [ -z "$(listener $DJ_DB_PORT)" ] && echo free || echo 'in use')"
 }
 
-# ---------------------------------------------------------------- Sybase Java (SAP ASE)
-# Spring Boot Customer Orders app (apps/sybase-java) on 127.0.0.1:8082, reading the
-# RunShore SAP ASE database runshore_app as the restricted login runshore_app (SELECT only).
-# ASE listens only on its pod IP, so a port-forward straight to platform-sybase cannot work:
-# 127.0.0.1:15000 is forwarded to the relay deployment/runshore-app-ase-relay (namespace sybase),
-# which passes the bytes on to svc/platform-sybase:5000. The forward runs under the keeper.
-# Needs once: the relay (runshore_sybasejava_relay.sh), the login and Secret
-# runshore-app-credentials (runshore_provision_sybasejava_login.sh) and the built JAR (mvn package).
-# The password is read from the Secret into the app's environment only; it is never printed.
-SJ_PORT=8082; SJ_DB_PORT=15000; SJ_NS="sybase"; SJ_RELAY="runshore-app-ase-relay"; SJ_SECRET="runshore-app-credentials"
-SJ_JAR="$APPS/sybase-java/application/target/sybase-customer-orders-1.0.0.jar"
-sj_relay_ready() { [ "$(k get deployment "$SJ_RELAY" -n "$SJ_NS" -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" = "1" ]; }
-sj_secret_ok() { k get secret "$SJ_SECRET" -n "$SJ_NS" >/dev/null 2>&1; }
-sj_is_app() { cmdof "$1" | grep -q 'sybase-customer-orders'; }
-# The Customer Orders workload (added later) runs as its own process from the same JAR with the
-# "workload" profile; its PID is kept in $ST/sybasejava-workload.pid. These helpers only ever act on
-# a PID from that file whose command line really is that workload.
-SJ_WL_PID="$ST/sybasejava-workload.pid"
-sj_workload_pid() {
-  local w; w="$(cat "$SJ_WL_PID" 2>/dev/null)"
-  [ -n "$w" ] && kill -0 "$w" 2>/dev/null && cmdof "$w" | grep -q 'sybase-customer-orders' && cmdof "$w" | grep -q 'workload' && echo "$w"
-}
-sj_workload_stop() {   # graceful: TERM lets the current transaction finish; -9 only after 30 s
-  local w; w="$(sj_workload_pid)"
-  if [ -z "$w" ]; then
-    [ -f "$SJ_WL_PID" ] && { rm -f "$SJ_WL_PID"; echo "  workload: not running (stale PID file removed)"; } || echo "  workload: not running"
-    return 0
-  fi
-  x kill "$w"
-  for _ in $(seq 1 60); do kill -0 "$w" 2>/dev/null || break; sleep 0.5; done
-  if kill -0 "$w" 2>/dev/null; then echo "  workload did not stop within 30 s"; x kill -9 "$w"; fi
-  rm -f "$SJ_WL_PID"; echo "  [OK] workload stopped"
-}
-
-sybasejava_status() {
-  echo "== Sybase Java (Customer Orders) =="
-  if [ -f "$SJ_JAR" ]; then echo "  JAR:     $(ls -lh "$SJ_JAR" | awk '{print $5}') ${SJ_JAR#$APPS/}"; else echo "  JAR:     NOT BUILT (cd $APPS/sybase-java/application && mvn -q -DskipTests package)"; fi
-  if sj_relay_ready; then echo "  relay:   $SJ_RELAY ready"; else echo "  relay:   NOT READY -- run runshore_sybasejava_relay.sh"; fi
-  if sj_secret_ok; then echo "  login:   runshore_app (password in Secret $SJ_SECRET, not shown)"; else echo "  login:   Secret $SJ_SECRET MISSING -- run runshore_provision_sybasejava_login.sh"; fi
-  local f p; f="$(listener $SJ_DB_PORT)"; p="$(listener $SJ_PORT)"
-  if [ -n "$f" ]; then echo "  database port-forward 127.0.0.1:$SJ_DB_PORT: open (PID $f: $(cmdof "$f" | cut -c1-80))"; else echo "  database port-forward 127.0.0.1:$SJ_DB_PORT: not open"; fi
-  if [ -n "$p" ]; then
-    echo "  app :$SJ_PORT running (PID $p)"
-    echo "    /api/health answers HTTP $(http_code "http://127.0.0.1:$SJ_PORT/api/health"): $(curl -s -m 5 "http://127.0.0.1:$SJ_PORT/api/health" 2>/dev/null | cut -c1-120)"
-    echo "    /api/orders answers HTTP $(http_code "http://127.0.0.1:$SJ_PORT/api/orders"), $(curl -s -m 5 "http://127.0.0.1:$SJ_PORT/api/orders" 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)), "orders")' 2>/dev/null || echo 'not JSON')"
-    echo "    open http://127.0.0.1:$SJ_PORT/"
-  else echo "  app :$SJ_PORT not running"; fi
-  local w; w="$(sj_workload_pid)"
-  if [ -n "$w" ]; then echo "  workload: running (PID $w)"; else echo "  workload: not running"; fi
-}
-
-sybasejava_start() {
-  echo "== Sybase Java: start =="
-  # runshore-java25-v1: the app is built for Java 25 (pom java.version); stop early on an older Java.
-  local jv; jv="$(java -version 2>&1 | sed -nE 's/.*version "([0-9]+)[^"]*".*/\1/p' | head -n 1)"
-  if ! [[ "$jv" =~ ^[0-9]+$ ]] || [ "$jv" -lt 25 ]; then
-    echo "  [STOP] Customer Orders needs Java 25 or newer; found: $(java -version 2>&1 | grep -m1 -i version || echo none)"
-    echo "         Linux: sudo apt-get install -y openjdk-25-jdk-headless   then Start again"
-    return 1
-  fi
-  echo "  [OK] Java $jv"
-  local miss=""   # dbplat-start-ensure
-  [ -f "$SJ_JAR" ] || miss="$miss, JAR not built"
-  sj_relay_ready || miss="$miss, relay $SJ_RELAY not ready"
-  sj_secret_ok || miss="$miss, login Secret $SJ_SECRET missing"
-  if [ -n "$miss" ]; then repair "Customer Orders" "${miss#, }" bash "$APPS/sybase-java/deploy.sh"; return $?; fi
-  echo "  [OK] JAR, relay and login Secret present"
-  local f; f="$(listener $SJ_DB_PORT)"
-  if [ -n "$f" ] && cmdof "$f" | grep -qE 'kubectl.*port-forward|socat TCP-LISTEN:'; then echo "  [OK] database port-forward 127.0.0.1:$SJ_DB_PORT already open (PID $f)"
-  elif [ -n "$f" ]; then echo "  [STOP] port $SJ_DB_PORT is held by PID $f (not a kubectl port-forward) -- left alone"; return 1
-  else
-    echo "+ keep_forwarding.sh db_relay.sh --context $CTX port-forward -n $SJ_NS deployment/$SJ_RELAY $SJ_DB_PORT:5000 --address 127.0.0.1   (detached)"
-    detach "$ST/sybasejava-db-forward.log" bash "$KEEPER" bash "$RELAY" --context "$CTX" port-forward -n "$SJ_NS" "deployment/$SJ_RELAY" "$SJ_DB_PORT:5000" --address 127.0.0.1 > "$ST/sybasejava-db-forward.pid"
-    for _ in $(seq 1 30); do [ -n "$(listener $SJ_DB_PORT)" ] && break; sleep 0.5; done
-    [ -n "$(listener $SJ_DB_PORT)" ] && echo "  [OK] port-forward open (keeper PID $(cat "$ST/sybasejava-db-forward.pid"))" || { echo "  [FAIL] port-forward did not open; last log lines:"; fail_reason "$ST/sybasejava-db-forward.log" 5; return 1; }
-  fi
-  local p fresh=0; p="$(listener $SJ_PORT)"
-  if [ -n "$p" ] && sj_is_app "$p"; then echo "  [OK] app already running on $SJ_PORT (PID $p)"
-  elif [ -n "$p" ]; then echo "  [STOP] port $SJ_PORT is held by PID $p (not the Customer Orders app) -- left alone"; return 1
-  else
-    echo "+ SYBASE_DB_USER=runshore_app SYBASE_DB_PASSWORD=<from Secret, not shown> java -jar ${SJ_JAR#$APPS/} --server.port=$SJ_PORT   (detached, log $ST/sybasejava-app.log)"
-    ( export SYBASE_DB_USER=runshore_app
-      SYBASE_DB_PASSWORD="$(k get secret "$SJ_SECRET" -n "$SJ_NS" -o jsonpath='{.data.password}' | base64 --decode)"; export SYBASE_DB_PASSWORD
-      [ -n "$SYBASE_DB_PASSWORD" ] || { echo "  [FAIL] could not read the password from the Secret" >&2; exit 1; }
-      cd "$APPS/sybase-java/application" && detach "$ST/sybasejava-app.log" java -jar "$SJ_JAR" --server.port="$SJ_PORT" \
-        --spring.datasource.hikari.data-source-properties.APPLICATIONNAME=runshore-sybase-java ) > "$ST/sybasejava-app.pid" || return 1
-    fresh=1
-    for _ in $(seq 1 120); do [ "$(http_code "http://127.0.0.1:$SJ_PORT/api/health")" = 200 ] && break; sleep 0.5; done
-  fi
-  local c; c="$(http_code "http://127.0.0.1:$SJ_PORT/api/health")"
-  if [ "$c" = 200 ]; then echo "  [OK] /api/health HTTP 200: $(curl -s -m 5 "http://127.0.0.1:$SJ_PORT/api/health" | cut -c1-120)"
-    local hb; hb="$(curl -s -m 5 "http://127.0.0.1:$SJ_PORT/api/health")"
-    printf '%s' "$hb" | grep -q '"database" *: *"connected"' || { echo "  [FAIL] /api/health does not report the database as connected"; return 1; }
-    local hc; hc="$(http_code "http://127.0.0.1:$SJ_PORT/")"
-    [ "$hc" = 200 ] && echo "  [OK] homepage http://127.0.0.1:$SJ_PORT/ answers HTTP 200" || { echo "  [FAIL] homepage answers HTTP $hc"; return 1; }
-    if [ "$fresh" = 1 ] && [ "${RUNSHORE_NO_BROWSER:-0}" != 1 ] && command -v open >/dev/null; then
-      x open "http://127.0.0.1:$SJ_PORT/"; echo "  [OK] STARTED: homepage opened in the browser"
-    elif [ "$fresh" = 1 ]; then echo "  [OK] STARTED: open http://127.0.0.1:$SJ_PORT/ (browser not opened automatically)"
-    else echo "  [OK] ALREADY RUNNING: browser not opened again -- http://127.0.0.1:$SJ_PORT/"; fi
-  elif [ "$c" = 503 ]; then   # dbplat-start-ensure: the app runs but cannot query its database
-    echo "  [INFO] /api/health answers HTTP 503 (database unavailable)"
-    repair "Customer Orders" "its database or login is missing" bash "$APPS/sybase-java/deploy.sh"; return $?
-  else echo "  [FAIL] /api/health answers HTTP $c; last app log lines:"; fail_reason "$ST/sybasejava-app.log" 8; return 1; fi
-}
-
-sybasejava_stop() {
-  echo "== Sybase Java: stop =="
-  sj_workload_stop
-  local p; p="$(listener $SJ_PORT)"
-  if [ -n "$p" ] && sj_is_app "$p"; then
-    x kill "$p"
-    for _ in $(seq 1 40); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done   # Spring closes the pool cleanly
-    if kill -0 "$p" 2>/dev/null; then echo "  app did not stop within 20 s"; x kill -9 "$p"; fi
-  elif [ -n "$p" ]; then echo "  port $SJ_PORT held by PID $p (not the Customer Orders app) -- left alone"
-  else echo "  app on $SJ_PORT: not running"; fi
-  local k2; k2="$(cat "$ST/sybasejava-db-forward.pid" 2>/dev/null)"
-  if [ -n "$k2" ] && cmdof "$k2" | grep -q keep_forwarding; then x kill "$k2"; fi   # the keeper also stops its kubectl
-  sleep 1
-  local f; f="$(listener $SJ_DB_PORT)"
-  if [ -n "$f" ] && cmdof "$f" | grep -qE "(kubectl.*port-forward.*$SJ_DB_PORT:5000|socat TCP-LISTEN:$SJ_DB_PORT,)"; then x kill "$f"; elif [ -n "$f" ]; then echo "  port $SJ_DB_PORT held by PID $f (not this app's port-forward) -- left alone"; fi
-  rm -f "$ST"/sybasejava-*.pid; sleep 1
-  echo "  [OK] stopped: :$SJ_PORT $( [ -z "$(listener $SJ_PORT)" ] && echo free || echo 'in use'), :$SJ_DB_PORT $( [ -z "$(listener $SJ_DB_PORT)" ] && echo free || echo 'in use')"
-}
-
 # dbplat-clean-start: a started app opens on a clean state -- its workload's own data from the
 # previous run is removed (<app>/workload.sh clean; it refuses while that workload is running).
 app_clean() {
-  local d="$1"; [ "$d" = sybasejava ] && d=sybase-java
+  local d="$1"
   echo; echo "== $1: clean the previous run's data (fresh start) =="
   echo "+ bash $d/workload.sh clean"
   bash "$APPS/$d/workload.sh" clean 2>&1 | grep -vE '^Report: |copied to clipboard' | sed 's/^/  /'
@@ -694,8 +564,8 @@ app_clean() {
 main() {
 echo "== RunShore client apps: $ACTION $APP == $(date '+%Y-%m-%d %H:%M:%S %Z')"
 case "$ACTION" in start|stop|status) ;; setup) [ "$APP" = idurar ] || { echo "setup is for idurar only: bash $SELF setup idurar"; return 2; };;
-  *) echo "usage: bash $SELF start|stop|status [wordpress|idurar|django|sybasejava|all]   |   bash $SELF setup idurar"; return 2;; esac
-case "$APP" in all) set -- wordpress idurar django sybasejava;; wordpress|idurar|django|sybasejava) set -- "$APP";; *) echo "unknown app: $APP"; return 2;; esac
+  *) echo "usage: bash $SELF start|stop|status [wordpress|idurar|django|all]   |   bash $SELF setup idurar"; return 2;; esac
+case "$APP" in all) set -- wordpress idurar django;; wordpress|idurar|django) set -- "$APP";; *) echo "unknown app: $APP"; return 2;; esac
 rc=0
 for a in "$@"; do
   case "$a" in wordpress) f=wp;; *) f="$a";; esac

@@ -7,7 +7,7 @@
 #   bash workload.sh status
 #   bash workload.sh clean       remove the workload's customers, quotes, invoices, payments
 #
-# Same pattern as the WordPress and Sybase Java workloads:
+# Same pattern as the WordPress and Django workloads:
 #   * its own background process; PID in ~/.runshore-apps/idurar-workload.pid
 #   * stops by itself after --minutes (so it never runs on and fills disk)
 #   * stop is graceful: a stop file ends the current cycle; TERM after 30 s; -9 only after 40 s
