@@ -156,17 +156,9 @@ test -d /run/systemd/system || { echo '[FAIL] Ubuntu guest systemd is not runnin
 [[ \"\$VERSION_ID\" == '${UBUNTU_VERSION}' ]] || { echo '[FAIL] Expected Ubuntu ${UBUNTU_VERSION}; found' \"\$VERSION_ID\" >&2; exit 1; }
 "
 
-step "4b. SAP ASE installer (optional, only for Sybase)"
-# runshore-sap-media-v1: ask for the customer's own SAP installer, check it, copy it into the VM and
-# stage it there (checksums compared). Before setup, so setup knows whether Podman is needed.
-# Never stops setup: without it, everything except Sybase installs normally.
-bash "${SCRIPT_DIR}/sap_media_offer.sh" "lima:${VM}" "${GUEST_REPO}" \
-    || echo "[WARN] The SAP ASE installer step did not finish; continuing without Sybase."
-
 step "5. Run the shared Linux setup inside Ubuntu"
-echo "+ limactl shell ${VM} -> RUNSHORE_SAP_OFFERED=1 bash setup/setup.sh"
-# RUNSHORE_SAP_OFFERED=1: step 4b already offered the SAP installer, so setup in the VM does not ask again.
-limactl shell --workdir "${GUEST_REPO}" "${VM}" bash -l -c 'RUNSHORE_SAP_OFFERED=1 bash setup/setup.sh'
+echo "+ limactl shell ${VM} -> bash setup/setup.sh"
+limactl shell --workdir "${GUEST_REPO}" "${VM}" bash -l -c 'bash setup/setup.sh'
 
 step "6. Open RunShore on macOS"
 echo "RunShore URL: http://127.0.0.1:5173/"

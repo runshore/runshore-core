@@ -219,9 +219,6 @@ ui/reference/
 
 
 
-# vendor installer media — belongs outside the repo, referenced by
-# path (sybase_media_src), never committed
-/sybase/
 
 
 
@@ -245,8 +242,6 @@ App.REG
 # --- one-time sanitization tooling, not application source ---
 git_safety_pass.sh
 
-# --- vendor installer media — belongs outside the repo, referenced
-# by path (sybase_media_src), never committed ---
 *.local.env
 platform/env/settings.local.env
 
@@ -328,8 +323,6 @@ ui/backend/data/settings.json
 # Secrets -- always ignored (keep LAST)
 # Private backup tool -- never committed.
 /tools/secure.sh
-# SAP jConnect: copied at build time from your own SAP installation -- never committed.
-**/jconn*.jar
 *.lic
 *.local.env
 *.env.local

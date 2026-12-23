@@ -32,7 +32,7 @@ SOURCES_CHANGED=0
 case "${ID:-}" in ubuntu|debian) ;; *) echo "[FAIL] ${PRETTY_NAME:-this system}: supported are Ubuntu and Debian"; exit 1;; esac
 
 # ---- what to remove ----------------------------------------------------------
-ORDER="mongosh crictl k3s Podman Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools sqsh Java Java-25 maven php-mysql php pip3 python3-venv socat jq Ansible ripgrep"   # RunShore-managed tools in the containerd edition
+ORDER="mongosh crictl k3s Podman Go Node.js kubectl Helm Chrome Terraform AWS-CLI Azure-CLI gcloud psql mysql MongoDBTools Java Java-25 maven php-mysql php pip3 python3-venv socat jq Ansible ripgrep"   # RunShore-managed tools in the containerd edition
 NEVER="python3"
 WANT=()
 if [[ -s "${MANIFEST}" ]]; then
@@ -89,19 +89,10 @@ pkgs() { dpkg-query -W -f='${Package}\n' "$@" 2>/dev/null; }   # installed and k
 u_psql()     { apt_purge postgresql-client postgresql-client-common $(pkgs 'postgresql-client-[0-9]*'); }
 u_mysql()    { apt_purge mysql-client default-mysql-client $(pkgs 'mysql-client-[0-9]*' 'mysql-client-core-[0-9]*'); }
 u_MongoDBTools() { apt_purge mongodb-database-tools; }
-u_sqsh() {
-    apt_purge sqsh
-    if [[ -f /usr/local/bin/sqsh ]] && grep -qx '# runshore-managed-sqsh-wrapper' /usr/local/bin/sqsh; then
-        x ${SUDO} rm -f /usr/local/bin/sqsh
-    fi
-    if [[ -d /opt/runshore/sqsh/2.5.16.1 ]]; then
-        x ${SUDO} rm -rf /opt/runshore/sqsh/2.5.16.1
-    fi
-}
 u_Java()     { apt_purge default-jre-headless $(pkgs 'openjdk-[0-9]*-jre-headless'); }
 u_jq()       { apt_purge jq; }
 u_ripgrep() { apt_purge ripgrep; }
-# runshore-sap-media-v1: Podman (Sybase image build) and the platform script tools (installed together by
+# Podman (workload image build) and the platform script tools (installed together by
 # i_scripts). Podman's images in /var/lib/containers are left in place.
 u_Podman()   { apt_purge podman; }
 u_Java-25()  { apt_purge openjdk-25-jdk-headless openjdk-25-jre-headless; }
@@ -119,7 +110,7 @@ gone() { hash -r   # dbplat-hash-fix: forget remembered command paths, so a tool
     mongosh) ! have mongosh;; crictl) ! have crictl;; k3s) ! have k3s;; Go) [[ ! -e /usr/local/go ]] && ! have go;;
     Node.js) [[ ! -e /usr/local/bin/node ]];; kubectl) ! have kubectl;; Helm) ! have helm;;
     Chrome) ! have google-chrome && ! have google-chrome-stable;; Terraform) ! have terraform;; AWS-CLI) ! have aws;;
-    Azure-CLI) ! have az;; gcloud) ! have gcloud;; psql) ! have psql;; mysql) ! have mysql;; MongoDBTools) ! have mongodump && ! have mongorestore;; sqsh) ! have sqsh;; Java) ! have java;;
+    Azure-CLI) ! have az;; gcloud) ! have gcloud;; psql) ! have psql;; mysql) ! have mysql;; MongoDBTools) ! have mongodump && ! have mongorestore;; Java) ! have java;;
     jq) ! have jq;; ripgrep) ! have rg;; Ansible) ! have ansible;;
     Podman) ! have podman;; maven) ! have mvn;; php) ! have php;; pip3) ! have pip3;; socat) ! have socat;;
     Java-25) ! { java -version 2>&1 | grep -qE 'version "(2[5-9]|[3-9][0-9])'; };;

@@ -12,17 +12,14 @@ WHAT IT DOES (safe to run again; each step reports what it did):
      to the repo once), GitHub's host key is checked against its published fingerprint, then the
      branch is cloned or fast-forwarded and proven equal to GitHub. -Bundle FILE: offline instead.
      An existing clone with local changes is never overwritten.
-  3. Setup: bash setup/setup.sh inside the distro (K3s, tools, the SAP ASE question, Podman only when
-     an SAP installer is staged). -SapInstaller answers the SAP question (Windows path is fine).
+  3. Setup: bash setup/setup.sh inside the distro (K3s and the tools).
   4. Check: the RunShore UI answers on http://localhost:5173 from Windows.
-RunShore does not download, bundle or redistribute SAP installation media.
 Log: %USERPROFILE%\RunShore\logs\install-windows-<time>.log (also copied to the clipboard)
 #>
 param(
   [string]$Bundle = '',
   [string]$Repo = 'git@github.com:runshore/runshore-core.git',
   [string]$Branch = 'main',
-  [string]$SapInstaller = '',
   [string]$Distro = '',
   [string]$RepoDir = 'runshore-core',
   [switch]$Rebuild
@@ -117,15 +114,10 @@ if ($Bundle) {
   $Bundle = (Resolve-Path -LiteralPath $Bundle -ErrorAction SilentlyContinue).Path
   if (-not $Bundle) { Write-Host '  [FAIL] the code bundle was not found (-Bundle)'; Finish 1 }
 }
-if ($SapInstaller -and -not (Test-Path -LiteralPath $SapInstaller)) {
-  Write-Host "  [RS-SAP-001] SAP ASE installer not found: $SapInstaller -- continuing; setup will ask for it (Enter skips Sybase)."
-  $SapInstaller = ''
-}
 Write-Host '==== RunShore: install on this Windows PC (WSL 2, containerd edition)'
 Write-Host ("  computer: {0}   user: {1}   distro: {2}   branch: {3}" -f $env:COMPUTERNAME, $env:USERNAME, $Distro, $Branch)
 if ($Bundle) { Write-Host ("  code: bundle {0} ({1:N0} MiB)" -f $Bundle, ((Get-Item -LiteralPath $Bundle).Length / 1MB)) }
 else { Write-Host "  code: GitHub $Repo (branch $Branch)" }
-if ($SapInstaller) { Write-Host "  SAP ASE installer: $SapInstaller" } else { Write-Host '  SAP ASE installer: not given (setup asks; Enter skips Sybase)' }
 Cmd 'wsl.exe --list --verbose'; Wsl @('--list', '--verbose') | Write-Host
 $list = (Wsl @('--list', '--quiet')) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 
@@ -406,12 +398,10 @@ if ($rc -ne 0) { Row FAIL 'code' "stopped (code $rc, see above)"; Finish 1 }
 Row OK 'code' "~/$RepoDir equals GitHub $Branch"
 }
 
-# ---- 3. Setup (interactive: the wizard, the SAP ASE question, the boot service question)
+# ---- 3. Setup (interactive: the wizard, the boot service question)
 Step '3. Setup: bash setup/setup.sh (inside the distro)'
-$sapEnv = ''
-if ($SapInstaller) { $sapEnv = "RUNSHORE_SAP_ASE_INSTALLER='$(ToWslPath $SapInstaller)' "; Row INFO 'SAP ASE' "answered by -SapInstaller ($SapInstaller)" }
-Cmd "wsl -d $Distro -- bash -lc 'cd ~/$RepoDir && ${sapEnv}bash setup/setup.sh'"
-& wsl.exe -d $Distro -- bash -lc "cd ~/$RepoDir && ${sapEnv}bash setup/setup.sh"
+Cmd "wsl -d $Distro -- bash -lc 'cd ~/$RepoDir && bash setup/setup.sh'"
+& wsl.exe -d $Distro -- bash -lc "cd ~/$RepoDir && bash setup/setup.sh"
 $sc = $LASTEXITCODE
 if ($sc -ne 0) { Row FAIL 'setup' "setup/setup.sh exited $sc (see above; its tool log is ~/dbplat-install.log in Ubuntu)"; Finish 1 }
 Row OK 'setup' 'finished'
@@ -424,7 +414,7 @@ foreach ($i in 1..24) {
   Start-Sleep -Seconds 5
 }
 if ($ok) { Row PASS 'UI' 'http://localhost:5173/ answers' } else { Row WARN 'UI' 'http://localhost:5173/ not answering yet (if you did not add the boot service, start RunShore in Ubuntu)' }
-$null = InDistro '' "cd ~/$RepoDir 2>/dev/null && bash scripts/install/sap_status.sh 2>/dev/null | grep -E 'ASE installer|build engine' ; kubectl get nodes 2>/dev/null | sed 's/^/  /'"
+$null = InDistro '' "cd ~/$RepoDir 2>/dev/null && kubectl get nodes 2>/dev/null | sed 's/^/  /'"
 Write-Host ''
 Write-Host "  RunShore: http://localhost:5173/   Ubuntu: wsl -d $Distro   Code: ~/$RepoDir"
 Finish 0

@@ -104,7 +104,7 @@ var apiClient = &http.Client{Timeout: 60 * time.Second}
 func newWizardState() wizardState {
 	return wizardState{
 		databases: []choice{{"MySQL (Percona XtraDB Cluster)", "mysql", false}, {"PostgreSQL (CloudNativePG)", "postgres", false},
-			{"MongoDB (Percona Server for MongoDB)", "mongodb", false}, {"Sybase (SAP ASE)", "sybase", false}},
+			{"MongoDB (Percona Server for MongoDB)", "mongodb", false}},
 	}
 }
 

@@ -18,8 +18,7 @@
 #   cloud       legacy aggregate profile: all cloud tools
 # Optional profiles, installed only when selected:
 #   clients     PostgreSQL, MySQL, MongoDB clients/backup tools, Java and crictl
-#   sybase      Podman, to build the Sybase image from the customer's SAP installer -- setup asks for
-#               it only when an SAP installer is staged (scripts/install/sybase_prereqs.sh)
+#   podman      Podman, to build the local workload images (MySQL and MongoDB workloads)
 # Docker and Minikube are not installed by the customer installer.
 # Anything already installed is skipped. Run as a normal user with sudo.
 # Official vendor package sources only. Re-runnable. Log: ~/dbplat-install.log
@@ -280,84 +279,7 @@ i_mongodb_tools() {
 }
 i_java() { apt_i default-jre-headless; }   # Java runtime for YCSB (MongoDB workload)
 
-# SAP ASE command-line client. Prefer the distribution package. Ubuntu 24.04 and
-# some Debian repositories do not publish it, so build the pinned upstream source
-# against FreeTDS. The source and FreeTDS compatibility patch are checksum-pinned.
-i_sqsh() {
-    local candidate build_dir source_file patch_file source_url patch_url src_dir prefix wrapper
-    candidate="$(apt-cache policy sqsh 2>/dev/null | awk '/Candidate:/ {print $2; exit}' || true)"
-    if [[ -n "${candidate}" && "${candidate}" != "(none)" ]]; then
-        apt_i sqsh
-        return 0
-    fi
-
-    echo "sqsh is not available as an APT candidate; building the pinned upstream release against FreeTDS."
-    apt_i build-essential patch freetds-dev libreadline-dev
-
-    build_dir="$(mktemp -d /tmp/runshore-sqsh.XXXXXX)"
-    trap "rm -rf -- '${build_dir}'" EXIT   # runshore-sqsh-trap-v1: path fixed now; build_dir is gone when the trap runs (set -u)
-    source_file="${build_dir}/sqsh-2.5.16.1.tgz"
-    patch_file="${build_dir}/patch-src_cmd_connect_c"
-    source_url="https://downloads.sourceforge.net/project/sqsh/sqsh/sqsh-2.5/sqsh-2.5.16.1.tgz"
-    patch_url="https://raw.githubusercontent.com/netzbasis/openbsd-ports/11f6e510cbdf022a7b6c71ee125a41ba443fe927/databases/sqsh/patches/patch-src_cmd_connect_c"
-    prefix="/opt/runshore/sqsh/2.5.16.1"
-    wrapper="/usr/local/bin/sqsh"
-
-    if [[ -e "${wrapper}" || -L "${wrapper}" ]]; then
-        echo "Refusing to replace existing ${wrapper}" >&2
-        return 1
-    fi
-    if [[ -e "${prefix}" ]]; then
-        echo "Refusing to overwrite existing sqsh prefix: ${prefix}" >&2
-        return 1
-    fi
-
-    curl -fsSL --retry 3 "${source_url}" -o "${source_file}"
-    printf '%s  %s\n' \
-        'd6641f365ace60225fc0fa48f82b9dbed77a4e506a0e497eb6889e096b8320f2' \
-        "${source_file}" | sha256sum -c -
-
-    curl -fsSL --retry 3 "${patch_url}" -o "${patch_file}"
-    printf '%s  %s\n' \
-        '1270ac466cacbac98952190315964cda0e8da0e955e01d14030a4091ed3ce9b7' \
-        "${patch_file}" | sha256sum -c -
-
-    tar -xzf "${source_file}" -C "${build_dir}"
-    src_dir="${build_dir}/sqsh-2.5"
-    [[ -f "${src_dir}/configure" ]] || {
-        echo "Expected sqsh source directory was not found in the verified archive." >&2
-        return 1
-    }
-    patch --batch --forward --fuzz=0 --directory "${src_dir}" -p0 < "${patch_file}"
-
-    (
-        cd "${src_dir}"
-        # runshore-sqsh-multiarch-v1: Ubuntu/Debian keep FreeTDS's libct in /usr/lib/<multiarch>, but
-        # sqsh's configure only looks in $SYBASE/lib, so SYBASE points at a small folder of links.
-        local ma; ma="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || gcc -print-multiarch)"
-        mkdir -p "${build_dir}/freetds"
-        ln -sfn /usr/include "${build_dir}/freetds/include"
-        ln -sfn "/usr/lib/${ma}" "${build_dir}/freetds/lib"
-        SYBASE="${build_dir}/freetds" ./configure --prefix="${prefix}" --with-readline=yes
-        make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf '2')"
-        if [[ -n "${SUDO}" ]]; then
-            sudo make install
-        else
-            make install
-        fi
-    )
-
-    [[ -x "${prefix}/bin/sqsh" ]] || {
-        echo "sqsh build completed without the expected executable: ${prefix}/bin/sqsh" >&2
-        return 1
-    }
-    printf '#!/bin/sh\n# runshore-managed-sqsh-wrapper\nexec "%s" "$@"\n' \
-        "${prefix}/bin/sqsh" | ${SUDO} tee "${wrapper}" >/dev/null
-    ${SUDO} chmod 0755 "${wrapper}"
-}
-
-
-# runshore-sap-media-v1: Podman builds the Sybase image (db-platform/sybase/image/build.sh) where
+# Podman builds the local workload images (db-platform/*/workload/kubernetes/build.sh) where
 # there is no Docker -- the containerd edition on Linux, WSL 2 and the macOS Lima VM.
 i_podman() { apt_i podman; }
 
@@ -426,10 +348,9 @@ if want clients; then
     step mongosh "mongosh --version" i_mongosh
     step MongoDBTools "have mongodump && have mongorestore" i_mongodb_tools
     step Java "have java" i_java
-    step sqsh "sqsh -v >/dev/null 2>&1" i_sqsh
     step crictl "have crictl" i_crictl
 fi
-if want sybase; then echo " Sybase image build"; step Podman "have podman" i_podman; fi
+if want podman; then echo " Workload image build"; step Podman "have podman" i_podman; fi
 
 echo
 echo " installed now: ${#DONE[@]}   already there (skipped): ${#SKIP[@]}   failed: ${#FAILED[@]}"

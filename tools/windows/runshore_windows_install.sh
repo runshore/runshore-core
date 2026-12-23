@@ -3,14 +3,12 @@
 # tools/windows/runshore_windows_install.sh -- install RunShore (containerd edition) on the Windows laptop
 # from the Mac, over SSH (as the WSL2 rebuild v2.0.8 did). Run on: the Mac.
 #   bash tools/windows/runshore_windows_install.sh --audit                 read-only checks (default)
-#   bash tools/windows/runshore_windows_install.sh --install [--sap FILE] [--rebuild]
+#   bash tools/windows/runshore_windows_install.sh --install [--rebuild]
 # --audit   : SSH reaches the laptop; WSL list; free space; stages the Windows scripts and checks they
 #             parse in Windows PowerShell. Changes nothing on WSL.
 # --install : git bundle of work/containerd-runtime from this Mac repo (committed code only), copied
 #             to %USERPROFILE%\RunShore-Install with sha256 checked on Windows, then runs
 #             scripts/install/windows/install_runshore_windows.ps1 there, interactively.
-#   --sap FILE  also copies your SAP ASE installer (your own licensed media, your own PC) and
-#               answers setup's SAP question with it. Without it, setup asks (Enter skips Sybase).
 #   --rebuild   the worker exports the existing RunShore distro and removes it only after you type
 #               REBUILD; without it, an existing distro and clone are kept and updated.
 # WINDOWS_SSH_ALIAS (default runshore-laptop) is the Mac's SSH alias for Windows OpenSSH.
@@ -20,10 +18,10 @@ set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ALIAS="${WINDOWS_SSH_ALIAS:-runshore-laptop}"
 BRANCH="${RUNSHORE_BRANCH:-work/containerd-runtime}"
-MODE=audit; SAP=""; REBUILD=""
+MODE=audit; REBUILD=""
 while [ $# -gt 0 ]; do case "$1" in
     --audit) MODE=audit ;; --install) MODE=install ;; --rebuild) REBUILD=1 ;;
-    --sap) SAP="${2:-}"; shift ;; *) echo "unknown option: $1"; exit 64 ;; esac; shift; done
+    *) echo "unknown option: $1"; exit 64 ;; esac; shift; done
 TS="$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$REPO/logs/windows"; LOG="$REPO/logs/windows/$MODE-$TS.log"
 exec > >(tee "$LOG") 2>&1
@@ -66,7 +64,7 @@ for f in prepare_windows_host.ps1 install_runshore_windows.ps1; do
         | tr -d '\r' | sed 's/^/  /'; [ "${PIPESTATUS[0]}" = 0 ] || die "$f does not parse in Windows PowerShell"
 done
 if [ "$MODE" = audit ]; then
-    hdr "RESULT"; echo "  AUDIT: PASS -- nothing was changed on WSL. Next: --install [--sap FILE] [--rebuild]"; finish; exit 0
+    hdr "RESULT"; echo "  AUDIT: PASS -- nothing was changed on WSL. Next: --install [--rebuild]"; finish; exit 0
 fi
 
 hdr "2. Code bundle ($BRANCH) and checksums"
@@ -79,24 +77,8 @@ show "scp runshore-containerd.bundle -> %USERPROFILE%\\$DEST"
 scp -q "$BUNDLE" "$ALIAS:$DEST/" 2> >(quiet) || die "copying the bundle failed"
 WSHA="$(PS "(Get-FileHash (Join-Path \$env:USERPROFILE '$DEST\\runshore-containerd.bundle') -Algorithm SHA256).Hash.ToLower()" | tr -d '\r\n ')"
 [ "$WSHA" = "$BSHA" ] && echo "  PASS  bundle sha256 matches on Windows" || die "bundle sha256 on Windows ($WSHA) differs from the Mac's"
-SAPARG=""
-if [ -n "$SAP" ]; then
-    [ -f "$SAP" ] || die "SAP installer not found: $SAP"
-    show "bash scripts/install/sap_media.sh validate $SAP   (on the Mac first: nothing unpacked)"
-    SSHA="$(bash scripts/install/sap_media.sh validate "$SAP" | sed -n 's/^sha256=//p')"; [ -n "$SSHA" ] || die "the SAP installer did not pass the checks (above)"
-    if [ "$(PS "if(Test-Path (Join-Path \$env:USERPROFILE '$DEST\\ASE_Suite.linuxamd64.tgz')){(Get-FileHash (Join-Path \$env:USERPROFILE '$DEST\\ASE_Suite.linuxamd64.tgz') -Algorithm SHA256).Hash.ToLower()}" | tr -d '\r\n ')" = "$SSHA" ]; then
-        echo "  the laptop already has this SAP installer (same sha256)"
-    else
-        show "scp <SAP installer> -> %USERPROFILE%\\$DEST\\ASE_Suite.linuxamd64.tgz  ($(( $(wc -c < "$SAP") / 1048576 )) MiB)"
-        scp -q "$SAP" "$ALIAS:$DEST/ASE_Suite.linuxamd64.tgz" 2> >(quiet) || die "copying the SAP installer failed"
-        WS="$(PS "(Get-FileHash (Join-Path \$env:USERPROFILE '$DEST\\ASE_Suite.linuxamd64.tgz') -Algorithm SHA256).Hash.ToLower()" | tr -d '\r\n ')"
-        [ "$WS" = "$SSHA" ] && echo "  PASS  SAP installer sha256 matches on Windows" || die "SAP installer sha256 on Windows differs (RS-SAP-007)"
-    fi
-    SAPARG=" -SapInstaller \"%USERPROFILE%\\$DEST\\ASE_Suite.linuxamd64.tgz\""
-fi
-
 hdr "3. Run the installer on the laptop (interactive)"
-CMD="powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%\\$DEST\\scripts\\install\\windows\\install_runshore_windows.ps1\" -Bundle \"%USERPROFILE%\\$DEST\\runshore-containerd.bundle\" -Branch $BRANCH$SAPARG${REBUILD:+ -Rebuild}"
+CMD="powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%\\$DEST\\scripts\\install\\windows\\install_runshore_windows.ps1\" -Bundle \"%USERPROFILE%\\$DEST\\runshore-containerd.bundle\" -Branch $BRANCH${REBUILD:+ -Rebuild}"
 show "ssh -tt $KA $ALIAS $CMD"
 ssh -tt $KA "$ALIAS" "$CMD" 2> >(quiet); RC=$?
 hdr "RESULT"

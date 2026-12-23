@@ -62,10 +62,10 @@ if [ "$ACTION" = validate ]; then
   [ "$rc" -eq 0 ] && row PASS "required tools" "all present" || row FAIL "required tools" "missing (see above): bash scripts/install/linux_host.sh deploy"
 
   echo; echo "---- Database clients and backup tools"
-  DB_CLIENTS=(psql pg_dump pg_restore mysql mysqldump mongosh mongodump mongorestore java sqsh)
+  DB_CLIENTS=(psql pg_dump pg_restore mysql mysqldump mongosh mongodump mongorestore java)
   DB_MISSING=()
   for tool in "${DB_CLIENTS[@]}"; do command -v "$tool" >/dev/null 2>&1 || DB_MISSING+=("$tool"); done
-  [ ${#DB_MISSING[@]} -eq 0 ] && row PASS "database clients" "PostgreSQL, MySQL, MongoDB, SAP ASE and Java tools present" || row FAIL "database clients" "missing: ${DB_MISSING[*]} (run bash setup/setup.sh)"
+  [ ${#DB_MISSING[@]} -eq 0 ] && row PASS "database clients" "PostgreSQL, MySQL, MongoDB and Java tools present" || row FAIL "database clients" "missing: ${DB_MISSING[*]} (run bash setup/setup.sh)"
   command -v crictl >/dev/null 2>&1 && row PASS "containerd CLI" "crictl available" || row FAIL "containerd CLI" "crictl missing (run the Linux prerequisite installer)"
 
   echo; echo "---- Local Kubernetes (k3s)"

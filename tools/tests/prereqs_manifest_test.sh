@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/tests/prereqs_manifest_test.sh (runshore-sap-media-v1) -- every tool install_prereqs_linux.sh can
+# tools/tests/prereqs_manifest_test.sh -- every tool install_prereqs_linux.sh can
 # record in installed.list has a remover, a "gone" check and a place in the removal order in
 # uninstall_prereqs_linux.sh (or is one the operating system keeps). Static: nothing is run.
 #   bash tools/tests/prereqs_manifest_test.sh
@@ -24,8 +24,8 @@ for n in $names; do
     grep -qE "(^|[[:space:];])${n}\)" <(sed -n '/^gone()/,/esac; }/p' "$U") || miss="$miss gone-check"
     [ -z "$miss" ] && ok "$n: removable" || bad "$n: missing in the uninstaller:$miss"
 done
-grep -q 'step Podman "have podman" i_podman' "$I" && grep -q 'want sybase' "$I" && ok "Podman is its own group (sybase), not in the defaults" || bad "Podman group"
-case ",$(sed -n 's/^ONLY="\${RUNSHORE_INSTALL_GROUPS:-\([^}]*\)}"/\1/p' "$I")," in *,sybase,*) bad "sybase is in the default groups" ;; *) ok "Podman is not installed by default" ;; esac
+grep -q 'step Podman "have podman" i_podman' "$I" && grep -q 'want podman' "$I" && ok "Podman is its own group (podman), not in the defaults" || bad "Podman group"
+case ",$(sed -n 's/^ONLY="\${RUNSHORE_INSTALL_GROUPS:-\([^}]*\)}"/\1/p' "$I")," in *,podman,*) bad "podman is in the default groups" ;; *) ok "Podman is not installed by default" ;; esac
 for g in terraform aws azure gcp; do case ",$(sed -n 's/^ONLY="\${RUNSHORE_INSTALL_GROUPS:-\([^}]*\)}"/\1/p' "$I")," in *,$g,*) ok "$g is in the default groups" ;; *) bad "$g is missing from the default groups" ;; esac; done
 # The installer's step(): tools one install function adds together are all recorded, and nothing
 # that was already there is (so uninstall removes exactly what the installer added).

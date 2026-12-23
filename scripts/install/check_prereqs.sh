@@ -92,7 +92,6 @@ tool required ripgrep rg rg --version
 section "Database clients"
 tool "database client"      psql    psql    psql --version
 tool "database client"      mysql   mysql   mysql --version
-tool "Sybase client"       sqsh    sqsh    sqsh -v
 # dbplat-mongosh-pin: on PATH is not enough -- a broken npm release is installed but does not start
 if mongosh --version >/dev/null 2>&1; then row "✓" "mongosh" "installed -- skipping   $(mongosh --version 2>/dev/null | head -1)"
 elif command -v mongosh >/dev/null 2>&1; then row "✗" "mongosh" "installed but does not start -- run the installer again (it pins a working version)"; MISSING=$((MISSING+1))
