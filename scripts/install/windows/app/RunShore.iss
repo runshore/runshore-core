@@ -48,7 +48,7 @@ Name: "{group}\Back up and remove the RunShore distro"; Filename: "powershell.ex
 Name: "{group}\Uninstall RunShore"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -NoExit -File ""{app}\windows\install_runshore_windows.ps1"" -Branch ""{#Branch}"""; WorkingDir: "{app}\windows"; Description: "Install RunShore now (opens a window: GitHub deploy key, WSL 2, k3s, setup -- 20 to 40 minutes)"; Flags: postinstall waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -NoExit -File ""{app}\windows\install_runshore_windows.ps1"" -Branch ""{#Branch}"""; WorkingDir: "{app}\windows"; Description: "Install RunShore now (opens a window: GitHub deploy key, WSL 2, k3s, setup -- 20 to 40 minutes)"; Flags: postinstall waituntilterminated runascurrentuser
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Enable-ScheduledTask -TaskName '{#TaskName}' -ErrorAction SilentlyContinue | Out-Null"""; Flags: runhidden; Tasks: autostart
 Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Disable-ScheduledTask -TaskName '{#TaskName}' -ErrorAction SilentlyContinue | Out-Null"""; Flags: runhidden; Tasks: not autostart
 
