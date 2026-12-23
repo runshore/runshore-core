@@ -38,7 +38,7 @@ It combines four jobs in one tool:
 | Databases | PostgreSQL (CloudNativePG operator), MySQL (Percona XtraDB Cluster), MongoDB (Percona Server for MongoDB replica set), SAP ASE / Sybase (single instance) |
 | Scopes shown in the UI | Kubernetes (local minikube, running on Docker Desktop), AWS EKS, Azure AKS, Google GKE |
 | Scopes kept in code | Other scopes exist in code but are out of scope for all documents (owner decision) |
-| Observability | PMM, New Relic, Splunk; CloudWatch is AWS-only and not selectable in the UI |
+| Observability | PMM, New Relic, Splunk |
 | Stack | React + Vite, Node.js proxy, Go (Gin), Bash, Terraform, Helm, Kubernetes operators, Anthropic API |
 
 **Audiences.** The owner positions RunShore as a portfolio piece for technical recruiters and SRE or platform hiring managers, and as a product for potential customers. The stated rule is that the UI must impress while staying honest: failures are shown, never hidden.
@@ -181,7 +181,6 @@ RunShore deploys each monitoring tool itself (PMM and Splunk run inside the clus
 | PMM | Helm chart into the cluster (`observability/pmm/deploy/kubernetes/`) | `pmm-admin add` scripts per database (`register_cnpg_service.sh`, `register_pxc_service.sh`, `register_mongodb_replicaset.sh`) | PostgreSQL, MySQL, MongoDB. Not Sybase (PMM has no SAP ASE support) | Grafana JSON for platform overview, workload and assessment per database (`observability/pmm/dashboards/`) |
 | New Relic | Kubernetes integration using the client's licence key | New Relic database integrations with a monitoring user created per database | PostgreSQL, MySQL, MongoDB, Sybase | Workload and assessment dashboards built by script, installed with a User API key entered in ADMIN |
 | Splunk | Splunk Operator standalone instance in the cluster | Log forwarding to the HTTP Event Collector: OpenTelemetry Collector sidecar (MySQL), PSMDB native Fluent Bit sidecar (MongoDB), Fluent Bit DaemonSet (PostgreSQL), separate integration (Sybase) | PostgreSQL, MySQL, MongoDB, Sybase | Workload and assessment dashboards built by script (`observability/splunk/dashboards/`) |
-| CloudWatch | AWS only (`observability/cloudwatch/`) | — | — | Not selectable in the UI (PARTIAL) |
 
 Backend guards stop a tool being destroyed while databases are still registered, and stop registration when the database is not deployed (`observability_destroy_guard.go`, `registration_requires_database.go`).
 
@@ -269,7 +268,7 @@ Six directories carry the product: `ui/`, `platform/`, `db-platform/`, `observab
 | `ui/` | The application: web UI, Node proxy and Go API | `ui/frontend/src/` React app (`App.jsx`, about 36 components, 18 hooks, `context/` reducer state, `services/` API clients); `ui/frontend/src/server/proxy.js` Node gateway on port 9999 (1,840 lines, 30 routes incl. the Operations Console and Workloads window pages); `ui/frontend/public/` standalone monitor pages; `ui/backend/` Go/Gin API on port 8080 (`main.go`, `routes/` \~50 endpoints under `/api/v1`, `execution/` script runner, `ai/` Ask AI, `server_security.go`) | 138 MB, 7,650 files incl. node\_modules |
 | `platform/` | Environment orchestration: everything below the databases | `cloud/aws/eks`, `cloud/azure/aks`, `cloud/gcp/gke` Terraform + per-cloud `orchestrator/`, `destroy/`, `validation/`; `local/minikube`; `kubernetes/` deploy, validate, destroy entry points; `lib/` shared checks (capacity, preflight, login, region); `capabilities/` declarations for AI, cloud, databases, observability; `demo-host/gcp` Terraform for a single GCP demo VM | 1.4 GB, mostly Terraform provider caches |
 | `db-platform/` | One module per database, organised by operation | `postgres/`, `mysql/`, `mongodb/`, `sybase/`, each with `deploy/`, `workload/`, `pitr/`, `failover/`, `replication/`, `assessment/`, `backup/`, `manifests/`, `runtime/evidence/`, `metadata.yaml`; `common/` shared assessment, evidence and rendering helpers | 7.8 MB, 930 files |
-| `observability/` | Monitoring tools and database registration | `pmm/`, `newrelic/`, `splunk/`, `cloudwatch/`, each with `deploy/`, `registration/<scope>/<database>/`, `dashboards/`, `evidence/`; Splunk has a per-database `*-splunk-integration/` folder | 4.1 MB, 306 files |
+| `observability/` | Monitoring tools and database registration | `pmm/`, `newrelic/`, `splunk/`, each with `deploy/`, `registration/<scope>/<database>/`, `dashboards/`, `evidence/`; Splunk has a per-database `*-splunk-integration/` folder | 4.1 MB, 306 files |
 | `shared/` | Configuration and libraries every script uses | `config/scopes.json` (scope to Kubernetes context), `config/evidence_sources.json` (Ask AI evidence registry), `config/local_capacity.json`; `env/` per-tool settings; `lib/` and `bashlib/` shell functions; `bootstrap/` script loader; `secrets/runtime/` credentials store (git-ignored, never document its contents); `state/` run markers; `standards/repository_principles.md` | 6.1 MB |
 | `scripts/` | Stack control, install, release and CI | `runtime/manage-stack.sh` (start, stop, status, reset the stack), `runtime/stop_inflight.sh`; `install/` prerequisite check and installers (macOS, Linux); `ci/quality_gate.sh`; `release/` packaging, install tests, workload image publishing, knowledge bundle build; plus older one-off migration and fix scripts at the top level | 892 KB, 54 files |
 
@@ -323,7 +322,6 @@ The author should not write any of the following as fact without new evidence.
 | The AI can act on the platform | Ask AI is read-only by design; the contract-approval endpoint returns "not yet implemented" | Correct as read-only |
 | Sybase has HA, failover or replication | Single instance; PITR only; greyed out on cloud scopes | Correct as limited |
 | Multi-user or per-customer accounts | One owner; no login; backend bound to localhost. Customer credential partitions are designed, not built | PLANNED |
-| CloudWatch is a fourth supported tool | AWS only, not selectable in the UI | PARTIAL |
 | GitOps delivery with Argo CD | Bootstrap scripts only | PLANNED |
 | Linux and Windows installs | Linux is in testing; Windows is planned for version 3. macOS is the supported host | PARTIAL |
 | Any scope other than Kubernetes, AWS, Azure, GCP | Only Kubernetes (local), AWS, Azure and GCP are offered and documented | Do not reference |

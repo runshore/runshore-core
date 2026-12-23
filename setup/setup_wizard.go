@@ -110,9 +110,6 @@ func newWizardState() wizardState {
 
 func toolChoices(scope string) []choice {
 	t := []choice{{"PMM", "pmm", false}, {"New Relic", "newrelic", false}, {"Splunk", "splunk", false}}
-	if scope == "aws" {
-		t = append(t, choice{"CloudWatch", "cloudwatch", false})
-	}
 	return t
 }
 

@@ -61,7 +61,7 @@ done
 
 echo
 echo "=== Observability tools (docker) ==="
-for tool in pmm newrelic splunk cloudwatch; do
+for tool in pmm newrelic splunk; do
     for f in deploy.sh destroy.sh validate.sh runtime.env; do
         check "$SRC_REPO/observability/$tool/monitor/docker/$f" \
               "observability/$tool/deploy/docker/$f"

@@ -277,14 +277,6 @@ destroy_splunk() {
         "${OBSERVABILITY_ROOT}/splunk/deploy/kubernetes/destroy.sh"
 }
 
-destroy_cloudwatch() {
-    ensure_kubernetes
-
-    run_destroy_script \
-        "CloudWatch" \
-        "${OBSERVABILITY_ROOT}/cloudwatch/deploy/kubernetes/destroy.sh"
-}
-
 destroy_full() {
     echo
     echo "=================================================="
@@ -302,7 +294,6 @@ destroy_full() {
     destroy_pmm
     destroy_newrelic
     destroy_splunk
-    destroy_cloudwatch
 
     destroy_metrics
     destroy_storage
@@ -372,10 +363,6 @@ case "${ACTION}" in
         destroy_splunk
         ;;
 
-    cloudwatch)
-        destroy_cloudwatch
-        ;;
-
     full)
         destroy_full
         ;;
@@ -393,7 +380,6 @@ case "${ACTION}" in
         echo "  $0 pmm"
         echo "  $0 newrelic"
         echo "  $0 splunk"
-        echo "  $0 cloudwatch"
         echo "  $0 full"
         exit 1
         ;;

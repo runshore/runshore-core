@@ -166,7 +166,7 @@ continue, Esc back, Q quit):
 
 1. **Environment** — Kubernetes (local K3s/containerd), AWS, Azure or GCP.
 2. **Databases** — MySQL, PostgreSQL, MongoDB, Sybase. Pick at least one.
-3. **Monitoring** — PMM, New Relic, Splunk (and CloudWatch on AWS). Every
+3. **Monitoring** — PMM, New Relic, Splunk. Every
    database is deployed with at least one tool. **MySQL always needs PMM.**
 4. **Credentials** — only the settings your choices need are listed, each with
    *where to find it*. Secrets are hidden as you type; paste works. Each value

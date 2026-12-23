@@ -297,7 +297,7 @@ def classify_evidence(files):
         ],
         "Observability": [
             "pmm", "prometheus", "grafana",
-            "newrelic", "splunk", "cloudwatch",
+            "newrelic", "splunk",
             "datadog", "observability", "monitoring"
         ],
         "AI engineering": [

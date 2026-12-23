@@ -4,7 +4,7 @@
 // with known acronyms kept in capitals.
 const NAMES = {
   POSTGRESQL: "PostgreSQL", MYSQL: "MySQL", MONGODB: "MongoDB", SYBASE: "Sybase ASE",
-  PMM: "PMM", NEWRELIC: "New Relic", SPLUNK: "Splunk", CLOUDWATCH: "CloudWatch",
+  PMM: "PMM", NEWRELIC: "New Relic", SPLUNK: "Splunk",
   NONE: "None", TRUE: "Yes", FALSE: "No",
 };
 const ACRONYMS = ["db", "pmm", "aws", "gcp", "ase", "sql", "api", "pitr", "id", "ok"];

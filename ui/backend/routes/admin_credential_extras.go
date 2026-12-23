@@ -56,8 +56,7 @@ var credentialTools = map[string][]string{
 var toolAliases = map[string]string{
 	"pmm": "pmm", "perconamonitoringandmanagement": "pmm",
 	"newrelic": "newrelic", "nr": "newrelic",
-	"splunk":     "splunk",
-	"cloudwatch": "cloudwatch", "awscloudwatch": "cloudwatch",
+	"splunk": "splunk",
 }
 
 // canonicalTool maps any spelling ("New Relic", "new-relic", "PMM") to one name.

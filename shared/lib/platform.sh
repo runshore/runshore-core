@@ -68,57 +68,6 @@ discover_running_ec2() {
         --output table
 }
 
-log_group_exists() {
-
-    aws logs describe-log-groups \
-        --region "${AWS_REGION}" \
-        --log-group-name-prefix "${CLOUDWATCH_LOG_GROUP}" \
-        --query "length(logGroups[?logGroupName=='${CLOUDWATCH_LOG_GROUP}'])" \
-        --output text | grep -q '^1$'
-}
-
-ensure_log_group() {
-
-    if log_group_exists
-    then
-        echo "[OK] CloudWatch Log Group exists"
-    else
-        echo "[INFO] Creating CloudWatch Log Group"
-
-        aws logs create-log-group \
-            --region "${AWS_REGION}" \
-            --log-group-name "${CLOUDWATCH_LOG_GROUP}"
-
-        echo "[OK] CloudWatch Log Group created"
-    fi
-}
-
-ensure_log_retention() {
-
-    aws logs put-retention-policy \
-        --region "${AWS_REGION}" \
-        --log-group-name "${CLOUDWATCH_LOG_GROUP}" \
-        --retention-in-days 30
-
-    echo "[OK] Log retention configured"
-}
-
-remove_log_group() {
-
-    if log_group_exists
-    then
-        echo "[INFO] Deleting CloudWatch Log Group"
-
-        aws logs delete-log-group \
-            --region "${AWS_REGION}" \
-            --log-group-name "${CLOUDWATCH_LOG_GROUP}"
-
-        echo "[OK] CloudWatch Log Group deleted"
-    else
-        echo "[OK] CloudWatch Log Group already absent"
-    fi
-}
-
 setup_logging() {
 
     LOG_DIR="$1"

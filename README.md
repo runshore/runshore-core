@@ -8,7 +8,7 @@
 |---|---|
 | **Databases** | MySQL (Percona XtraDB Cluster), PostgreSQL (CloudNativePG), MongoDB (Percona Server for MongoDB), SAP ASE / Sybase |
 | **Environments** | Local Kubernetes (K3s/containerd) · AWS EKS · Azure AKS · Google GKE |
-| **Observability** | PMM · New Relic · Splunk · CloudWatch (AWS only, experimental) |
+| **Observability** | PMM · New Relic · Splunk |
 | **Stack** | React + Vite · Node.js · Go (Gin) · Bash · Terraform · Helm · Kubernetes operators |
 | **AI** | Read-only assistant (Anthropic API) that answers from live platform state, never from guesswork, and tutors the LEARN lessons |
 | **Learning** | Structured lessons with quizzes and exercises; official documentation as the source |
@@ -166,7 +166,7 @@ Full client setup guide (accounts, every setting, cloud quotas, costs):
 | `ui/backend` | Go API, execution runner, Ask AI tools, LEARN |
 | `platform/` | Environment orchestration (local and cloud), Terraform |
 | `db-platform/` | Per-database deploy, recovery, backup and assessment scripts |
-| `observability/` | PMM, New Relic, Splunk (and CloudWatch) deploy and registration |
+| `observability/` | PMM, New Relic, Splunk deploy and registration |
 | `learning/` | LEARN lessons and curriculum (format: `learning/README.md`) |
 | `knowledge/` | The reviewed list of files Ask AI and release bundles may use |
 | `scripts/` | Stack control, installers, quality gate, release |
@@ -179,7 +179,6 @@ Full client setup guide (accounts, every setting, cloud quotas, costs):
 
 - **Single owner.** Credentials belong to one owner, the platform operator. Per-customer partitions are designed but not built.
 - **Credential files.** Some scripts still read credentials from their own environment files. These are being consolidated into the ADMIN store, which the backend will pass to each script it runs.
-- **CloudWatch** works on AWS only and is experimental.
 - **LEARN** has lessons for the Operating systems area only; the other six areas are listed as planned.
 - **AI provider.** Ask AI uses the Anthropic API only. A second provider is planned.
 - **SAP ASE.** The sa password is kept off the host command line, but `isql` inside the container still receives it as an argument.
@@ -192,10 +191,9 @@ Full client setup guide (accounts, every setting, cloud quotas, costs):
 1. Credentials passed to each script by the backend from one store, for every environment.
 2. The ADMIN panel filtered by environment, database and observability tool, with how-to guidance per credential (also available to Ask AI).
 3. Customer-owned credential partitions in the same store (commercial V2).
-4. CloudWatch as a full fourth observability tool.
-5. LEARN lessons for the remaining areas: programming, containers, cloud engineering, databases, observability and RunShore engineering.
-6. A second AI provider, selectable under ADMIN.
-7. Webhook-triggered quality gate, then GitOps delivery with Argo CD.
+4. LEARN lessons for the remaining areas: programming, containers, cloud engineering, databases, observability and RunShore engineering.
+5. A second AI provider, selectable under ADMIN.
+6. Webhook-triggered quality gate, then GitOps delivery with Argo CD.
 
 ## Documentation
 

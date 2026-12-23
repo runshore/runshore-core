@@ -10,7 +10,7 @@ func TestPlatformFactsInPromptForEveryDatabase(t *testing.T) {
 	for _, want := range []string{
 		"MySQL = Percona XtraDB Cluster", "PostgreSQL = CloudNativePG",
 		"MongoDB = Percona Server for MongoDB", "Sybase = SAP ASE",
-		"PMM", "New Relic", "Splunk", "CloudWatch", "not runtime state",
+		"PMM", "New Relic", "Splunk", "not runtime state",
 	} {
 		if !strings.Contains(p, want) {
 			t.Errorf("system prompt missing platform fact %q", want)

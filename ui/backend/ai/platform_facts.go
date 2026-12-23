@@ -13,7 +13,7 @@ Databases on the kubernetes-family scopes (kubernetes, aws, azure, gcp):
 - MongoDB = Percona Server for MongoDB (PSMDB) replica set, managed by the Percona Operator for MongoDB.
 - Sybase = SAP ASE (Adaptive Server Enterprise), deployed by the platform's own scripts.
 In the docker scope each database runs as containers started by the platform; use get_connection_state for what is actually running there.
-Observability: PMM (self-hosted by the platform; not supported for SAP ASE), New Relic (SaaS account), Splunk (self-hosted; Splunk Operator on Kubernetes). CloudWatch is not offered yet: it will come with MariaDB on Amazon RDS.
+Observability: PMM (self-hosted by the platform; not supported for SAP ASE), New Relic (SaaS account), Splunk (self-hosted; Splunk Operator on Kubernetes).
 Use these product names when searching the web (for example "Percona Operator for MySQL" or "CloudNativePG", not just "MySQL" or "PostgreSQL"). When a question names one of these products (e.g. PXC, CNPG, PSMDB, ASE), it refers to the matching platform database above.`
 
 // platformFactsSection is appended to the system prompt on every request.

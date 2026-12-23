@@ -47,7 +47,7 @@ PATTERNS = {
         re.I
     ),
     "Observability Engineering": re.compile(
-        r'prometheus|grafana|pmm|new.?relic|splunk|cloudwatch|'
+        r'prometheus|grafana|pmm|new.?relic|splunk|'
         r'metrics|telemetry|collector|dashboard|alert|registration',
         re.I
     ),
