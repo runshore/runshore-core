@@ -1,0 +1,5 @@
+id: sqlserver
+type: database
+name: Microsoft SQL Server
+supported_targets:
+  - kubernetes

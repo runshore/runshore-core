@@ -2,10 +2,11 @@ package platform
 
 // ValidPlatforms defines the supported database platforms.
 var ValidPlatforms = map[string]bool{
-	"postgres": true,
-	"mysql":    true,
-	"mongodb":  true,
-	"sybase":   true,
+	"postgres":  true,
+	"mysql":     true,
+	"mongodb":   true,
+	"sybase":    true,
+	"sqlserver": true,
 }
 
 // ValidObservabilityTools defines the supported observability integrations.
@@ -33,13 +34,14 @@ var ValidDeployActions = map[string]bool{
 
 // ValidRegisterActions defines the valid registration actions.
 var ValidRegisterActions = map[string]bool{
-	"postgres": true,
-	"mysql":    true,
-	"mongodb":  true,
-	"sybase":   true,
-	"pmm":      true,
-	"newrelic": true,
-	"splunk":   true,
+	"postgres":  true,
+	"mysql":     true,
+	"mongodb":   true,
+	"sybase":    true,
+	"sqlserver": true,
+	"pmm":       true,
+	"newrelic":  true,
+	"splunk":    true,
 }
 
 // ValidDestroyActions defines the valid destroy actions.

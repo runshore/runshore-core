@@ -1,0 +1,149 @@
+# Microsoft SQL Server (Linux container) on Kubernetes -- single instance, PVC-backed.
+#
+# Applied by db-platform/sqlserver/deploy/kubernetes/deploy.sh, which renders three placeholders
+# (image, edition, memory limit) and applies into the namespace chosen by SQLSERVER_NAMESPACE.
+# No namespace is set here on purpose, so the same file works for any namespace.
+#
+# Licence: ACCEPT_EULA comes from the ConfigMap "sqlserver-eula", which deploy.sh creates only
+# after the Microsoft licence terms have been accepted explicitly. If that ConfigMap is missing the
+# container cannot start (CreateContainerConfigError); the licence can never be accepted silently.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sqlserver-data
+  labels:
+    app.kubernetes.io/name: sqlserver
+    app.kubernetes.io/instance: platform-sqlserver
+    app.kubernetes.io/component: storage
+    platform.openai.io/storage-role: data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sqlserver-backup
+  labels:
+    app.kubernetes.io/name: sqlserver
+    app.kubernetes.io/instance: platform-sqlserver
+    app.kubernetes.io/component: storage
+    platform.openai.io/storage-role: backup
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-sqlserver
+  labels:
+    app.kubernetes.io/name: sqlserver
+    app.kubernetes.io/instance: platform-sqlserver
+    app.kubernetes.io/component: database
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sqlserver
+      app.kubernetes.io/instance: platform-sqlserver
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sqlserver
+        app.kubernetes.io/instance: platform-sqlserver
+        app.kubernetes.io/component: database
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        fsGroup: 10001
+      containers:
+        - name: sqlserver
+          image: __SQLSERVER_IMAGE__
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: sql
+              containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              valueFrom:
+                configMapKeyRef:
+                  name: sqlserver-eula
+                  key: ACCEPT_EULA
+            - name: MSSQL_PID
+              value: "__SQLSERVER_PID__"
+            - name: MSSQL_MEMORY_LIMIT_MB
+              value: "__SQLSERVER_MEMORY_LIMIT_MB__"
+            - name: MSSQL_AGENT_ENABLED
+              value: "true"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: platform-sqlserver-credentials
+                  key: password
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              memory: 3Gi
+          startupProbe:
+            tcpSocket:
+              port: sql
+            periodSeconds: 5
+            failureThreshold: 90
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - 'S=/opt/mssql-tools18/bin/sqlcmd; [ -x "$S" ] || S=/opt/mssql-tools/bin/sqlcmd; "$S" -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -b -Q "SELECT 1" -o /dev/null'
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: sql
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /var/opt/mssql
+            - name: backup
+              mountPath: /backup
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: sqlserver-data
+        - name: backup
+          persistentVolumeClaim:
+            claimName: sqlserver-backup
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-sqlserver
+  labels:
+    app.kubernetes.io/name: sqlserver
+    app.kubernetes.io/instance: platform-sqlserver
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: sqlserver
+    app.kubernetes.io/instance: platform-sqlserver
+  ports:
+    - name: sql
+      port: 1433
+      targetPort: sql

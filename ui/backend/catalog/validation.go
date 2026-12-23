@@ -2,10 +2,11 @@ package catalog
 
 // Supported database platforms.
 var ValidPlatforms = map[string]bool{
-	"postgres": true,
-	"mysql":    true,
-	"mongodb":  true,
-	"sybase":   true,
+	"postgres":  true,
+	"mysql":     true,
+	"mongodb":   true,
+	"sybase":    true,
+	"sqlserver": true,
 }
 
 // Supported observability integrations.
