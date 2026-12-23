@@ -31,10 +31,6 @@ DBS = {
                  s("query_per_sec", "getmore_per_sec"),
                  s("insert_per_sec", "update_per_sec", "delete_per_sec"),
                  "connections"),
-    "sybase":   ("Sybase ASE", "not reported by the workload",
-                 s("total_read_per_sec"),
-                 s("total_write_per_sec"),
-                 "connections"),
 }
 
 CHART_H = 220

@@ -16,7 +16,7 @@ installs it (Splunk DEPLOY does this).
 import os
 from xml.sax.saxutils import escape
 
-ORDER = (("postgres", "PostgreSQL"), ("mysql", "MySQL"), ("mongodb", "MongoDB"), ("sybase", "Sybase ASE"))
+ORDER = (("postgres", "PostgreSQL"), ("mysql", "MySQL"), ("mongodb", "MongoDB"))
 
 
 def base(sid, q):

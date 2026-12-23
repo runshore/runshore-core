@@ -36,7 +36,7 @@ set -Eeuo pipefail
 #
 #   This script deliberately changes only MySQL/PXC.
 #   It does not redeploy Splunk.
-#   It does not modify PostgreSQL/MongoDB/SAP ASE integrations.
+#   It does not modify PostgreSQL/MongoDB integrations.
 #
 # IDEMPOTENCY
 #

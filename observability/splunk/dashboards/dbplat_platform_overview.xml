@@ -41,13 +41,6 @@
         <option name="underLabel">last reading</option>
       </single>
     </panel>
-    <panel>
-      <title>Sybase ASE - ops/sec now</title>
-      <single>
-        <search base="wl"><query>search database="sybase" | where _time &gt;= relative_time(now(), "-2m") | stats latest(ops_per_sec) as v | eval v=round(v,0)</query></search>
-        <option name="underLabel">last reading</option>
-      </single>
-    </panel>
   </row>
   <row>
     <panel>
@@ -70,14 +63,6 @@
       <title>MongoDB - last test result</title>
       <table>
         <search base="ar"><query>search database="mongodb" | stats latest(outcome) as result latest(_time) as t by test | eval when=strftime(t, "%d %b %H:%M") | table test result when</query></search>
-        <option name="drilldown">none</option>
-        <option name="count">5</option>
-      </table>
-    </panel>
-    <panel>
-      <title>Sybase ASE - last test result</title>
-      <table>
-        <search base="ar"><query>search database="sybase" | stats latest(outcome) as result latest(_time) as t by test | eval when=strftime(t, "%d %b %H:%M") | table test result when</query></search>
         <option name="drilldown">none</option>
         <option name="count">5</option>
       </table>
@@ -108,16 +93,6 @@
       <title>MongoDB - throughput (ops/sec)</title>
       <chart>
         <search base="wl"><query>search database="mongodb" | timechart span=30s avg(ops_per_sec) as ops_per_sec</query></search>
-        <option name="charting.chart">line</option>
-        <option name="charting.chart.nullValueMode">connect</option>
-        <option name="charting.legend.placement">none</option>
-        <option name="height">200</option>
-      </chart>
-    </panel>
-    <panel>
-      <title>Sybase ASE - throughput (ops/sec)</title>
-      <chart>
-        <search base="wl"><query>search database="sybase" | timechart span=30s avg(ops_per_sec) as ops_per_sec</query></search>
         <option name="charting.chart">line</option>
         <option name="charting.chart.nullValueMode">connect</option>
         <option name="charting.legend.placement">none</option>

@@ -17,7 +17,7 @@ import os
 from xml.sax.saxutils import escape
 
 SCOPES = [("docker", "Docker"), ("kubernetes", "Kubernetes"), ("aws", "AWS"), ("azure", "Azure"), ("gcp", "GCP")]
-TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB", "sybase": "Sybase ASE"}
+TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB"}
 
 
 def panel(title, kind, q, opts=""):

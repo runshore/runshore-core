@@ -33,7 +33,6 @@
       <choice value="mysql">MySQL</choice>
       <choice value="postgres">PostgreSQL</choice>
       <choice value="mongodb">MongoDB</choice>
-      <choice value="sybase">Sybase</choice>
       <default>*</default>
     </input>
   </fieldset>
@@ -163,14 +162,6 @@
       <title>MongoDB: operations per second (all members)</title>
       <chart>
         <search base="st"><query>search database=mongodb | bin _time span=1m | stats avg(insert_per_sec) as insert avg(query_per_sec) as query avg(update_per_sec) as update avg(delete_per_sec) as delete avg(command_per_sec) as command by _time node | timechart span=1m sum(insert) as insert sum(query) as query sum(update) as update sum(delete) as delete sum(command) as command</query></search>
-        <option name="charting.chart">line</option>
-        <option name="charting.chart.nullValueMode">connect</option>
-      </chart>
-    </panel>
-    <panel>
-      <title>Sybase ASE: CPU / IO busy and I/O per second</title>
-      <chart>
-        <search base="st"><query>search database=sybase | timechart span=1m avg(cpu_busy_per_sec) as cpu_busy avg(io_busy_per_sec) as io_busy avg(total_read_per_sec) as reads avg(total_write_per_sec) as writes</query></search>
         <option name="charting.chart">line</option>
         <option name="charting.chart.nullValueMode">connect</option>
       </chart>

@@ -10,7 +10,6 @@ Docker with FEED_SCOPE=docker -- see dbplat-splunk-docker below):
   MySQL      sysbench pod mysql/mysql-sysbench-workload      "[ 10s ] ... tps: 171.20 ..."
   PostgreSQL pgbench progress in the platform's workload log  "progress: 5.0 s, 812.3 tps, ..."
   MongoDB    YCSB pod mongodb/mongodb-ycsb-workload           "... 480.2 current ops/sec; ..."
-  Sybase     runner log inside the ASE pod                    "SYBASE_PROGRESS ... ops_sec=90.91 ..."
 
 Every 10 s it collects new lines and posts them in one batch to Splunk HEC from
 inside the Splunk pod (kubectl exec ... curl https://localhost:8088). The HEC
@@ -20,7 +19,7 @@ never on a command line. Databases that are not deployed are simply skipped.
 Splunk: index=main sourcetype="dbplat:workload"  fields: database, ops_per_sec,
 latency_ms, errors, line, plus each tool's extra figures (see parse(), dbplat-report-fields).
 Also every 30 s (dbplat-db-stats): sourcetype="dbplat:dbstats" (InnoDB / pg_stat_database /
-serverStatus / ASE counters per node, as rates) and sourcetype="dbplat:resources" (CPU, memory
+serverStatus counters per node, as rates) and sourcetype="dbplat:resources" (CPU, memory
 per container, from the Kubernetes metrics server).
 """
 import json, os, re, subprocess, sys, time, base64
@@ -84,12 +83,6 @@ def parse(db, line):
         if f.get("read_avg_ms") is not None:     # dbplat-mongodb-latency: YCSB READ average
             f["latency_ms"] = f["read_avg_ms"]
         return f
-    if db == "sybase" and "SYBASE_PROGRESS" in line:
-        return {"ops_per_sec": num(r"ops_sec=([0-9.]+)", line),
-                "latency_ms": None,
-                "errors": num(r"failed=([0-9]+)", line),
-                "elapsed_s": num(r"elapsed=([0-9.]+)", line),
-                "operations": num(r"operations=([0-9]+)", line)}
     return None
 
 
@@ -137,30 +130,12 @@ class Feed:
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         return [(now, l) for l in data.splitlines()]
 
-    def sybase_lines(self):
-        rc, out = kubectl("get", "pods", "-n", "sybase", "-o",
-                          "jsonpath={range .items[*]}{.metadata.name}{\"\\n\"}{end}")
-        pod = next((p for p in out.split() if p.startswith("platform-sybase-")), None)
-        if rc != 0 or not pod:
-            return []
-        rc, out = kubectl("exec", "-n", "sybase", "-c", "sybase", pod, "--",
-                          "sh", "-c", "tail -n 50 /tmp/sybase_workload_runtime.log 2>/dev/null")
-        rows, since = [], self.last.get("sybase")
-        for line in out.splitlines():
-            ts = line.split(" ", 1)[0]
-            if "SYBASE_PROGRESS" not in line or (since and ts <= since):
-                continue
-            self.last["sybase"] = ts
-            rows.append((ts, line))
-        return rows
-
     def collect(self):
         events = []
         sources = [
             ("mysql", lambda: self.pod_lines("mysql", "mysql", "mysql-sysbench-workload")),
             ("postgres", self.pg_lines),
             ("mongodb", lambda: self.pod_lines("mongodb", "mongodb", "mongodb-ycsb-workload")),
-            ("sybase", self.sybase_lines),
         ]
         for db, get in sources:
             for ts, line in get():
@@ -241,7 +216,6 @@ MYSQL_VARS = {
 PG_COUNTERS = ["xact_commit", "xact_rollback", "tup_returned", "tup_fetched", "tup_inserted",
                "tup_updated", "tup_deleted", "blks_read", "blks_hit", "deadlocks"]
 MONGO_COUNTERS = ["insert", "query", "update", "delete", "getmore", "command", "net_in", "net_out"]
-SYBASE_COUNTERS = ["cpu_busy", "io_busy", "idle", "logins", "total_read", "total_write"]
 
 
 def secret(ns, names, key):
@@ -283,15 +257,6 @@ def parse_psql(text):
     if len(lines) < 2:
         return {}
     return dict(zip(lines[0].split("|"), lines[1].split("|")))
-
-
-def parse_sybase(text):
-    for line in text.splitlines():
-        nums = re.findall(r"-?\d+", line)
-        if len(nums) >= 7 and "|" in line:
-            keys = SYBASE_COUNTERS + ["connections"]
-            return dict(zip(keys, nums[:7]))
-    return {}
 
 
 def parse_cpu(v):
@@ -420,32 +385,9 @@ class Stats:
             events.append(self.ev("dbplat:dbstats", "mongodb", now, f))
         return events
 
-    def sybase(self, now):
-        events = []
-        node = next(iter(pods("sybase", prefix="platform-sybase-")), None)
-        if not node:
-            return events
-        pw = secret("sybase", ["platform-sybase-credentials"], "password")
-        if not pw:
-            return events
-        sql = ("set nocount on\ngo\nselect @@cpu_busy, @@io_busy, @@idle, @@connections, @@total_read, "
-               "@@total_write, (select count(*) from master..sysprocesses where suid > 0)\ngo\n")
-        rc, out = kubectl("exec", "-i", "-n", "sybase", node, "-c", "sybase", "--", "sh", "-c",
-                          'read -r P; . /opt/sap/SYBASE.sh >/dev/null 2>&1; '
-                          '/opt/sap/OCS-16_1/bin/isql -w300 -b -s"|" -Usa -P"$P" -SSYBASE',
-                          stdin=pw + "\n" + sql)
-        vals = parse_sybase(out) if rc == 0 else {}
-        if not vals:
-            self.warn("sybase", out or "no answer")
-            return events
-        f = {"node": node, "connections": to_num(vals.get("connections"))}
-        f.update(self.rates("sybase", node, now, {c: to_num(vals.get(c)) for c in SYBASE_COUNTERS}))
-        events.append(self.ev("dbplat:dbstats", "sybase", now, f))
-        return events
-
     def resources(self, now):
         events = []
-        for db, ns in (("mysql", "mysql"), ("postgres", "postgres"), ("mongodb", "mongodb"), ("sybase", "sybase")):
+        for db, ns in (("mysql", "mysql"), ("postgres", "postgres"), ("mongodb", "mongodb")):
             rc, out = kubectl("top", "pod", "-n", ns, "--containers", "--no-headers")
             if rc != 0:
                 continue
@@ -460,7 +402,7 @@ class Stats:
     def collect(self):
         now = time.time()
         events = []
-        for f in (self.mysql, self.postgres, self.mongodb, self.sybase, self.resources):
+        for f in (self.mysql, self.postgres, self.mongodb, self.resources):
             try:
                 events += f(now)
             except Exception as exc:
@@ -482,10 +424,9 @@ DOCKER_LOGS = {
     "mysql": "/tmp/mysql_workload.log",
     "postgres": os.path.join(ROOT, "runtime/logs/platform/workload_platform_postgres_docker.log"),
     "mongodb": os.path.join(ROOT, "runtime/logs/platform/workload_platform_mongodb_docker.log"),
-    "sybase": os.path.join(ROOT, "runtime/logs/platform/workload_platform_sybase_docker.log"),
 }
 DOCKER_CONTAINERS = {"mysql": "mysql-assessment", "postgres": "postgres-assessment",
-                     "mongodb": "mongodb-assessment", "sybase": "sybase-assessment"}
+                     "mongodb": "mongodb-assessment"}
 HEC_TOKEN_FILE = os.path.join(ROOT, "shared/state/splunk/hec-token")
 HEC_PORT = os.environ.get("SPLUNK_HEC_PORT", "18088")
 
@@ -514,17 +455,6 @@ def env_file_value(keys, files=("shared/env/runtime.env",)):
             if m and m[-1] and "${" not in m[-1]:
                 return m[-1]
     return None
-
-
-def image_sa_password():
-    """The sa password the Sybase image was built with: SY_CFG_ASE_PASSWORD in
-    db-platform/sybase/image/response-file.txt, the one place it is kept (no copy here)."""
-    try:
-        text = open(os.path.join(ROOT, "db-platform/sybase/image/response-file.txt")).read()
-    except OSError:
-        return ""
-    m = re.findall(r"^SY_CFG_ASE_PASSWORD=(.*)$", text, re.M)
-    return m[-1].strip() if m else ""
 
 
 class DockerFeed(Feed):
@@ -660,24 +590,6 @@ class DockerStats(Stats):
              "primary": vals.get("primary")}
         f.update(self.rates("mongodb", c, now, {k: to_num(vals.get(k)) for k in MONGO_COUNTERS}))
         return [self.ev("dbplat:dbstats", "mongodb", now, f)]
-
-    def sybase(self, now):
-        c = DOCKER_CONTAINERS["sybase"]
-        if not running(c):
-            return []
-        pw = env_file_value(["SYBASE_SA_PASSWORD", "SYBASE_PASSWORD"]) or image_sa_password()   # else the image's build value
-        sql = ("set nocount on\ngo\nselect @@cpu_busy, @@io_busy, @@idle, @@connections, @@total_read, "
-               "@@total_write, (select count(*) from master..sysprocesses where suid > 0)\ngo\n")
-        rc, out = docker("exec", "-i", c, "sh", "-c",
-                         'read -r P; . /opt/sap/SYBASE.sh >/dev/null 2>&1; '
-                         'isql -w300 -b -s"|" -Usa -P"$P" -SSYBASE', stdin=pw + "\n" + sql)
-        vals = parse_sybase(out) if rc == 0 else {}
-        if not vals:
-            self.warn("sybase", out or "no answer")
-            return []
-        f = {"node": c, "connections": to_num(vals.get("connections"))}
-        f.update(self.rates("sybase", c, now, {k: to_num(vals.get(k)) for k in SYBASE_COUNTERS}))
-        return [self.ev("dbplat:dbstats", "sybase", now, f)]
 
     def resources(self, now):
         names = [DOCKER_CONTAINERS[d] for d in DOCKER_CONTAINERS if running(DOCKER_CONTAINERS[d])]
