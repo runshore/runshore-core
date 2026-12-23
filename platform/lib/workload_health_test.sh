@@ -28,17 +28,4 @@ chk() { if [[ "$2" == "$3" ]]; then echo "    [PASS] $1: $2"; else echo "    [FA
   chk "MongoDB 480 ops/s" "$(mongodb_workload_liveness c n p | sed -n 1p)" live
   exit $fails
 ); fails=$((fails+$?))
-(
-  kubectl() { printf 'AGE 3\n%s\n' "$FAKELOG"; }
-  source "$R/db-platform/sybase/workload/kubernetes/liveness.sh"
-  FAKELOG=$'t SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=0.5 failed=0\nt SYBASE_PROGRESS elapsed=200 operations=1000 ops_sec=0.5 failed=0'
-  chk "Sybase 0.5 ops/s" "$(sybase_workload_liveness n c p | sed -n 1p)" degraded
-  FAKELOG=$'t SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=80 failed=0\nt SYBASE_PROGRESS elapsed=11 operations=1000 ops_sec=80 failed=50'
-  chk "Sybase 50 failed/s of 80" "$(sybase_workload_liveness n c p | sed -n 1p)" degraded
-  FAKELOG=$'t SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=90 failed=0\nt SYBASE_PROGRESS elapsed=11 operations=1000 ops_sec=90.91 failed=0'
-  chk "Sybase 91 ops/s" "$(sybase_workload_liveness n c p | sed -n 1p)" live
-  FAKELOG=$'t SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=80 failed=0\nt SYBASE_PROGRESS elapsed=11 operations=900 ops_sec=80 failed=0'
-  chk "Sybase no new rows" "$(sybase_workload_liveness n c p | sed -n 1p)" stalled
-  exit $fails
-); fails=$((fails+$?))
 exit $fails

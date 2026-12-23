@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ###############################################################################
 # platform/lib/k8s_recover_lib.sh -- shared steps for the RECOVER action
-# (PostgreSQL, MongoDB, Sybase; MySQL keeps its own Galera-specific script).
+# (PostgreSQL and MongoDB; MySQL keeps its own Galera-specific script).
 #
 # The only change RECOVER ever makes here is restarting a database pod that
 # is NOT ready, and only when that is known to be safe:

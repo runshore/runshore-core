@@ -49,8 +49,7 @@ create_dir db
 for database in \
     postgres \
     mysql \
-    mongodb \
-    sybase
+    mongodb
 do
     create_dir "db/${database}"
 done

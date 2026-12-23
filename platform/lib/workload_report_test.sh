@@ -103,7 +103,7 @@ import json, os, re, sys
 B = sys.argv[1]
 src = open(os.path.join(B, "observability/splunk/lib/workload_to_splunk.py")).read().lower()
 bad = []
-for db in ("mysql", "postgres", "mongodb", "sybase"):
+for db in ("mysql", "postgres", "mongodb"):
     d = json.load(open(os.path.join(B, "shared/config/report_metrics", db + ".json")))
     ids = [m["id"] for m in d["metrics"]]
     if len(ids) != len(set(ids)): bad.append(db + ": duplicate ids")

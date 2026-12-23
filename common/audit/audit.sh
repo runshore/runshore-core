@@ -21,7 +21,6 @@ Usage:
     audit.sh mysql
     audit.sh postgres
     audit.sh mongodb
-    audit.sh sybase
     audit.sh all
 
 USAGE
@@ -39,7 +38,7 @@ TARGET="$1"
 
 case "${TARGET}" in
 
-    mysql|postgres|mongodb|sybase|all)
+    mysql|postgres|mongodb|all)
         ;;
 
     *)

@@ -3,7 +3,7 @@
 # platform/lib/workload_timer.sh  (dbplat-workload-timer)
 # Every workload stops by itself after a set time, so it never fills the disk
 # (MySQL binary logs, PITR uploads, PostgreSQL WAL, MongoDB oplog...).
-# Same for MySQL, PostgreSQL, MongoDB and Sybase, Docker and Kubernetes scopes.
+# Same for MySQL, PostgreSQL and MongoDB, Docker and Kubernetes scopes.
 #
 #   workload_timer.sh arm    <db> [kubernetes]   START: deadline = now + limit,
 #                                   small watcher (the folder of the START script)
@@ -25,7 +25,7 @@
 set -uo pipefail
 CMD="${1:-}"; DB="${2:-}"
 ROOT="${ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-case "${DB}" in mysql|postgres|mongodb|sybase) ;; *) echo "Usage: $0 arm|disarm|check <mysql|postgres|mongodb|sybase>"; exit 2 ;; esac
+case "${DB}" in mysql|postgres|mongodb) ;; *) echo "Usage: $0 arm|disarm|check <mysql|postgres|mongodb>"; exit 2 ;; esac
 DIR="${ROOT}/runtime/state/workload"; mkdir -p "${DIR}"
 T="${DIR}/${DB}.timer"; P="${DIR}/${DB}.timer.pid"; F="${DIR}/${DB}.finished"; L="${DIR}/${DB}.timer.log"
 EVERY="${WORKLOAD_TIMER_EVERY:-30}"

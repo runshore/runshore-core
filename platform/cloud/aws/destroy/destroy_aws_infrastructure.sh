@@ -18,7 +18,7 @@ TERRAFORM_DIR="${CLOUD_ROOT}/aws/eks/terraform/live/dev"
 # Terraform config (VPC + subnets + IAM roles + EKS cluster + node
 # group, all in one place) -- the previous value here pointed at
 # platform/cloud/terraform/live/dev, an entirely different, never-
-# deployed legacy tree (raw EC2 kubeadm clusters + Sybase VMs, all
+# deployed legacy tree (raw EC2 kubeadm clusters + database VMs, all
 # placeholder values, superseded by this EKS-managed approach).
 INVENTORY_DIR="${RUNTIME_ROOT}/inventory"
 echo

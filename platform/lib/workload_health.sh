@@ -4,7 +4,7 @@
 # PURPOSE: Shared workload-rate classification and database log parsing.
 #
 # WHERE USED:
-#   - Kubernetes liveness checks for MySQL, PostgreSQL, MongoDB and Sybase.
+#   - Kubernetes liveness checks for MySQL, PostgreSQL and MongoDB.
 #   - The shared log-based health check in workload_log_health.sh.
 #
 # HOW TO USE:
@@ -111,37 +111,6 @@ workload_text_rates() {
                 "$(grep -oE '[A-Z]+-FAILED: Count=[0-9]+' <<< "${latest_report}" |
                     sed -E 's/.*=//' |
                     awk '{ total += $1 } END { printf "%.2f", total / 10 }')"
-            ;;
-
-        sybase)
-            # Sybase emits cumulative counters. Rates must therefore be
-            # calculated from the final two progress records, not from the
-            # last record's displayed ops_sec field.
-            # A failed batch represents 100 rows that did not get inserted.
-            printf '%s\n' "${captured_text}" |
-                grep SYBASE_PROGRESS |
-                tail -2 |
-                awk '
-                    {
-                        for (field = 1; field <= NF; field++) {
-                            split($field, key_value, "=")
-                            values[NR, key_value[1]] = key_value[2]
-                        }
-                    }
-                    END {
-                        if (NR < 2) {
-                            exit
-                        }
-
-                        elapsed = values[2, "elapsed"] - values[1, "elapsed"]
-                        operations = (elapsed > 0) ? (values[2, "operations"] - values[1, "operations"]) / elapsed : 0
-                        errors = (elapsed > 0) ? (values[2, "failed"] - values[1, "failed"]) * 100 / elapsed : 0
-
-                        if (operations < 0) operations = 0
-                        if (errors < 0) errors = 0
-
-                        printf "%.2f %.2f\n", operations, errors
-                    }'
             ;;
     esac
 }

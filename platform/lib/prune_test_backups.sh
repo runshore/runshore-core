@@ -12,7 +12,7 @@
 # removes them itself by the cluster's retentionPolicy (10 days).
 # Never touches: a backup still in progress, anything not named pitr-demo-*,
 # the newest successful test backup. Never waits.
-#   prune_test_backups.sh <mysql|mongodb|postgres>     (sybase: nothing to do)
+#   prune_test_backups.sh <mysql|mongodb|postgres>
 ###############################################################################
 set -uo pipefail
 DB="${1:-}"
@@ -20,7 +20,6 @@ case "${DB}" in
     mysql)    NS="${MYSQL_NAMESPACE:-mysql}";      B=pxc-backup;   R=pxc-restore;   FIN=1 ;;
     mongodb)  NS="${MONGODB_NAMESPACE:-mongodb}";  B=psmdb-backup; R=psmdb-restore; FIN=1 ;;
     postgres) NS="${POSTGRES_NAMESPACE:-postgres}"; B=backups.postgresql.cnpg.io; R=""; FIN=0 ;;
-    sybase)   echo "  sybase: no Kubernetes test backups"; exit 0 ;;
     *) echo "Usage: $0 mysql|mongodb|postgres"; exit 2 ;;
 esac
 x() { echo "  \$ $*"; "$@" 2>&1 | sed 's/^/    /'; return "${PIPESTATUS[0]}"; }

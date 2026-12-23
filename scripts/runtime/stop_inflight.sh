@@ -34,7 +34,7 @@ while [[ $# -gt 0 ]]; do
     --db) ONLY="$2"; shift 2 ;;
     --caller) CALLER="$2"; shift 2 ;;
     --keep-workload) KEEP_WORKLOAD=1; shift ;;   # dbplat-keep-workload
-    *) echo "Usage: $0 [--db mysql|postgres|mongodb|sybase] [--caller PID] [--keep-workload]"; exit 2 ;;
+    *) echo "Usage: $0 [--db mysql|postgres|mongodb] [--caller PID] [--keep-workload]"; exit 2 ;;
   esac
 done
 want() { [[ -z "${ONLY}" || "${ONLY}" == "$1" ]]; }
@@ -123,7 +123,7 @@ fi
 if [[ -n "${KEEP_WORKLOAD}" ]]; then   # dbplat-keep-workload
   echo "[4/4] Workloads: kept running (this test runs under load)"
   # dbplat-under-load: record which workloads are running as this test starts (TIMINGS "under load")
-  for db in mysql postgres mongodb sybase; do
+  for db in mysql postgres mongodb; do
     want "${db}" || continue
     running=""
     if [[ "${db}" == postgres && -f /tmp/postgres_workload.pid ]] && kill -0 "$(cat /tmp/postgres_workload.pid 2>/dev/null)" 2>/dev/null; then running=1; fi
@@ -141,7 +141,7 @@ for db in mysql postgres; do
   s="db-platform/${db}/workload/stop.sh"
   [[ -f "${s}" ]] && x bash "${s}" | tail -2
 done
-for db in mongodb sybase; do
+for db in mongodb; do
   want "${db}" || continue
   # runshore-containerd-no-docker: only Kubernetes-family scopes have workloads to stop.
   if [[ "${K8S}" == 1 ]]; then s="db-platform/${db}/workload/kubernetes/stop.sh"; else echo "  ${db}: scope ${SCOPE} has no workload in the containerd edition"; continue; fi

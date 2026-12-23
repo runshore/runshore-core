@@ -27,7 +27,7 @@ import hashlib, json, os, re, ssl, sys, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("ROOT_DIR") or os.path.abspath(os.path.join(HERE, "../.."))
-DBS = ("mysql", "postgres", "mongodb", "sybase")
+DBS = ("mysql", "postgres", "mongodb")
 PROMPT_VERSION = 1
 LABELS = ("measured", "calculated", "trend", "possible_explanation", "recommendation")
 SECTIONS = ["Executive summary", "Workload characteristics", "Throughput observations",
@@ -260,7 +260,7 @@ def markdown(a):
 
 def main(argv):
     if len(argv) < 3 or argv[1] not in DBS:
-        print("usage: workload_assessment.py <mysql|postgres|mongodb|sybase> <scope> [--run <run id>]")
+        print("usage: workload_assessment.py <mysql|postgres|mongodb> <scope> [--run <run id>]")
         return 2
     db, scope = argv[1], argv[2].lower()
     base_dir = os.path.join(ROOT, "runtime/evidence/reports", scope, db)

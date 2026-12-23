@@ -22,7 +22,7 @@ import glob, hashlib, json, os, re, subprocess, sys, time
 
 ROOT = os.environ.get("ROOT_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 LEDGER = os.path.join(ROOT, "runtime/results/results.jsonl")
-DBS = ("mysql", "postgres", "mongodb", "sybase")
+DBS = ("mysql", "postgres", "mongodb")
 RUNNING_GRACE = 3 * 3600
 
 _version_cache = {}
@@ -99,7 +99,7 @@ def pitr_start(path, text, db, run_id, end):
     if m:
         import calendar
         st = time.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S")
-        t = calendar.timegm(st)    # run ids are written in UTC (a local reading gave Sybase on Docker exactly 1 h)
+        t = calendar.timegm(st)    # run ids are written in UTC (a local reading gave Docker runs exactly 1 h)
         if ok(t):
             return t, "run id"
     return None, "not recorded"

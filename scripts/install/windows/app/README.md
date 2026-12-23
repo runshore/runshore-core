@@ -14,7 +14,7 @@ SmartScreen warns on first run: choose **More info → Run anyway**.
      Add it once at `https://github.com/runshore/runshore-core/settings/keys` (write access
      unticked), then answer `y`. GitHub's host key is checked against its published fingerprint;
    - clones `main` and proves it equals GitHub;
-   - runs `setup/setup.sh` (k3s, tools, the optional SAP ASE question, the RunShore service).
+   - runs `setup/setup.sh` (k3s, tools, the RunShore service).
 4. Autostart (ticked by default while testing): at Windows logon RunShore starts and opens in Chrome.
 
 RunShore does not download, bundle or redistribute SAP installation media.

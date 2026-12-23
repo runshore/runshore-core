@@ -3,7 +3,7 @@
 platform/lib/workload_sampler.py  (dbplat-workload-sampler)
 
 Saves what one workload run did, as evidence, while it runs -- for the Workload Report.
-Same for MySQL, PostgreSQL, MongoDB and Sybase, on every scope. Works without Splunk,
+Same for MySQL, PostgreSQL and MongoDB, on every scope. Works without Splunk,
 PMM or New Relic: it reuses the collector code of the Splunk workload feed
 (observability/splunk/lib/workload_to_splunk.py -- Feed/Stats, DockerFeed/DockerStats)
 but writes to local files instead of sending anything.
@@ -28,7 +28,7 @@ import json, os, signal, subprocess, sys, time
 
 ROOT = os.environ.get("ROOT_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 STATE = os.path.join(ROOT, "runtime/state/workload")
-DBS = ("mysql", "postgres", "mongodb", "sybase")
+DBS = ("mysql", "postgres", "mongodb")
 INTERVAL = float(os.environ.get("SAMPLER_INTERVAL", "10"))
 STATS_EVERY = float(os.environ.get("SAMPLER_STATS_EVERY", "30"))
 MAX_HOURS = float(os.environ.get("SAMPLER_MAX_HOURS", "6"))

@@ -7,7 +7,7 @@ INSIGHTS for one database on one scope -- the DATABASE panel's Insights > Report
                    would have run): throughput, latency, errors, duration.
                      MySQL    sysbench pod log    MongoDB  YCSB pod log
                      Postgres pgbench log (runtime/logs/platform/...)
-                     Sybase / Docker / history: Splunk sourcetype dbplat:workload
+                     Docker / history: Splunk sourcetype dbplat:workload
   2. Resilience    every test (FAILOVER, REPLICATION, PITR) in the results ledger that
      under load    overlapped the workload: the dip, the time back to normal, PASS/FAIL.
   3. Cross-tool    the same window as New Relic, PMM and Splunk saw it, using the
@@ -21,7 +21,7 @@ Read-only: changes nothing on the databases or the tools. Secrets are read from 
 Kubernetes secrets / ADMIN credentials, passed on stdin or in a 0600 header file, and
 never printed.
 
-  python3 platform/lib/workload_insights.py <mysql|postgres|mongodb|sybase> <scope> [--minutes N]
+  python3 platform/lib/workload_insights.py <mysql|postgres|mongodb> <scope> [--minutes N]
 """
 import base64, calendar, glob, json, os, re, statistics, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
@@ -31,7 +31,7 @@ ROOT = os.environ.get("ROOT_DIR") or os.path.abspath(os.path.join(HERE, "../..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "observability/splunk/lib"))
 
-NAMES = {"postgres": "PostgreSQL", "mysql": "MySQL", "mongodb": "MongoDB", "sybase": "Sybase ASE"}
+NAMES = {"postgres": "PostgreSQL", "mysql": "MySQL", "mongodb": "MongoDB"}
 SECRETS = os.path.join(ROOT, "shared/secrets/runtime/secrets.env")
 PG_LOG = os.path.join(ROOT, "runtime/logs/platform/workload_platform_postgres_kubernetes.log")
 WORKLOAD_PODS = {"mysql": ("mysql", "mysql-sysbench-workload"), "mongodb": ("mongodb", "mongodb-ycsb-workload")}
@@ -41,16 +41,14 @@ MAX_WINDOW = 6 * 3600
 # What each tool counts as "ops/sec" (Platform Overview), so differences can be explained.
 MEANING = {
     "workload": {"mysql": "sysbench transactions/s", "postgres": "pgbench transactions/s",
-                 "mongodb": "YCSB operations/s", "sybase": "runner operations/s"},
+                 "mongodb": "YCSB operations/s"},
     "splunk": {"*": "the workload's own figure, forwarded (should match the workload)"},
     "newrelic": {"mysql": "MySQL queries/s (every statement, not transactions)",
                  "postgres": "commits + rollbacks/s (transactions)",
-                 "mongodb": "MongoDB operation counters/s",
-                 "sybase": "ASE transactions/s"},
+                 "mongodb": "MongoDB operation counters/s"},
     "pmm": {"mysql": "MySQL 'questions'/s (statements from clients, not transactions)",
             "postgres": "commits + rollbacks/s (transactions)",
-            "mongodb": "MongoDB operation counters/s",
-            "sybase": "not monitored by PMM"},
+            "mongodb": "MongoDB operation counters/s"},
 }
 
 
@@ -479,8 +477,6 @@ def newrelic_avg(db, start, end):
 
 
 def pmm_avg(db, start, end):
-    if db == "sybase":
-        return None, "PMM does not monitor Sybase ASE"
     rc, _, _ = kubectl("get", "pod", "pmm-0", "-n", "pmm", timeout=20)
     if rc != 0:
         return None, "not deployed on this scope"
@@ -531,7 +527,7 @@ def splunk_avg(db, start, end):
 # --------------------------------------------------------------------------- report
 def main(argv):
     if len(argv) < 3 or argv[1] not in NAMES:
-        print("usage: workload_insights.py <mysql|postgres|mongodb|sybase> <scope> [--minutes N]")
+        print("usage: workload_insights.py <mysql|postgres|mongodb> <scope> [--minutes N]")
         return 2
     db, scope = argv[1], argv[2].lower()
     minutes = int(argv[argv.index("--minutes") + 1]) if "--minutes" in argv else 30

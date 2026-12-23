@@ -154,35 +154,6 @@ MONGO_LOG='No recognised YCSB output'
 assert_state "MongoDB no progress" "stalled" \
     "$(mongodb_workload_liveness test-context test-ns test-pod | sed -n '1p')"
 
-# ---------------------------------------------------------------------------
-# Sybase: mock the read-only kubectl exec response from the ASE pod.
-# ---------------------------------------------------------------------------
-source "${REPO_ROOT}/db-platform/sybase/workload/kubernetes/liveness.sh"
-SYBASE_OUTPUT=""
-kubectl() {
-    printf '%s\n' "${SYBASE_OUTPUT}"
-}
-
-SYBASE_OUTPUT=$'AGE 2\nt SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=90 failed=0\nt SYBASE_PROGRESS elapsed=11 operations=1000 ops_sec=90.91 failed=0'
-assert_state "Sybase healthy progress" "live" \
-    "$(sybase_workload_liveness test-ns ase test-pod | sed -n '1p')"
-
-SYBASE_OUTPUT=$'AGE 2\nt SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=90 failed=0\nt SYBASE_PROGRESS elapsed=11 operations=1000 ops_sec=90.91 failed=50'
-assert_state "Sybase failed batch rate" "degraded" \
-    "$(sybase_workload_liveness test-ns ase test-pod | sed -n '1p')"
-
-SYBASE_OUTPUT=$'AGE 2\nt SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=90 failed=0'
-assert_state "Sybase only one progress record" "starting" \
-    "$(sybase_workload_liveness test-ns ase test-pod | sed -n '1p')"
-
-SYBASE_OUTPUT=$'AGE 90\nt SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=90 failed=0\nt SYBASE_PROGRESS elapsed=11 operations=1000 ops_sec=90.91 failed=0'
-assert_state "Sybase stale progress log" "stalled" \
-    "$(sybase_workload_liveness test-ns ase test-pod | sed -n '1p')"
-
-SYBASE_OUTPUT=$'AGE 2\nt SYBASE_PROGRESS elapsed=10 operations=900 ops_sec=90 failed=0\nt SYBASE_PROGRESS elapsed=11 operations=900 ops_sec=90 failed=0'
-assert_state "Sybase no increase in operation count" "stalled" \
-    "$(sybase_workload_liveness test-ns ase test-pod | sed -n '1p')"
-
 printf '\nResults: %s passed, %s failed\n' "${PASSES}" "${FAILURES}"
 if (( FAILURES > 0 )); then
     exit 1

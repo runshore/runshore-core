@@ -133,7 +133,7 @@ tagged_elbv2() {
 }
 
 # Namespaces the platform creates PVCs in.
-PLATFORM_NAMESPACES="pmm,mysql,postgres,mongodb,sybase,newrelic,splunk"
+PLATFORM_NAMESPACES="pmm,mysql,postgres,mongodb,newrelic,splunk"
 
 # Fallback for EBS CSI volumes created WITHOUT a cluster-name tag (driver
 # installed without controller.k8sTagClusterId): they only carry

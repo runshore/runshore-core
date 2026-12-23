@@ -3,8 +3,8 @@
 platform/lib/workload_report.py  (dbplat-workload-report)
 
 The data for the Workload Insights and Assessment Report: one workload run, turned into
-measured figures with units, sources and periods. Same for MySQL, PostgreSQL, MongoDB and
-Sybase; what is read for each database is in shared/config/report_metrics/<db>.json.
+measured figures with units, sources and periods. Same for MySQL, PostgreSQL and
+MongoDB; what is read for each database is in shared/config/report_metrics/<db>.json.
 
   input   runtime/evidence/workload/<scope>/<db>/<run>/run.json + samples.jsonl
           (saved by workload_sampler.py while the workload ran)
@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 import workload_insights as wi          # reuse: summarise, outages, impact, ledger tests, tool readings
 
 VERSION = 1
-DBS = ("mysql", "postgres", "mongodb", "sybase")
+DBS = ("mysql", "postgres", "mongodb")
 TOOL_LABEL = {"newrelic": "New Relic", "pmm": "PMM", "splunk": "Splunk"}
 
 
@@ -335,7 +335,7 @@ def markdown(d):
 
 def main(argv):
     if len(argv) < 3 or argv[1] not in DBS:
-        print("usage: workload_report.py <mysql|postgres|mongodb|sybase> <scope> [--run <run id>] [--no-tools]")
+        print("usage: workload_report.py <mysql|postgres|mongodb> <scope> [--run <run id>] [--no-tools]")
         return 2
     db, scope = argv[1], argv[2].lower()
     run_id = argv[argv.index("--run") + 1] if "--run" in argv else None

@@ -9,7 +9,6 @@ PLATFORMS=(
     "db-platform/mongodb:deploy/kubernetes/validate.sh"
     "db-platform/mysql:deploy/kubernetes/validate.sh"
     "db-platform/postgres:deploy/kubernetes/validate.sh"
-    "db-platform/sybase:deploy/kubernetes/validate.sh"
     "observability/newrelic:deploy/kubernetes/validate.sh"
     "observability/pmm:deploy/kubernetes/validate.sh"
     "observability/splunk:deploy/kubernetes/validate.sh"
