@@ -5,12 +5,12 @@
 // customer database yet (PMM, New Relic and Splunk have remote adapters).
 export const OBS_TOOLS = [
   { id: "pmm", label: "PMM", engines: ["mysql", "postgresql", "mongodb"], customer: ["mysql", "postgresql", "mongodb"] },
-  { id: "newrelic", label: "New Relic", engines: ["mysql", "postgresql", "mongodb", "sybase"], customer: ["mysql", "postgresql", "mongodb", "sybase"] }, // runshore-cdb-tools
-  { id: "splunk", label: "Splunk", engines: ["mysql", "postgresql", "mongodb", "sybase"], customer: ["mysql", "postgresql", "mongodb", "sybase"] }, // runshore-cdb-splunk
+  { id: "newrelic", label: "New Relic", engines: ["mysql", "postgresql", "mongodb"], customer: ["mysql", "postgresql", "mongodb"] }, // runshore-cdb-tools
+  { id: "splunk", label: "Splunk", engines: ["mysql", "postgresql", "mongodb"], customer: ["mysql", "postgresql", "mongodb"] }, // runshore-cdb-splunk
 ];
 
 // toolAvailability says whether a tool can be used for this database, and why not.
-const ENGINE_NAMES = { mysql: "MySQL", postgresql: "PostgreSQL", mongodb: "MongoDB", sybase: "Sybase ASE" };
+const ENGINE_NAMES = { mysql: "MySQL", postgresql: "PostgreSQL", mongodb: "MongoDB" };
 
 export function toolAvailability(tool, db, isCustomer) {
   const engine = String(db?.engine || "").toLowerCase();

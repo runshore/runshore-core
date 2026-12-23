@@ -1,6 +1,6 @@
 // runshore-panel-select: a dropdown that always opens DIRECTLY BELOW its box, the box's width,
 // inside its panel. (A native <select> on macOS opens with the ticked item over the box, so a
-// ticked last option -- e.g. SYBASE -- makes the list grow upwards over the panel header.)
+// ticked last option -- e.g. MYSQL -- makes the list grow upwards over the panel header.)
 // Drop-in for the panels' <select>: onChange receives { target: { value } } like a select's event.
 // Keyboard: Enter / Space / Down open; Up / Down move; Enter picks; Escape or Tab closes.
 import { useEffect, useRef, useState } from "react";

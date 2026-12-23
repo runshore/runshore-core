@@ -16,7 +16,7 @@
   /*DBPLAT_THEME_END*/
   --ok: #3FB950; --warn: #D6A34D; --bad: #D46A6A;
   --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-  --c-mysql: #D95926; --c-postgres: #3987E5; --c-mongodb: #199E70; --c-sybase: #C98500;
+  --c-mysql: #D95926; --c-postgres: #3987E5; --c-mongodb: #199E70;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 var(--font); }
@@ -96,7 +96,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 "use strict";
 const Q = new URLSearchParams(location.search);
 const SCOPE = (Q.get("scope") || "kubernetes").toLowerCase();
-const DBN = { postgresql: "postgres", postgres: "postgres", mysql: "mysql", mongodb: "mongodb", sybase: "sybase" };
+const DBN = { postgresql: "postgres", postgres: "postgres", mysql: "mysql", mongodb: "mongodb" };
 let WANT_DB = DBN[(Q.get("db") || "").toLowerCase()] || "";
 let WANT_RUN = Q.get("run") || "";
 const $ = (id) => document.getElementById(id);

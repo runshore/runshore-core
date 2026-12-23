@@ -28,14 +28,12 @@ const KUBERNETES_DATABASE_POD_PATTERNS = {
   mysql: /^pxc-db-pxc-\d+$/,
   postgres: /^platform-postgres-\d+$/,
   mongodb: /^mongodb-psmdb-db-rs0-\d+$/,
-  sybase: /^platform-sybase-[a-z0-9]+-[a-z0-9]+$/,
 };
 
 const DOCKER_DATABASE_CONTAINER_NAMES = {
   mysql: "mysql-assessment",
   postgres: "postgres-assessment",
   mongodb: "mongodb-assessment",
-  sybase: "sybase-assessment",
 };
 
 function targetWorkloadMatches(container, targetId, scope) {
@@ -245,9 +243,9 @@ export default function useContainerInventory({
       }
       const currentScopeContainers = containersByScope[domainScope] || [];
       // FIX: previously matched via container NAME substring only. Real bug
-      // confirmed live: the New Relic Sybase collector pod is named
-      // "newrelic-sybase-nridb-...", which contains "sybase" -- so
-      // selecting Sybase as the target falsely reported "already deployed"
+      // confirmed live: a New Relic collector pod is named
+      // "newrelic-<database>-...", which contains the database's name -- so
+      // selecting that database as the target falsely reported "already deployed"
       // based on the MONITORING collector's pod name, not the database
       // itself. For every Kubernetes-family scope (everything except
       // docker), container.id is the real Kubernetes namespace (confirmed

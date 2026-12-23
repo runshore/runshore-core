@@ -323,7 +323,6 @@ app.post('/api/execute', async (req, res) => {
             POSTGRES: "postgres",
             MYSQL: "mysql",
             MONGODB: "mongodb",
-            SYBASE: "sybase",
         };
         const namespace = namespaceByDatabase[database];
 
@@ -580,7 +579,6 @@ app.post('/api/execute', async (req, res) => {
                             if (ns === "mysql") key = "MYSQL";
                             else if (ns === "postgres") key = "POSTGRESQL";
                             else if (ns === "mongodb") key = "MONGODB";
-                            else if (ns === "sybase") key = "SYBASE";
                             else if (name.includes("pmm")) key = "PMM";
 
                             // Phase alone hides crash loops (a CrashLoopBackOff pod is still
@@ -769,7 +767,7 @@ app.post('/api/execute', async (req, res) => {
                     break;
 
                 case "RECOVER":
-                    if (!["mysql", "postgres", "postgresql", "mongodb", "mongo", "sybase"].includes(String(platform).toLowerCase()) || !["kubernetes", "aws", "azure", "gcp"].includes(domainScope)) {
+                    if (!["mysql", "postgres", "postgresql", "mongodb", "mongo"].includes(String(platform).toLowerCase()) || !["kubernetes", "aws", "azure", "gcp"].includes(domainScope)) {
                         return res.status(200).json({
                             success: false,
                             output:
@@ -1355,7 +1353,7 @@ const LOCAL_CAPACITY_DEFAULTS = {
     tested_baseline: "one database and one monitoring tool at a time",
 };
 const LOCAL_KNOWN_NAMESPACES = {
-    postgres: "PostgreSQL", mysql: "MySQL", mongodb: "MongoDB", sybase: "Sybase",
+    postgres: "PostgreSQL", mysql: "MySQL", mongodb: "MongoDB",
     pmm: "PMM", newrelic: "New Relic", splunk: "Splunk",
 };
 function localCpuMilli(value) {
@@ -1523,9 +1521,8 @@ const WM_DBS = {
     postgres: { name: "PostgreSQL", ns: "postgres", tool: "pgbench", target: "platform-postgres-rw (always the current primary)" },
     mysql: { name: "MySQL", ns: "mysql", tool: "sysbench", target: "pxc-db-haproxy (routes to a healthy PXC node)" },
     mongodb: { name: "MongoDB", ns: "mongodb", tool: "YCSB", target: "the replica set (the driver follows the primary)" },
-    sybase: { name: "Sybase ASE", ns: "sybase", tool: "runner", target: "the single ASE instance" },
 };
-const WM_PROC = /pgbench|sysbench|ycsb|pyscmd|workload/i;
+const WM_PROC = /pgbench|sysbench|ycsb|workload/i;
 const WM_POD = /sysbench|ycsb|workload|runner/i;
 
 function wmMask(s) {
@@ -1613,7 +1610,7 @@ async function wmProcesses() {
         const p = l.trim().split(/\s+/);
         const full = p.slice(10).join(" ");
         const command = wmMask(full.length > 400 ? full.slice(0, 400) + " …" : full);
-        const db = Object.keys(WM_DBS).find((d) => command.includes(`/${d}/`) || (d === "postgres" && /pgbench/.test(command)) || (d === "mysql" && /sysbench/.test(command)) || (d === "mongodb" && /ycsb/i.test(command)) || (d === "sybase" && /pyscmd/.test(command))) || null;
+        const db = Object.keys(WM_DBS).find((d) => command.includes(`/${d}/`) || (d === "postgres" && /pgbench/.test(command)) || (d === "mysql" && /sysbench/.test(command)) || (d === "mongodb" && /ycsb/i.test(command))) || null;
         return { pid: Number(p[0]), ppid: Number(p[1]), elapsed: p[2], cpu: Number(p[3]), mem_mb: Math.round(Number(p[4]) / 1024), started: p.slice(5, 10).join(" "), command, db };
     });
 }
@@ -1662,7 +1659,7 @@ async function wmCollect(req) {
         const wpods = allPods.filter((p) => WM_POD.test(p.name) && (p.namespace === d.ns || p.name.includes(db)));
         const members = allPods.filter((p) => p.namespace === d.ns && !WM_POD.test(p.name) && !/backup|restore|pitr|job/i.test(p.name));
         let lines = [], written = null, samples = [];
-        if (db === "postgres" || db === "sybase") {
+        if (db === "postgres") {
             ({ lines, written } = wmTail(path.join(REPO_ROOT, `runtime/logs/platform/workload_platform_${db}_kubernetes.log`), 400));
             samples = lines.map((l) => wmSample(db, l, null)).filter(Boolean);
         } else if (wpods.length) {
@@ -1761,7 +1758,7 @@ async function wmCollectProcs(req, db) {
 
 app.get("/api/workloads/monitor/procs", async (req, res) => {
     const db = String(req.query.db || "");
-    if (!WM_DBS[db]) return res.status(400).json({ ok: false, error: "db must be postgres, mysql, mongodb or sybase" });
+    if (!WM_DBS[db]) return res.status(400).json({ ok: false, error: "db must be postgres, mysql or mongodb" });
     try {
         const key = `${req.query.scope || ""}|${db}`;
         const c = wmProcCache[key];
@@ -1780,7 +1777,7 @@ app.get("/api/workloads/monitor/procs", async (req, res) => {
 // (runtime/evidence/workload/...). Builds the data / asks for the AI assessment by running the
 // platform's own read-only scripts. Every input is checked against a fixed list or pattern.
 const WR_SCOPES = ["kubernetes", "aws", "azure", "gcp"];
-const WR_DBS = ["mysql", "postgres", "mongodb", "sybase"];
+const WR_DBS = ["mysql", "postgres", "mongodb"];
 const WR_RUN = /^\d{8}_\d{6}$/;
 const WR_IMG = /\.(png|jpe?g)$/i;
 
@@ -1914,7 +1911,7 @@ function dgMask(text) {
 
 function dgSave(scope, database, namespace, context, pods, text) {
     try {
-        const db = { POSTGRESQL: "postgres", POSTGRES: "postgres", MYSQL: "mysql", MONGODB: "mongodb", SYBASE: "sybase" }[String(database).toUpperCase()];
+        const db = { POSTGRESQL: "postgres", POSTGRES: "postgres", MYSQL: "mysql", MONGODB: "mongodb" }[String(database).toUpperCase()];
         if (!db || !/^[a-z]+$/.test(String(scope))) return null;
         const d = new Date(), p = (n) => String(n).padStart(2, "0");
         const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;

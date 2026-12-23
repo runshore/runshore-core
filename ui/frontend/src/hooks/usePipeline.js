@@ -288,8 +288,8 @@ export default function usePipeline({
           result.status === "running" && Date.now() - startedAt > NOTE_AFTER_MS
             ? withNote(
                 `[INFO] Still running after ${elapsedMinutes()} minutes -- still watching. ` +
-                  `Some first-time steps take longer (for example building the Sybase ` +
-                  `image from your SAP installer).`
+                  `Some first-time steps take longer (for example pulling large database ` +
+                  `images).`
               )
             : lastOutput,
       });

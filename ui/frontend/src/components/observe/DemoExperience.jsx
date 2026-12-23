@@ -16,13 +16,13 @@ const TOPICS = [
 const DBS = [
   { name: "orders-mysql", engine: "MySQL 8.4", platform: "Kubernetes", role: "Primary", size: "18.4 GB", status: "Healthy" },
   { name: "ledger-postgres", engine: "PostgreSQL 16", platform: "On-premises", role: "Primary", size: "42.7 GB", status: "Healthy" },
-  { name: "reporting-ase", engine: "SAP ASE 16.1", platform: "Virtual machine", role: "Primary", size: "96.2 GB", status: "Attention" },
+  { name: "catalog-mongodb", engine: "MongoDB 8.0", platform: "Virtual machine", role: "Primary", size: "96.2 GB", status: "Attention" },
 ];
 
 const EVENTS = [
   ["14:32:08", "BACKUP", "orders-mysql", "Full backup completed", "SUCCESS"],
   ["14:29:41", "MONITOR", "ledger-postgres", "Collector heartbeat received", "SUCCESS"],
-  ["14:27:16", "ASSESS", "reporting-ase", "Recovery evidence reviewed", "INFO"],
+  ["14:27:16", "ASSESS", "catalog-mongodb", "Recovery evidence reviewed", "INFO"],
   ["14:24:03", "WORKLOAD", "orders-mysql", "Sample transaction batch completed", "SUCCESS"],
   ["14:21:52", "DISCOVER", "ledger-postgres", "Schema inventory refreshed", "SUCCESS"],
 ];

@@ -2,7 +2,7 @@
 //
 // The client applications that run against the RunShore databases on the local
 // Kubernetes scope (minikube): WordPress -> MySQL, IDURAR -> MongoDB,
-// Django -> PostgreSQL, Customer Orders (Spring Boot) -> SAP ASE.
+// Django -> PostgreSQL.
 //
 // Status: GET /api/v1/client-apps every 5 s while the tab is open (ports and
 // workload PID files only; no script runs). Actions: POST
@@ -23,9 +23,9 @@ const SANS = "var(--font-sans)";
 const MONO = '"SF Mono","JetBrains Mono","Fira Code","Cascadia Code",Consolas,Menlo,monospace';
 const C = { text: "#EBEEF1", muted: "#A4AAB3", faint: "#767E89", border: "#313742", row: "#1C222C", code: "#171A21", link: "#7DB3E8", ok: "#34D399", bad: "#F87171", warn: "#F59E0B" };
 // Same database colours as TIMINGS.
-const DB_COLOR = { MySQL: "#D95926", PostgreSQL: "#3987E5", MongoDB: "#199E70", "SAP ASE": "#C98500" };
+const DB_COLOR = { MySQL: "#D95926", PostgreSQL: "#3987E5", MongoDB: "#199E70" };
 // Namespaces of the RunShore databases (shared/env/*.env).
-const DB_NS = { MySQL: "mysql", PostgreSQL: "postgres", MongoDB: "mongodb", "SAP ASE": "sybase" };
+const DB_NS = { MySQL: "mysql", PostgreSQL: "postgres", MongoDB: "mongodb" };
 const STATUS_LABEL = { running: "Running", success: "Success", error: "Failed", skipped: "Skipped" };
 const ACTION_LABEL = { start: "Start", stop: "Stop", "workload-start": "Start workload", "workload-stop": "Stop workload" };
 const POLL_MS = 5000;

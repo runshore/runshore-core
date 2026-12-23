@@ -74,7 +74,7 @@ ul.f { margin: 0; padding-left: 18px; } ul.f li { margin: 2px 0; }
 const qs = new URLSearchParams(location.search);
 const scope = (qs.get("scope") || "kubernetes").toLowerCase();
 document.getElementById("k8s").href = "/kubernetes-monitor?scope=" + encodeURIComponent(scope);
-const ORDER = ["postgres", "mysql", "mongodb", "sybase"];
+const ORDER = ["postgres", "mysql", "mongodb"];
 let data = null, tab = qs.get("db") || localGet("wm-tab") || "postgres", paused = false, find = "";
 let procs = null, procsAll = localGet("wm-procs-all") === "1";   // dbplat-workload-procs
 let lastGood = {}, procsFailedAt = null, lastHtml = "";           // dbplat-workload-procs-steady
@@ -148,7 +148,7 @@ function render() {
     <div class="card"><div class="k">Throughput now</div><div class="v">${num(ls && ls[1])}</div><div class="s">${d.tool === "YCSB" ? "operations/s" : "transactions/s"}</div></div>
     <div class="card"><div class="k">Latency now</div><div class="v">${ls && ls[2] != null ? num(ls[2], 1) + " ms" : "-"}</div><div class="s">${tab === "mysql" ? "95th percentile" : "average"}</div></div>
     <div class="card"><div class="k">Errors</div><div class="v ${ls && ls[3] ? "bad" : ""}">${ls && ls[3] != null ? num(ls[3], 1) : "-"}</div><div class="s">${tab === "postgres" ? "failed transactions" : "per second"}</div></div>
-    <div class="card"><div class="k">Primary</div><div class="v" style="font-size:14px;white-space:normal;word-break:break-all" title="${esc(d.cluster.primary || "")}">${esc(d.cluster.primary || (tab === "sybase" ? "single instance" : "-"))}</div><div class="s">${d.cluster.primarySince ? "since " + when(d.cluster.primarySince) : esc(d.cluster.notDeployed ? "not deployed on this scope" : d.cluster.kind || "")}</div></div>
+    <div class="card"><div class="k">Primary</div><div class="v" style="font-size:14px;white-space:normal;word-break:break-all" title="${esc(d.cluster.primary || "")}">${esc(d.cluster.primary || "-")}</div><div class="s">${d.cluster.primarySince ? "since " + when(d.cluster.primarySince) : esc(d.cluster.notDeployed ? "not deployed on this scope" : d.cluster.kind || "")}</div></div>
     <div class="card"><div class="k">Replication lag</div><div class="v ${maxLag > 5 ? "warn" : ""}">${maxLag == null ? "-" : num(maxLag, 2) + " s"}</div><div class="s">${repl.length ? repl.length + " replica(s) streaming" : tab === "postgres" ? "no replicas reported" : "see members below"}</div></div>
     <div class="card"><div class="k">Reconnects</div><div class="v ${d.reconnects.length ? "warn" : ""}">${d.reconnects.length}</div><div class="s">${d.pods.reduce((a, p) => a + p.restarts, 0)} pod restart(s)</div></div>
   </div>
@@ -176,7 +176,7 @@ function render() {
       ${d.connections ? `<tr><td class="muted">Connections</td><td>${d.connections.map((c) => `${esc(c.application)} · ${esc(c.database)} · ${esc(c.state || "-")}: <b>${num(c.count)}</b>`).join("<br>")}</td></tr>` : ""}
     </tbody></table></div></section>
     <section><h2>Workload pods</h2><div class="body">
-      ${table([["Pod", (p) => `<span class="mono">${esc(p.name)}</span>`], ["Status", (p) => `<span class="${p.phase === "Running" ? "ok" : "warn"}">${esc(p.phase)}</span> ${esc(p.ready)}`], ["Restarts", (p) => num(p.restarts), "n"], ["CPU", (p) => esc(p.cpu || "-"), "n"], ["Memory", (p) => esc(p.mem || "-"), "n"], ["Started", (p) => when(p.started).slice(11)]], d.pods, tab === "postgres" || tab === "sybase" ? `${d.tool} runs from this machine (see Processes), not in its own pod.` : "No workload pod (the workload is not running).")}
+      ${table([["Pod", (p) => `<span class="mono">${esc(p.name)}</span>`], ["Status", (p) => `<span class="${p.phase === "Running" ? "ok" : "warn"}">${esc(p.phase)}</span> ${esc(p.ready)}`], ["Restarts", (p) => num(p.restarts), "n"], ["CPU", (p) => esc(p.cpu || "-"), "n"], ["Memory", (p) => esc(p.mem || "-"), "n"], ["Started", (p) => when(p.started).slice(11)]], d.pods, tab === "postgres" ? `${d.tool} runs from this machine (see Processes), not in its own pod.` : "No workload pod (the workload is not running).")}
     </div></section>
   </div>
 

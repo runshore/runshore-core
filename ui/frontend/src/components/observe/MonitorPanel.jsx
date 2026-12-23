@@ -154,7 +154,7 @@ export default function MonitorPanel({ styles }) {
   };
   const svc = encodeURIComponent(selected);
   // PMM's instance summary dashboard for this database's engine.
-  // runshore-dash-map: one entry per engine PMM supports; an engine without one (SAP ASE) shows no PMM buttons.
+  // runshore-dash-map: one entry per engine PMM supports; an engine without one shows no PMM buttons.
   const dash = { mysql: { uid: "mysql-instance-summary", label: "MySQL" }, postgresql: { uid: "postgresql-instance-summary", label: "PostgreSQL" },
     mongodb: { uid: "mongodb-instance-summary", label: "MongoDB" } }[db?.engine] || null;
   const cust = encodeURIComponent(db?.customer || "");
@@ -357,7 +357,7 @@ export default function MonitorPanel({ styles }) {
       <div style={{ ...card, fontSize: "11px", color: "#A4AAB3", lineHeight: 1.6 }}>
         {selected === "__all__"
           ? "The overview checks every database in the selected operating context. Select Details to inspect an individual database and open its supported dashboards."
-          : `Open buttons, one per registered tool: PMM at https://127.0.0.1:18443 (RunShore starts the port forward), New Relic (its entities named ${dbAddress}), Splunk at ${splunkBase} (a search for this database in ${splunkIndex}). Every tool separates databases by labels: owner=${db?.owner === "runshore" ? "demo" : db?.owner || "customer"}, customer=${db?.customer || "-"}, database=${selected}.${db?.engine === "sybase" ? " PMM does not support SAP ASE." : ""}`
+          : `Open buttons, one per registered tool: PMM at https://127.0.0.1:18443 (RunShore starts the port forward), New Relic (its entities named ${dbAddress}), Splunk at ${splunkBase} (a search for this database in ${splunkIndex}). Every tool separates databases by labels: owner=${db?.owner === "runshore" ? "demo" : db?.owner || "customer"}, customer=${db?.customer || "-"}, database=${selected}.`
         }
       </div>
     </div>

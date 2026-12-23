@@ -44,15 +44,14 @@ const ENGINES = [
   { id: "mysql", label: "MySQL", port: 3306, short: "mysql" },
   { id: "postgresql", label: "PostgreSQL", port: 5432, short: "pg" },
   { id: "mongodb", label: "MongoDB", port: 27017, short: "mongo" },
-  { id: "sybase", label: "Sybase ASE", port: 5000, short: "ase" },
 ];
 
 // Use the existing registration matrix: PMM supports MySQL, PostgreSQL and
-// MongoDB; New Relic and Splunk also support SAP ASE.
+// MongoDB; New Relic and Splunk support the same three.
 const DEMO_COLLECTORS = OBS_TOOLS; // one list for every workspace (runshore-registration-v1)
 const isDemoRow = (db) => Boolean(db?.deployed)
   || String(db?.context || "").toUpperCase() === "DEMO"
-  || (String(db?.owner || "").toLowerCase() === "runshore" && /^demo-(mysql|postgresql|mongodb|sybase)$/.test(String(db?.name || "")));
+  || (String(db?.owner || "").toLowerCase() === "runshore" && /^demo-(mysql|postgresql|mongodb)$/.test(String(db?.name || "")));
 
 // Saved RunShore DEMO MySQL/PostgreSQL records use the existing OBSERVE
 // customer_db.sh registration path (the proven MySQL template). Synthetic
@@ -934,9 +933,7 @@ export default function CustomerDatabasesPanel({ workspace = "customer", styles,
                 <label style={label}>Application URL (optional: the customer's app, opened from App next to Info)<input style={styles?.formSelect} value={form.appUrl || ""} onChange={update("appUrl")} autoComplete="off" placeholder="for example http://192.0.2.10:8080" /></label>
               </div>
               <div style={{ padding: "0 12px 14px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>
-                {form.direction === "pull" && form.engine === "sybase"
-                  ? "RunShore tests the login from this machine (FreeTDS tsql), checks the login has mon_role only (no sa_role, sso_role or oper_role), and reads whether monitoring and SSL are on in ASE. Sybase ASE is monitored by New Relic and Splunk; PMM does not support it."
-                  : form.direction === "pull"
+                {form.direction === "pull"
                   ? `RunShore tests the connection from inside its cluster over TLS (a database without TLS is refused), checks the account cannot change data and reads what it holds. Test uses no observability tool: register it with PMM, New Relic or Splunk from the Observability column only if you want them (PMM keeps query examples off, so real values are not kept).${form.engine === "postgresql" ? " The account needs LOGIN and pg_monitor only." : form.engine === "mongodb" ? " The account needs Percona's monitoring roles only: pmmMonitor, read on local, clusterMonitor (and directShardOperations on 8.0+)." : form.engine === "mysql" ? " The account needs SELECT, PROCESS, REPLICATION CLIENT and RELOAD only." : ""}`
                   : "RunShore creates a customer agent pack. The customer runs one command on the database host; the agent connects out to RunShore over HTTPS. Their database port is never opened."}
               </div>

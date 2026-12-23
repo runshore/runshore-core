@@ -483,7 +483,6 @@ export default function App() {
     isDatabaseActionBlocked,
     obsActionBlocked,
     isObservabilityActionBlocked,
-    sybaseSplunkKubernetesUnsupported,
   } = useActionGuards({
     pipelineStatus,
     workloadStatus,
@@ -1491,7 +1490,7 @@ useEffect(() => {
         styles={styles}
         adminCredentialsOpen={adminCredentialsOpen}
         domainScope={domainScope}
-        selectedDB={appMode === 'observe' ? 'NONE' : selectedDB /* runshore-admin-credentials: Customer has every engine, so every credential (Sybase's New Relic account ID too) */}
+        selectedDB={appMode === 'observe' ? 'NONE' : selectedDB /* runshore-admin-credentials: Customer has every engine, so every credential */}
       />
               )}
             </div>
@@ -1590,9 +1589,6 @@ useEffect(() => {
                     registrationStatus={registrationStatus}
                     obsActionBlocked={obsActionBlocked}
                     isObservabilityActionBlocked={isObservabilityActionBlocked}
-                    sybaseSplunkKubernetesUnsupported={
-                    sybaseSplunkKubernetesUnsupported
-                    }
                     domainScope={domainScope}
                     handleObservabilityExecution={handleObservabilityExecution}
                     />

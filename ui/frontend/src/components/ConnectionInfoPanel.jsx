@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PROXY_ORIGIN, onRunShoreHost } from "../services/hosts"; // dbplat-same-host-api, runshore-web-host-v1
+import { onRunShoreHost } from "../services/hosts"; // dbplat-same-host-api, runshore-web-host-v1
 
 function Status({ deployed, status }) {
   const ready = status === "READY" || status === "RUNNING";
@@ -455,31 +455,6 @@ function ObservabilityBlock({
           status={info.status}
         />
       </div>
-        {/* RUNSHORE_SYBASE_WORKLOAD_MONITOR_LINK: internal read-only monitor; independent of New Relic telemetry. */}
-        {platform === "newrelic" && (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "12px",
-              padding: "4px 0",
-              fontSize: "10px",
-            }}
-          >
-            <span style={{ color: "#A4AAB3" }}>RunShore Workload Monitor (Sybase)</span>
-            <a
-              href={`${PROXY_ORIGIN}/workload-monitor?scope=kubernetes&db=sybase`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open RunShore's internal, read-only workload monitor focused on Sybase ASE"
-              style={{ color: "#38BDF8", textAlign: "right" }}
-            >
-              Open
-            </a>
-          </div>
-        )}
-
       {!info.deployed ? (
         <div
           style={{
@@ -756,7 +731,6 @@ export default function ConnectionInfoPanel({
     postgres: "",
     mysql: "",
     mongodb: "",
-    sybase: "",
     pmm: "",
   });
 
@@ -765,7 +739,6 @@ export default function ConnectionInfoPanel({
     postgres: false,
     mysql: false,
     mongodb: false,
-    sybase: false,
     pmm: false,
   });
 

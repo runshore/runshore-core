@@ -19,7 +19,7 @@ const TESTS = [
   ["FAILOVER", "Failover"],
   ["REPLICATION", "Replication"],
 ];
-const DB_NAMES = { postgres: "PostgreSQL", mysql: "MySQL", mongodb: "MongoDB", sybase: "Sybase" };
+const DB_NAMES = { postgres: "PostgreSQL", mysql: "MySQL", mongodb: "MongoDB" };
 const SCOPE_NAMES = { kubernetes: "Kubernetes", docker: "Docker", aws: "AWS", azure: "Azure", gcp: "GCP", vm: "VM" };
 const WINDOWS = [["30d", "Last 30 days"], ["all", "All time"]];
 
@@ -36,7 +36,7 @@ const C = {
 };
 
 // One colour per database, the same in every chart (validated: colour-blind safe on the slate panel).
-const DB_COLOR = { postgres: "#3987E5", mysql: "#D95926", mongodb: "#199E70", sybase: "#C98500" };
+const DB_COLOR = { postgres: "#3987E5", mysql: "#D95926", mongodb: "#199E70" };
 
 function formatSeconds(value) {
   const s = Math.max(0, Math.round(Number(value) || 0));

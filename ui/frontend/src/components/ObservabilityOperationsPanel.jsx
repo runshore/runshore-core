@@ -76,7 +76,6 @@ export default function ObservabilityOperationsPanel({
   styles,
   selectedTool,
   isObservabilityActionBlocked,
-  sybaseSplunkKubernetesUnsupported,
   handleObservabilityExecution,
   pipelineStatus,
   selectedToolDeployed = false,
@@ -212,13 +211,9 @@ export default function ObservabilityOperationsPanel({
                   }}
                 >
                   {controlsFor(group).map((control) => {
-                    const unsupportedRegistration =
-                      sybaseSplunkKubernetesUnsupported &&
-                      (control.action === "REGISTER" || control.action === "UNREGISTER");
                     const disabled =
                       !control.action ||
-                      isObservabilityActionBlocked(control.action) ||
-                      unsupportedRegistration;
+                      isObservabilityActionBlocked(control.action);
                     const active =
                       Boolean(control.action) &&
                       activeOperation === String(control.action).toUpperCase();

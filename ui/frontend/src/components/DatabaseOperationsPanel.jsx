@@ -5,7 +5,7 @@ import { useState } from "react";
 import usePlatform from "../hooks/usePlatform";
 import { inProgressLabel } from "./operationProgress"; // dbplat-in-progress-label
 import { useDeployFailed, deployStateText } from "./deployOutcome"; // runshore-deploy-state-v1
-import { databaseRunsOn, LOCAL_ONLY_NOTE } from "../hooks/scopeSupport"; // dbplat-sybase-local-only
+import { databaseRunsOn, LOCAL_ONLY_NOTE } from "../hooks/scopeSupport"; // dbplat-scope-support
 import DiagnosticsFindModal from "./DiagnosticsFindModal";
 import { getDatabaseWorkloadStatus } from "../context/platformReducer";
 
@@ -17,7 +17,6 @@ const DATABASE_OPTIONS = [
   "POSTGRESQL",
   "MONGODB",
   "MYSQL",
-  "SYBASE",
 ];
 
 const OPERATION_GROUPS = [

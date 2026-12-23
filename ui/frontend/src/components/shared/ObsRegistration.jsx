@@ -37,7 +37,7 @@ const btnStop = { ...btn, background: "#383C40", borderColor: "#C66A6A", color: 
 
 // runshore-reg-apps-v1: the look of DEMO's Apps panel (ClientAppsTab.jsx): same colours, status dots and buttons.
 const AC = { text: "#EBEEF1", muted: "#A4AAB3", faint: "#767E89", border: "#313742", row: "#1C222C", ok: "#34D399", warn: "#F59E0B" };
-const ENGINE_CHIP = { mysql: ["MySQL", "#D95926"], postgresql: ["PostgreSQL", "#3987E5"], mongodb: ["MongoDB", "#199E70"], sybase: ["SAP ASE", "#C98500"] };
+const ENGINE_CHIP = { mysql: ["MySQL", "#D95926"], postgresql: ["PostgreSQL", "#3987E5"], mongodb: ["MongoDB", "#199E70"] };
 function Dot({ on }) {
   return <span aria-hidden="true" style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", marginRight: 6, background: on ? AC.ok : "#4A515C" }} />;
 }

@@ -23,7 +23,7 @@ const API_BASE = `${PROXY_ORIGIN}/api`;
  * {
  *   platforms: [
  *     {
- *       platform: "sybase",
+ *       platform: "postgres",
  *       docker: {
  *         status: "NOT_RUN"
  *       },

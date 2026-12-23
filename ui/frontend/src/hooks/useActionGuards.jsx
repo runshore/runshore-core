@@ -1,4 +1,4 @@
-import { databaseRunsOn } from "./scopeSupport"; // dbplat-sybase-local-only
+import { databaseRunsOn } from "./scopeSupport"; // dbplat-scope-support
 
 export default function useActionGuards({
   pipelineStatus,
@@ -69,7 +69,7 @@ export default function useActionGuards({
     (
       requestedAction === "RECOVER" &&
       (
-        !["MYSQL", "POSTGRESQL", "MONGODB", "SYBASE"].includes(selectedDB) ||
+        !["MYSQL", "POSTGRESQL", "MONGODB"].includes(selectedDB) ||
         !["kubernetes", "aws", "azure", "gcp"].includes(domainScope)
       )
     ) ||

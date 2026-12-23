@@ -1,8 +1,7 @@
 const DATABASE_KEYS = [
     "POSTGRESQL",
     "MONGODB",
-    "MYSQL",
-    "SYBASE"
+    "MYSQL"
 ];
 
 const createWorkloadByDatabase = () =>

@@ -199,7 +199,7 @@ export async function setScope(provider) {
  *
  * @param {Object} params
  * @param {string} params.type      "DATABASE" | "OBSERVABILITY" | "REGISTRATION"
- * @param {string} params.target    e.g. "sybase", "postgres", "pmm"
+ * @param {string} params.target    e.g. "mysql", "postgres", "pmm"
  * @param {string} params.database  selected database id (read by the
  *                                  gateway for REGISTRATION actions)
  * @param {string} params.action    e.g. "DEPLOY", "ASSESSMENT", "REGISTER"

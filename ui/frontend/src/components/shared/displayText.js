@@ -3,11 +3,11 @@
 // Product names keep their own spelling; everything else is sentence case (one capital, then lowercase),
 // with known acronyms kept in capitals.
 const NAMES = {
-  POSTGRESQL: "PostgreSQL", MYSQL: "MySQL", MONGODB: "MongoDB", SYBASE: "Sybase ASE",
+  POSTGRESQL: "PostgreSQL", MYSQL: "MySQL", MONGODB: "MongoDB",
   PMM: "PMM", NEWRELIC: "New Relic", SPLUNK: "Splunk",
   NONE: "None", TRUE: "Yes", FALSE: "No",
 };
-const ACRONYMS = ["db", "pmm", "aws", "gcp", "ase", "sql", "api", "pitr", "id", "ok"];
+const ACRONYMS = ["db", "pmm", "aws", "gcp", "sql", "api", "pitr", "id", "ok"];
 
 export function displayName(value) {
   const raw = String(value ?? "");

@@ -11,7 +11,7 @@ import ScoreboardTimings from "./ScoreboardTimings"; // dbplat-scoreboard-timing
 import useCollapsed from "./shared/useCollapsed"; // runshore-collapse-panels
 import { CollapseButton } from "./shared/CollapsibleSection"; // runshore-collapse-end (was missing: Demo crashed)
 import useResourceStats from "../hooks/useResourceStats";
-import { databaseRunsOn, LOCAL_ONLY_NOTE, ON_REQUEST_LABEL } from "../hooks/scopeSupport"; // dbplat-sybase-local-only
+import { databaseRunsOn, LOCAL_ONLY_NOTE, ON_REQUEST_LABEL } from "../hooks/scopeSupport"; // dbplat-scope-support
 
 const TABS = [
   "ACTIVITY",
@@ -231,8 +231,6 @@ function formatPlatformName(platform) {
     case "mongodb":
       return "MongoDB";
 
-    case "sybase":
-      return "Sybase";
     default:
       return platform;
   }

@@ -6,7 +6,6 @@ export const ENGINE_VERSIONS = {
   mysql: { label: "MySQL", versions: ["5.7", "8.0", "8.4"], dump: "mysqldump .sql or .sql.gz" },
   postgresql: { label: "PostgreSQL", versions: ["13", "14", "15", "16", "17"], dump: "pg_dump .sql or custom-format .dump" },
   mongodb: { label: "MongoDB", versions: ["6.0", "7.0", "8.0"], dump: "mongodump --archive (.archive or .gz)" },
-  sybase: { label: "Sybase ASE", versions: ["16.1"], dump: "dump database file (.dmp)" },
 };
 
 // compareVersions("8.0", "5.7") > 0. Missing parts count as 0.
