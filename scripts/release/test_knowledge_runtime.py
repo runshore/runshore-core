@@ -18,7 +18,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DOC_SOURCE = "docs/troubleshooting/2026-10-09/06-validate-exit-85-strict-mode.md"
+DOC_SOURCE = "docs/troubleshooting/2026-10-09/07-deploy-identity-check.md"
 SCRIPT_SOURCE = "support/free_docker_space.sh"
 TEST_API_KEY = "test-key-only-for-local-fake-provider"
 
@@ -39,7 +39,7 @@ class FakeAnthropic(BaseHTTPRequestHandler):
         if type(self).request_count % 2 == 1:
             user_message = next(m for m in request["messages"] if m["role"] == "user")
             question = str(user_message["content"])
-            query = "exit status 85 strict mode validate" if "exit status 85" in question else "docker builder prune"
+            query = "DBPLAT_ALLOW_IDENTITY_MISMATCH one-run override" if "identity mismatch" in question else "podman image prune"
             response = {
                 "id": "msg_fake_tool",
                 "type": "message",
@@ -62,7 +62,7 @@ class FakeAnthropic(BaseHTTPRequestHandler):
             source = DOC_SOURCE if len(type(self).evidence_checks) == 0 else SCRIPT_SOURCE
             result = next((item for item in results if item.get("file") == source), {})
             has_reference = result.get("line_start", 0) > 0 and result.get("line_end", 0) >= result.get("line_start", 0)
-            has_content = "exit status 85" in result.get("text", "").lower() if source == DOC_SOURCE else "docker builder prune" in result.get("text", "").lower()
+            has_content = "dbplat_allow_identity_mismatch" in result.get("text", "").lower() if source == DOC_SOURCE else "podman image prune" in result.get("text", "").lower()
             type(self).evidence_checks.append({"reference": has_reference, "content": has_content})
             response = {
                 "id": "msg_fake_answer",
@@ -163,8 +163,8 @@ def main() -> int:
         proc = subprocess.Popen([str(binary)], cwd=app, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             wait_for_server(proc, backend_port)
-            doc_response = post_question(backend_port, "Why does Kubernetes validation report exit status 85 in strict mode?")
-            script_response = post_question(backend_port, "My local Docker deployment is running out of disk space.")
+            doc_response = post_question(backend_port, "How do I override the deploy identity mismatch stop for one run?")
+            script_response = post_question(backend_port, "My local Podman image store is running out of disk space.")
         finally:
             proc.terminate()
             try:
