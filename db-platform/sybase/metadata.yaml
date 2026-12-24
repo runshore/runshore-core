@@ -1,5 +1,0 @@
-id: sybase
-type: database
-name: SAP ASE
-supported_targets:
-  - docker

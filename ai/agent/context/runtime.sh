@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
-for d in postgres mysql mongodb sybase; do
+for d in postgres mysql mongodb; do
   f="$REPO_ROOT/db-platform/$d/runtime/state.env"
   if [[ -f "$f" ]]; then
     printf 'runtime.%s.state_file=true\n' "$d"

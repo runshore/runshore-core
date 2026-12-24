@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
-for d in postgres mysql mongodb sybase; do
+for d in postgres mysql mongodb; do
   dir="$REPO_ROOT/db-platform/$d/runtime/evidence"
   if [[ -d "$dir" ]]; then
     count=$(find "$dir" -type f | wc -l | tr -d ' ')
