@@ -53,8 +53,8 @@ artifacts:
   logical_failure: logical_failure.sql
   validation: validation.sql
   cleanup: cleanup.sql
- id: customer-order-assessment
-name: Customer Order Assessment
+id: customer-order-assessment
+title: Customer Order Assessment
 
 sql:
   schema: schema.sql
