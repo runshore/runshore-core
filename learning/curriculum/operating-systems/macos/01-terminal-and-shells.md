@@ -99,7 +99,7 @@ Both apps run the same shell, so every command in this lesson works in either. i
 
 ## In RunShore
 
-Almost all of RunShore's scripts start with `#!/usr/bin/env bash` (look at the first line of `db-platform/sybase/deploy/kubernetes/deploy.sh`), so they run under Bash whatever your interactive shell is. You can type commands in zsh and still run RunShore's Bash scripts with `bash script.sh`.
+Almost all of RunShore's scripts start with `#!/usr/bin/env bash` (look at the first line of `db-platform/mysql/deploy/kubernetes/deploy.sh`), so they run under Bash whatever your interactive shell is. You can type commands in zsh and still run RunShore's Bash scripts with `bash script.sh`.
 
 ## Quiz
 

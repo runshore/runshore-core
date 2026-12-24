@@ -8,11 +8,6 @@ OUTPUT_FILE="${3:?output sql required}"
 
 case "${PLATFORM}" in
 
-  sybase)
-    CURRENT_TIMESTAMP_EXPR="getdate()"
-    TERMINATOR="go"
-    ;;
-
   postgres)
     CURRENT_TIMESTAMP_EXPR="current_timestamp"
     TERMINATOR=";"

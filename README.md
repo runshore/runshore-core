@@ -2,11 +2,11 @@
 
 > **RunShore 2** (version 2.0.0-dev): Customer Integration and the DEMO / LIVE design. RunShore 1 (the Platform) continues in its own repository.
 
-**The AI-assisted Database Assessment Platform.** One UI to **deploy, monitor, assess and tear down** production-style database clusters across local and cloud environments: MySQL, PostgreSQL, MongoDB and SAP ASE (Sybase), on local K3s/containerd and cloud Kubernetes (AWS, Azure and GCP). It also explains what it is doing: Ask AI answers from live platform state, and LEARN teaches the technology underneath.
+**The AI-assisted Database Assessment Platform.** One UI to **deploy, monitor, assess and tear down** production-style database clusters across local and cloud environments: MySQL, PostgreSQL and MongoDB, on local K3s/containerd and cloud Kubernetes (AWS, Azure and GCP). It also explains what it is doing: Ask AI answers from live platform state, and LEARN teaches the technology underneath.
 
 | | |
 |---|---|
-| **Databases** | MySQL (Percona XtraDB Cluster), PostgreSQL (CloudNativePG), MongoDB (Percona Server for MongoDB), SAP ASE / Sybase |
+| **Databases** | MySQL (Percona XtraDB Cluster), PostgreSQL (CloudNativePG), MongoDB (Percona Server for MongoDB) |
 | **Environments** | Local Kubernetes (K3s/containerd) · AWS EKS · Azure AKS · Google GKE |
 | **Observability** | PMM · New Relic · Splunk |
 | **Stack** | React + Vite · Node.js · Go (Gin) · Bash · Terraform · Helm · Kubernetes operators |
@@ -55,7 +55,7 @@ flowchart LR
     T --> EKS[AWS EKS]
     T --> AKS[Azure AKS]
     T --> GKE[Google GKE]
-    S --> O[Operators: PXC · CNPG · PSMDB<br/>+ SAP ASE]
+    S --> O[Operators: PXC · CNPG · PSMDB]
     S --> M[PMM · New Relic · Splunk]
 ```
 
@@ -70,7 +70,7 @@ flowchart LR
 | Scripts behind a Go API, not logic in the UI | Operations stay testable and runnable without the UI; the UI stays thin |
 | Destroy ends in a verification gate | "terraform destroy succeeded" is not proof; orphaned load balancers and disks cost money |
 | Pause operators instead of stopping containers | An abrupt stop of a Galera cluster is a full-cluster crash; an ordered pause is not |
-| One rule for all clouds, one rule for all databases | A change to one environment or database is applied to all, with exemptions written down (e.g. PMM does not support SAP ASE) |
+| One rule for all clouds, one rule for all databases | A change to one environment or database is applied to all, with exemptions written down (e.g. Sybase and SQL Server are kept on their own branches, not in main) |
 | Backend bound to localhost, strict CORS | The API can deploy and destroy infrastructure; nothing else on the network or in the browser may call it |
 | AI is read-only and must cite its source | An assistant that guesses about live infrastructure is worse than none |
 | Lessons cite the owner's documentation; marking notes stay on the server | A tutor that invents sources teaches the wrong thing; a browser that holds the answers is not a test |
@@ -152,8 +152,6 @@ and the LEARN tutor need your own Anthropic API key, entered under ADMIN.
 
 Every database is deployed with a monitoring tool (PMM, New Relic or Splunk);
 setup will not continue without one. MySQL is always deployed with PMM.
-Sybase needs the SAP ASE image (`sybase-ase-installed`), which is not included:
-see `docs/sybase-image.md` for where to get the SAP installer and how to build it.
 
 Full client setup guide (accounts, every setting, cloud quotas, costs):
 **docs/CLIENT_SETUP.md**
@@ -181,9 +179,7 @@ Full client setup guide (accounts, every setting, cloud quotas, costs):
 - **Credential files.** Some scripts still read credentials from their own environment files. These are being consolidated into the ADMIN store, which the backend will pass to each script it runs.
 - **LEARN** has lessons for the Operating systems area only; the other six areas are listed as planned.
 - **AI provider.** Ask AI uses the Anthropic API only. A second provider is planned.
-- **SAP ASE.** The sa password is kept off the host command line, but `isql` inside the container still receives it as an argument.
 - **The Splunk licence upload** applies to Kubernetes deployments. Docker Splunk runs on the trial licence.
-- **PMM** does not support SAP ASE.
 - **Legacy Docker RESTART** automates Docker Desktop on macOS only; Docker is not installed by the customer setup.
 
 ## Roadmap
@@ -203,7 +199,6 @@ Full client setup guide (accounts, every setting, cloud quotas, costs):
 | `docs/architecture/platform-architecture.md` | How the parts fit together |
 | `docs/runbooks/` | Disaster recovery and platform rebuild |
 | `docs/troubleshooting.md` | Known failures and their fixes |
-| `docs/sybase-image.md` | Building the SAP ASE image |
 | `docs/CHANGELOG.md` | Every release |
 | `learning/README.md` | Writing LEARN lessons |
 

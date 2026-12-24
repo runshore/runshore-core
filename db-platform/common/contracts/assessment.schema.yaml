@@ -9,7 +9,6 @@ required:
   - success_criteria
 
 supported_platforms:
-  - sybase
   - mysql
   - postgres
   - mongodb

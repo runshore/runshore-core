@@ -6,7 +6,7 @@ import (
 )
 
 func TestSelectionRules(t *testing.T) {
-	dbs := newWizardState().databases  // mysql, postgres, mongodb, sybase
+	dbs := newWizardState().databases  // mysql, postgres, mongodb
 	tools := toolChoices("kubernetes") // pmm, newrelic, splunk
 	if selectionProblem(stepDatabases, dbs, tools) == "" {
 		t.Error("no database selected must be refused")

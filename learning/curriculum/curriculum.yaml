@@ -166,13 +166,6 @@ areas:
           title: MongoDB Manual
           owner: MongoDB Inc.
           url: https://www.mongodb.com/docs/manual/
-      - id: sybase
-        title: SAP ASE (Sybase)
-        summary: Devices, databases, isql and transaction-log backups.
-        official:
-          title: Managing SAP ASE from the Command Line (16.0 SP04)
-          owner: SAP
-          url: https://help.sap.com/doc/5c55f04829f24c058f2b44135a373a00/16.0.4.2/en-US/Managing_SAP_ASE_from_the_Command_Line.pdf
 
   - id: observability
     title: Observability

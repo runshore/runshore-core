@@ -87,7 +87,7 @@ if [[ -f "$config" && -r "$config" ]]; then echo "readable file"; fi
 if [[ "$env" == "prod" ]]; then echo "careful"; fi
 if (( count > 10 )); then echo "more than ten"; fi
 
-for db in mysql postgres mongodb sybase; do
+for db in mysql postgres mongodb; do
   echo "checking $db"
 done
 ```

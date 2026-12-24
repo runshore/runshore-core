@@ -4,7 +4,6 @@ Purpose:
   Common assessment definitions shared across all database platforms.
 
 Consumers:
-  Sybase
   PostgreSQL
   MySQL
   MongoDB

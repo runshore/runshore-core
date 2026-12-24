@@ -29,7 +29,7 @@ func (f *fakePlatform) server(t *testing.T) *httptest.Server {
 	reg := []credItem{
 		{Key: "NEW_RELIC_LICENSE_KEY", Label: "New Relic License Key", Help: "one.newrelic.com -> API keys", Secret: true, Tools: []string{"newrelic"}},
 		{Key: "PMM_SERVER_TOKEN", Label: "PMM Server Token", Help: "PMM -> Service accounts", Secret: true, Databases: []string{"mysql", "postgres", "mongodb"}, Tools: []string{"pmm"}},
-		{Key: "NEW_RELIC_INSERT_KEY", Label: "New Relic Insert Key", Help: "API keys", Secret: true, Databases: []string{"sybase"}, Tools: []string{"newrelic"}},
+		{Key: "NEW_RELIC_INSERT_KEY", Label: "New Relic Insert Key", Help: "API keys", Secret: true, Databases: []string{"mongodb"}, Tools: []string{"newrelic"}},
 		{Key: "GCP_PROJECT", Label: "GCP Project ID", Help: "project picker", Secret: false},
 		{Key: "SPLUNK_ADMIN_PASSWORD", Label: "Splunk Admin Password", Help: "choose one", Secret: true, Tools: []string{"splunk"}},
 	}
@@ -152,7 +152,7 @@ func TestWizardShowsOnlyCredentialsForTheSelection(t *testing.T) {
 			t.Errorf("credentials screen should show %q:\n%s", want, v)
 		}
 	}
-	for _, not := range []string{"Insert Key", "Splunk"} { // Sybase-only, Splunk not chosen
+	for _, not := range []string{"Insert Key", "Splunk"} { // MongoDB-only, Splunk not chosen
 		if strings.Contains(v, not) {
 			t.Errorf("%q must not show for MySQL + PMM + New Relic", not)
 		}

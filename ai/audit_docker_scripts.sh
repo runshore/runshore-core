@@ -52,7 +52,7 @@ check() {
 }
 
 echo "=== Database platforms (docker) ==="
-for db in postgres mysql mongodb sybase; do
+for db in postgres mysql mongodb; do
     for f in deploy.sh destroy.sh validate.sh runtime.env; do
         check "$SRC_REPO/database-platforms/$db/bootstrap/docker/$f" \
               "db-platform/$db/deploy/docker/$f"

@@ -50,7 +50,6 @@ under the provider's own terms, and you pay any charges.
 | Splunk | You accept the Splunk General Terms yourself (ADMIN, "Splunk terms accepted"); RunShore never accepts them for you. Splunk Free allows 500 MB a day; otherwise use your own licence or Splunk's trial. |
 | New Relic | Your own account and keys, under New Relic's terms. |
 | Anthropic (Ask AI) | Your own API key, under Anthropic's terms. Optional. |
-| SAP Adaptive Server Enterprise (Sybase) | Your own licensed SAP installer. RunShore never ships or downloads SAP software. |
 
 ## Trademarks
 
@@ -60,7 +59,7 @@ Kubernetes is a registered trademark of the Linux Foundation. Terraform is a tra
 HashiCorp, Inc. Splunk is a trademark of Splunk LLC. New Relic is a trademark of New Relic, Inc.
 Percona is a trademark of Percona LLC. PostgreSQL is a trademark of the PostgreSQL Community
 Association of Canada. MySQL is a trademark of Oracle Corporation. MongoDB is a trademark of
-MongoDB, Inc. SAP and Sybase are trademarks of SAP SE. Docker is a trademark of Docker, Inc.
+MongoDB, Inc. Docker is a trademark of Docker, Inc.
 Anthropic and Claude are trademarks of Anthropic, PBC. Other names are trademarks of their
 owners.
 

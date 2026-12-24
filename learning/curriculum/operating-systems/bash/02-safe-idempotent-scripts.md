@@ -109,7 +109,7 @@ Use the tool's documented way to read a credential: standard input or a file onl
 
 ## In RunShore
 
-RunShore's Sybase scripts read the sa password from one place (`db-platform/sybase/common/ase_image_password.sh` and `ase_login.sh`) and pass it into the container on standard input, never as an argument on the host's command line. (Inside the container `isql` still receives it with `-P`, a known remaining item.) Several scripts also use the portable `sed_inplace` helper covered in "BSD versus GNU tools". Suggestion: apply the back-up, test and restore pattern above whenever you change RunShore's own files.
+Several RunShore scripts use the portable `sed_inplace` helper covered in "BSD versus GNU tools". Suggestion: apply the back-up, test and restore pattern above whenever you change RunShore's own files.
 
 ## Quiz
 

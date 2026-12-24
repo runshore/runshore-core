@@ -181,7 +181,7 @@ Actual requirements depend on the database engines, replicas, observability comp
 - Ensure systemd is running.
 - Have network access to the official operating-system, Go, Node.js, Kubernetes, Helm, and container registries/package sources required by the chosen deployment.
 - The standard installer profile installs the RunShore source runtime (Go and Node.js), K3s/containerd, `kubectl`, Helm, and platform utilities including Python 3, `jq`, Git, `curl`, and `lsof`, plus Terraform and the AWS, Azure and GCP CLIs.
-- Database clients and SAP ASE/Podman tooling are optional profiles or feature-specific prerequisites; install only those required by your selected deployment.
+- Database clients and Podman tooling are optional profiles or feature-specific prerequisites; install only those required by your selected deployment.
 - Docker and Minikube are not installed by the containerd-edition customer installer.
 
 ### Installation and validation
@@ -369,7 +369,7 @@ Capture the exact command and error for your RunShore administrator. Never send 
 - [ ] Obtain the matching installation instructions and published checksum/signature information where available.
 - [ ] Confirm network access to required package registries, container registries, and other release-specific endpoints.
 - [ ] Confirm host CPU, memory, disk, and virtualisation capacity for the selected databases and workloads.
-- [ ] Decide which optional database clients, observability components, and SAP ASE capabilities are required.
+- [ ] Decide which optional database clients, observability components are required.
 
 ### macOS with Lima
 
@@ -420,7 +420,7 @@ The RunShore supplier should provide these release-specific details; customers s
 - Sizing guidance for the selected databases and workloads.
 - Required network destinations, ports, proxy settings, and package/container registry access.
 - Installation, backup, restore, upgrade, and support instructions.
-- Which optional database clients, observability agents, and SAP ASE capabilities are included in the installation profile.
+- Which optional database clients and observability agents are included in the installation profile.
 
 ---
 
@@ -432,7 +432,6 @@ The RunShore supplier should provide these release-specific details; customers s
 - Grant repository access to named users or approved automation identities; do not share one employee's GitHub login with a team.
 - Keep customer configuration, secrets, database dumps, and backups out of public repositories.
 - Report unexpected SSH host-key changes to your IT/security team before proceeding.
-- SAP ASE installation media is customer-supplied licensed software. Customers must obtain it from SAP using their own entitlement. RunShore does not bundle or redistribute SAP installation media.
 
 ---
 
