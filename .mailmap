@@ -1,0 +1,6 @@
+# Show one author name in git log and git shortlog. Does not rewrite history.
+# Format: Proper Name <proper email> Commit Name <commit email>
+Linus Baptiste <linick@runshore.co.uk> RunShore <linick@runshore.co.uk>
+Linus Baptiste <linick@runshore.co.uk> linusdigi <linussbap@gmail.com>
+Linus Baptiste <linick@runshore.co.uk> linussbap <linussbap@gmail.com>
+Linus Baptiste <linick@runshore.co.uk> Linus Baptiste <linusbap@gmail.com>
