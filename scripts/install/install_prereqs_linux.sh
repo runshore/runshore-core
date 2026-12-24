@@ -30,6 +30,7 @@ source "${SCRIPT_DIR}/versions.env"
 GO_VERSION="${GO_VERSION:-${RUNSHORE_GO_VERSION}}"
 NODE_VERSION="${NODE_VERSION:-${RUNSHORE_NODE_VERSION}}"
 MONGOSH_VERSION="${MONGOSH_VERSION:-${RUNSHORE_MONGOSH_VERSION}}"
+HELM_VERSION="${HELM_VERSION:-${RUNSHORE_HELM_VERSION}}"
 # MongoDB Database Tools are released independently from mongosh / MongoDB Server.
 MONGODB_TOOLS_VERSION="${MONGODB_TOOLS_VERSION:-100.20.1}"
 K3S_CHANNEL="${K3S_CHANNEL:-${RUNSHORE_K3S_CHANNEL}}"
@@ -228,9 +229,21 @@ EOF_SC
 }
 # the standard upstream kubectl -- not a link to k3s
 kubectl_ok() { have kubectl || return 1; [[ "$(readlink -f "$(command -v kubectl)")" != */k3s ]]; }
+# Pinned Helm release (RUNSHORE_HELM_VERSION in versions.env), checked against the SHA-256 Helm publishes
+# before anything is installed. Replaces piping the get-helm-3 script from the moving main branch into bash.
 i_helm() {
-    apt_base
-    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | ${SUDO} env HELM_INSTALL_DIR=/usr/local/bin bash
+    apt_base; dl_begin
+    local v="${HELM_VERSION}" f want
+    [[ "${v}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "[FAIL] unexpected Helm version '${v}'" >&2; dl_end; return 1; }
+    f="helm-v${v}-linux-${GOA}.tar.gz"
+    dl_get "https://get.helm.sh/${f}.sha256sum" "${DL_DIR}/sum" \
+        && want="$(dl_hash_in_list "${DL_DIR}/sum" "${f}" 2>/dev/null || dl_hash_only "${DL_DIR}/sum")" && [[ -n "${want}" ]] \
+        || { echo "[FAIL] could not get the published SHA-256 for ${f}" >&2; dl_end; return 1; }
+    dl_get "https://get.helm.sh/${f}" "${DL_DIR}/${f}" && dl_verify "${DL_DIR}/${f}" "${want}" && gzip -t "${DL_DIR}/${f}" \
+        || { dl_end; return 1; }
+    tar -xzf "${DL_DIR}/${f}" -C "${DL_DIR}" "linux-${GOA}/helm" || { dl_end; return 1; }
+    ${SUDO} install -m 0755 "${DL_DIR}/linux-${GOA}/helm" /usr/local/bin/helm; local rc=$?
+    dl_end; return ${rc}
 }
 i_terraform() {
     local code="${VERSION_CODENAME}"
