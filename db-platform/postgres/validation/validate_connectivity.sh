@@ -5,7 +5,7 @@ kubectl run pg-client \
 -- bash
 
 
-PGPASSWORD='nr_password' psql \
+PGPASSWORD="${PGPASSWORD:?set PGPASSWORD first}" psql \
 "host=my-db-pg-primary.postgres.svc.cluster.local \
 port=5432 \
 user=newrelic \
