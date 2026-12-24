@@ -28,3 +28,4 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
         echo "FAIL: Google Cloud CLI not installed"
     fi
 
+}
