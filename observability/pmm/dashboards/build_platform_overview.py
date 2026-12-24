@@ -7,8 +7,7 @@
   row 3: throughput over time per database (shows the workload spike)
   row 4: CPU and memory (PMM sees nodes, not databases, on Kubernetes)
 Queries are reused from build_workload_dashboards.py (one source); provision.sh
-picks the first candidate PMM has. PMM does not monitor Sybase ASE, so its ops
-tiles say so; Sybase test results still show (they are platform data).
+picks the first candidate PMM has.
 
 Run:  python3 observability/pmm/dashboards/build_platform_overview.py
 Writes dbplat-platform-overview.json next to this file.
@@ -17,8 +16,8 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_workload_dashboards import DBS as WL, CPU_BY, MEM_BY, DS
 
-ORDER = ("postgres", "mysql", "mongodb", "sybase")
-TITLES = {"postgres": "PostgreSQL", "mysql": "MySQL", "mongodb": "MongoDB", "sybase": "Sybase ASE"}
+ORDER = ("postgres", "mysql", "mongodb")
+TITLES = {"postgres": "PostgreSQL", "mysql": "MySQL", "mongodb": "MongoDB"}
 PASSFAIL = [{"type": "value", "options": {"1": {"text": "PASS", "color": "green"}, "0": {"text": "FAIL", "color": "red"}}}]
 ALL_NODES = 'node_name=~".*"'
 
@@ -40,32 +39,24 @@ def plain(cands, legend=""):
     return out
 
 
-def note(pid, title, x, y, w, h, text):
-    return {"id": pid, "type": "text", "title": title, "gridPos": {"x": x, "y": y, "w": w, "h": h},
-            "options": {"mode": "markdown", "content": text}}
-
-
 def panels():
     P, pid = [], 1
     for i, db in enumerate(ORDER):
-        x, t = 6 * i, TITLES[db]
+        x, t = 8 * i, TITLES[db]
         if db in WL:
             ops = unnode(WL[db]["ops"])
             P.append({"id": pid, "type": "stat", "title": t + " - ops/sec now", "datasource": DS,
-                      "gridPos": {"x": x, "y": 0, "w": 6, "h": 4},
+                      "gridPos": {"x": x, "y": 0, "w": 8, "h": 4},
                       "fieldConfig": {"defaults": {"unit": "ops", "decimals": 0}, "overrides": []},
                       "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value", "graphMode": "area"},
                       "targets": plain(ops, "ops/sec")})
             P.append({"id": pid + 1, "type": "timeseries", "title": t + " - throughput (ops/sec)", "datasource": DS,
-                      "gridPos": {"x": x, "y": 8, "w": 6, "h": 7},
+                      "gridPos": {"x": x, "y": 8, "w": 8, "h": 7},
                       "fieldConfig": {"defaults": {"unit": "ops", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 10}}, "overrides": []},
                       "options": {"legend": {"displayMode": "hidden", "placement": "bottom"}, "tooltip": {"mode": "single"}},
                       "targets": plain(ops, "ops/sec")})
-        else:
-            P.append(note(pid, t + " - ops/sec now", x, 0, 6, 4, "**Not monitored by PMM.** Sybase ASE is in New Relic and Splunk."))
-            P.append(note(pid + 1, t + " - throughput (ops/sec)", x, 8, 6, 7, "**Not monitored by PMM.** Sybase ASE is in New Relic and Splunk."))
         P.append({"id": pid + 2, "type": "stat", "title": t + " - last test result", "datasource": DS,
-                  "gridPos": {"x": x, "y": 4, "w": 6, "h": 4},
+                  "gridPos": {"x": x, "y": 4, "w": 8, "h": 4},
                   "fieldConfig": {"defaults": {"mappings": PASSFAIL, "noValue": "no runs yet"}, "overrides": []},
                   "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background", "graphMode": "none", "textMode": "value_and_name"},
                   "targets": [{"expr": 'last_over_time(dbplat_test_run_result{database="%s"}[30d])' % db, "refId": "A",

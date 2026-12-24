@@ -10,7 +10,6 @@ PMM reads the database exporters, so "ops/sec" is what the database did
 (queries / transactions / operations), not the workload's own report.
 Each query lists candidates; provision.sh keeps the first one whose metrics
 PMM really has and shows a short note when none exists (e.g. latency).
-PMM does not monitor Sybase ASE, so there is no Sybase dashboard here.
 
 Run:  python3 observability/pmm/dashboards/build_workload_dashboards.py
 Writes dbplat-workload-<db>.json next to this file.

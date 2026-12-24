@@ -112,7 +112,6 @@ for uid, title in rows:
     kind = "assessment" if uid.startswith("dbplat-assessment-") else ""   # dbplat-assessment-dashboards
     db = next((uid[len(p):] for p in ("dbplat-workload-", "dbplat-assessment-") if uid.startswith(p)), "*")
     out.append({"database": db, "kind": kind, "title": title, "path": "/graph/d/" + uid})
-out.append({"database": "sybase", "title": "", "note": "PMM does not monitor Sybase ASE (Splunk and New Relic do)"})
 json.dump({"tool": "pmm", "dashboards": out}, open(sys.argv[2], "w"), indent=1)
 PY
 echo "[OK] Dashboard links for CONNECTION INFO: ${STATE#${ROOT_DIR}/}"

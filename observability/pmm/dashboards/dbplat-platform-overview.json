@@ -26,7 +26,7 @@
    "gridPos": {
     "x": 0,
     "y": 0,
-    "w": 6,
+    "w": 8,
     "h": 4
    },
    "fieldConfig": {
@@ -68,7 +68,7 @@
    "gridPos": {
     "x": 0,
     "y": 8,
-    "w": 6,
+    "w": 8,
     "h": 7
    },
    "fieldConfig": {
@@ -114,7 +114,7 @@
    "gridPos": {
     "x": 0,
     "y": 4,
-    "w": 6,
+    "w": 8,
     "h": 4
    },
    "fieldConfig": {
@@ -171,9 +171,9 @@
     "uid": "${DS_METRICS}"
    },
    "gridPos": {
-    "x": 6,
+    "x": 8,
     "y": 0,
-    "w": 6,
+    "w": 8,
     "h": 4
    },
    "fieldConfig": {
@@ -213,9 +213,9 @@
     "uid": "${DS_METRICS}"
    },
    "gridPos": {
-    "x": 6,
+    "x": 8,
     "y": 8,
-    "w": 6,
+    "w": 8,
     "h": 7
    },
    "fieldConfig": {
@@ -259,9 +259,9 @@
     "uid": "${DS_METRICS}"
    },
    "gridPos": {
-    "x": 6,
+    "x": 8,
     "y": 4,
-    "w": 6,
+    "w": 8,
     "h": 4
    },
    "fieldConfig": {
@@ -318,9 +318,9 @@
     "uid": "${DS_METRICS}"
    },
    "gridPos": {
-    "x": 12,
+    "x": 16,
     "y": 0,
-    "w": 6,
+    "w": 8,
     "h": 4
    },
    "fieldConfig": {
@@ -369,9 +369,9 @@
     "uid": "${DS_METRICS}"
    },
    "gridPos": {
-    "x": 12,
+    "x": 16,
     "y": 8,
-    "w": 6,
+    "w": 8,
     "h": 7
    },
    "fieldConfig": {
@@ -424,9 +424,9 @@
     "uid": "${DS_METRICS}"
    },
    "gridPos": {
-    "x": 12,
+    "x": 16,
     "y": 4,
-    "w": 6,
+    "w": 8,
     "h": 4
    },
    "fieldConfig": {
@@ -476,95 +476,6 @@
   },
   {
    "id": 10,
-   "type": "text",
-   "title": "Sybase ASE - ops/sec now",
-   "gridPos": {
-    "x": 18,
-    "y": 0,
-    "w": 6,
-    "h": 4
-   },
-   "options": {
-    "mode": "markdown",
-    "content": "**Not monitored by PMM.** Sybase ASE is in New Relic and Splunk."
-   }
-  },
-  {
-   "id": 11,
-   "type": "text",
-   "title": "Sybase ASE - throughput (ops/sec)",
-   "gridPos": {
-    "x": 18,
-    "y": 8,
-    "w": 6,
-    "h": 7
-   },
-   "options": {
-    "mode": "markdown",
-    "content": "**Not monitored by PMM.** Sybase ASE is in New Relic and Splunk."
-   }
-  },
-  {
-   "id": 12,
-   "type": "stat",
-   "title": "Sybase ASE - last test result",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${DS_METRICS}"
-   },
-   "gridPos": {
-    "x": 18,
-    "y": 4,
-    "w": 6,
-    "h": 4
-   },
-   "fieldConfig": {
-    "defaults": {
-     "mappings": [
-      {
-       "type": "value",
-       "options": {
-        "1": {
-         "text": "PASS",
-         "color": "green"
-        },
-        "0": {
-         "text": "FAIL",
-         "color": "red"
-        }
-       }
-      }
-     ],
-     "noValue": "no runs yet"
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "colorMode": "background",
-    "graphMode": "none",
-    "textMode": "value_and_name"
-   },
-   "targets": [
-    {
-     "expr": "last_over_time(dbplat_test_run_result{database=\"sybase\"}[30d])",
-     "refId": "A",
-     "datasource": {
-      "type": "prometheus",
-      "uid": "${DS_METRICS}"
-     },
-     "legendFormat": "{{test}}",
-     "instant": true,
-     "range": false
-    }
-   ]
-  },
-  {
-   "id": 13,
    "type": "timeseries",
    "title": "CPU by node (cores)",
    "description": "PMM sees whole nodes on Kubernetes, not single databases.",
@@ -608,7 +519,7 @@
    ]
   },
   {
-   "id": 14,
+   "id": 11,
    "type": "timeseries",
    "title": "Memory by node (MiB)",
    "description": "PMM sees whole nodes on Kubernetes, not single databases.",

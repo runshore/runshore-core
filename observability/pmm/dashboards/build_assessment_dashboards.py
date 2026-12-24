@@ -7,7 +7,6 @@ metrics store, one sample per test check:
   dbplat_test_result{database,scope,test,check,check_id,version,run_id}  every check, 1 = PASS, 0 = FAIL
   dbplat_test_run_result{database,scope,test}            each run's verdict (one series per test)
   dbplat_test_run_duration_seconds{database,scope,test}  each run's duration
-PMM does not monitor Sybase, but test results are platform data: Sybase gets one too.
 Scope picker (All, Docker, Kubernetes, AWS, Azure, GCP) filters every panel (dbplat-assessment-scope).
 
 Run:  python3 observability/pmm/dashboards/build_assessment_dashboards.py
@@ -16,7 +15,7 @@ Writes dbplat-assessment-<db>.json next to this file.
 import json, os
 
 SCOPES = [("docker", "Docker"), ("kubernetes", "Kubernetes"), ("aws", "AWS"), ("azure", "Azure"), ("gcp", "GCP")]
-TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB", "sybase": "Sybase ASE"}
+TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB"}
 DS = {"type": "prometheus", "uid": "${DS_METRICS}"}
 W = "[$__range]"
 PASSFAIL = [{"type": "value", "options": {"1": {"text": "PASS", "color": "green"}, "0": {"text": "FAIL", "color": "red"}}}]
