@@ -13,7 +13,7 @@ Writes dbplat-assessment-<db>.json next to this file.
 import json, os
 
 SCOPES = [("docker", "Docker"), ("kubernetes", "Kubernetes"), ("aws", "AWS"), ("azure", "Azure"), ("gcp", "GCP")]
-TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB", "sybase": "Sybase ASE"}
+TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB"}
 
 
 def w(title, viz, col, row, width, height, nrql):

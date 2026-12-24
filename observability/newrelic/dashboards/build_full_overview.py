@@ -16,19 +16,17 @@ import json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 PG = "FROM PostgresqlDatabaseSample"
 MY = "FROM MysqlSample"
-SY = "FROM SYBASE WHERE queryName = "   # dbplat-sybase-dashboards: + the nri-db query name, e.g. SY + "'monState'"
-DBNS = "namespaceName IN ('mysql','postgres','mongodb','sybase')"
+DBNS = "namespaceName IN ('mysql','postgres','mongodb')"
 UP = {"pg": "SELECT count(*) FROM PostgresqlDatabaseSample SINCE 1 day ago",
       "my": "SELECT count(*) FROM MysqlSample SINCE 1 day ago",
       "k8s": "SELECT count(*) FROM K8sContainerSample SINCE 1 day ago",
-      "sy": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
       "mg": "SELECT count(*) FROM Metric WHERE metricName = 'mongodb_up' SINCE 1 day ago"}
-LABEL = {"pg": "PostgreSQL", "my": "MySQL", "k8s": "Kubernetes", "sy": "Sybase ASE", "mg": "MongoDB"}
+LABEL = {"pg": "PostgreSQL", "my": "MySQL", "k8s": "Kubernetes", "mg": "MongoDB"}
 
 
 def probe_of(q):
     """Same SELECT, no TIMESERIES/FACET/LIMIT, over a day: has numbers only if the fields exist."""
-    q = re.sub(r" TIMESERIES( \d+ (second|minute|hour|day)s?)?\b", "", q)   # dbplat-sybase-buckets: and its bucket
+    q = re.sub(r" TIMESERIES( \d+ (second|minute|hour|day)s?)?\b", "", q)
     q = re.sub(r" FACET [^S]+?(?= SINCE| LIMIT|$)", "", q)
     q = re.sub(r" LIMIT \d+", "", q)
     return re.sub(r" SINCE .*$", "", q) + " SINCE 1 day ago"
@@ -73,33 +71,6 @@ my = [
     w("k8s", "CPU by MySQL pod (cores)", "line", "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName TIMESERIES SINCE 1 hour ago", 1, 10, 6),
     w("k8s", "Memory by MySQL pod (MiB)", "line", "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'mysql' FACET podName TIMESERIES SINCE 1 hour ago", 7, 10, 6),
 ]
-# dbplat-sybase-dashboards: Sybase ASE in the same detail. nri-db sends each MDA table row as a
-# SYBASE event (lowercase column names; queryName = the table). Counters are running totals since
-# ASE started, so rates use derivative() and "in the last 15 minutes" uses max - min.
-ST, DC = SY + "'monState'", SY + "'monDataCache'"
-# dbplat-sybase-buckets: 5-minute buckets (nri-db samples about once a minute)
-sy = [
-    w("sy", "Transactions/s (15 min)", "billboard", f"SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' {ST} SINCE 15 minutes ago", 1, 1, 3),
-    w("sy", "Connections", "billboard", f"SELECT latest(connections) AS 'Connections' {ST} SINCE 5 minutes ago", 4, 1, 3),
-    w("sy", "Data cache hit (%)", "billboard", f"SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' {DC} SINCE 15 minutes ago", 7, 1, 3),
-    w("sy", "Deadlocks and lock waits (15 min)", "billboard", f"SELECT max(numdeadlocks) - min(numdeadlocks) AS 'Deadlocks', max(lockwaits) - min(lockwaits) AS 'Lock waits' {ST} SINCE 15 minutes ago", 10, 1, 3),
-    w("sy", "Transactions and rollbacks (/s)", "line", f"SELECT derivative(transactions, 1 second) AS 'Transactions/s', derivative(rollbacks, 1 second) AS 'Rollbacks/s' {ST} TIMESERIES 5 minutes SINCE 3 hours ago", 1, 4, 6),
-    w("sy", "Statements by type (/s)", "area", f"SELECT derivative(selects, 1 second) AS 'SELECT', derivative(inserts, 1 second) AS 'INSERT', derivative(updates, 1 second) AS 'UPDATE', derivative(deletes, 1 second) AS 'DELETE' {ST} TIMESERIES 5 minutes SINCE 3 hours ago", 7, 4, 6),
-    w("sy", "Data cache: searches vs disk reads (/s)", "line", f"SELECT derivative(cachesearches, 1 second) AS 'Searches', derivative(physicalreads, 1 second) AS 'Disk reads' {DC} TIMESERIES 5 minutes SINCE 3 hours ago", 1, 7, 6),
-    w("sy", "Data cache hit (%) over time", "line", f"SELECT 100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second) AS 'Cache hit %' {DC} TIMESERIES 5 minutes SINCE 3 hours ago", 7, 7, 6),
-    w("sy", "Locks held by type (per sample)", "line", f"SELECT count(*) {SY}'monLocks' FACET locktype TIMESERIES 5 minutes SINCE 3 hours ago", 1, 10, 6),
-    w("sy", "Blocked sessions", "line", f"SELECT uniqueCount(spid) AS 'Blocked sessions' {SY}'monLocks' AND blockedby > 0 TIMESERIES 5 minutes SINCE 3 hours ago", 7, 10, 6,
-      probe="SELECT count(*) FROM SYBASE WHERE queryName = 'monLocks' SINCE 1 day ago"),
-    w("sy", "Top sessions by CPU (last 5 min)", "table", f"SELECT latest(cputime) AS 'CPU ms', latest(waittime) AS 'Wait ms', latest(logicalreads) AS 'Logical reads', latest(physicalreads) AS 'Physical reads' {SY}'monProcessActivity' FACET spid SINCE 5 minutes ago LIMIT 10", 1, 13, 6),
-    w("sy", "Most read tables (last 5 min)", "table", f"SELECT max(logicalreads) AS 'Logical reads', max(physicalreads) AS 'Physical reads' {SY}'monProcessObject' FACET dbname, objectname SINCE 5 minutes ago LIMIT 10", 7, 13, 6),
-    w("sy", "Network (KiB/s)", "line", f"SELECT derivative(bytessent, 1 second) / 1024 AS 'Sent', derivative(bytesreceived, 1 second) / 1024 AS 'Received' {SY}'monNetworkIO' TIMESERIES 5 minutes SINCE 3 hours ago", 1, 16, 6),
-    w("sy", "Engine threads busy (%)", "line", f"SELECT 100 * derivative(busyticks, 1 minute) / derivative(totalticks, 1 minute) AS 'Busy %' {SY}'monThread' FACET threadid TIMESERIES 5 minutes SINCE 3 hours ago", 7, 16, 6),
-    w("sy", "Statement cache hit (%)", "line", f"SELECT 100 * derivative(hitcount, 1 minute) / derivative(numsearches, 1 minute) AS 'Hit %', latest(numstatements) AS 'Cached statements' {SY}'monStatementCache' TIMESERIES 5 minutes SINCE 3 hours ago", 1, 19, 6),
-    w("sy", "tempdb activity (/s)", "line", f"SELECT derivative(logicalreads, 1 second) AS 'Logical reads', derivative(pageswritten, 1 second) AS 'Pages written' {SY}'monTempdbActivity' FACET dbname TIMESERIES 5 minutes SINCE 3 hours ago", 7, 19, 6),
-    w("sy", "Time per server operation (ms/s)", "line", f"SELECT derivative(executiontime, 1 second) {SY}'monSysExecutionTime' FACET operationname TIMESERIES 5 minutes SINCE 3 hours ago", 1, 22, 12),
-    w("k8s", "CPU by Sybase pod (cores)", "line", "SELECT sum(cpuUsedCores) FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName TIMESERIES 5 minutes SINCE 3 hours ago", 1, 25, 6),
-    w("k8s", "Memory by Sybase pod (MiB)", "line", "SELECT sum(memoryWorkingSetBytes)/1048576 FROM K8sContainerSample WHERE namespaceName = 'sybase' FACET podName TIMESERIES 5 minutes SINCE 3 hours ago", 7, 25, 6),
-]
 # dbplat-more-dashboards: MongoDB in the same detail, on the metric names New Relic really receives
 # from the MongoDB exporter (Metric, mongodb_*; exported to reference/ on 14 Nov). The exporter reads
 # the PRIMARY (rs_state 1); its counters are running totals, so rates use derivative() per series.
@@ -134,9 +105,9 @@ k8s = [
     w("k8s", "Node memory (GiB)", "line", "SELECT average(memoryWorkingSetBytes)/1073741824 AS 'Used', average(allocatableMemoryBytes)/1073741824 AS 'Allocatable' FROM K8sNodeSample TIMESERIES SINCE 1 hour ago", 7, 7, 6),
 ]
 spec = {"name": "Database platform - full overview", "database": "*", "label": "all databases", "up": "",
-        "description": "PostgreSQL, MySQL, MongoDB, Sybase ASE and Kubernetes in detail (dbplat-nr-full-overview, dbplat-sybase-dashboards, dbplat-more-dashboards). Built by observability/newrelic/dashboards/build_full_overview.py.",
+        "description": "PostgreSQL, MySQL, MongoDB and Kubernetes in detail (dbplat-nr-full-overview, dbplat-more-dashboards). Built by observability/newrelic/dashboards/build_full_overview.py.",
         "pages": [{"name": "Overview", "widgets": overview}, {"name": "PostgreSQL", "widgets": pg},
-                  {"name": "MySQL", "widgets": my}, {"name": "MongoDB", "widgets": mg}, {"name": "Sybase ASE", "widgets": sy}, {"name": "Kubernetes", "widgets": k8s}]}
+                  {"name": "MySQL", "widgets": my}, {"name": "MongoDB", "widgets": mg}, {"name": "Kubernetes", "widgets": k8s}]}
 
 if __name__ == "__main__":
     for p in spec["pages"]:      # sanity: inside 12 columns, no overlaps, balanced quotes

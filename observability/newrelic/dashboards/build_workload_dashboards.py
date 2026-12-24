@@ -7,7 +7,7 @@ Splunk and PMM:
   row 2: throughput, latency, reads vs writes
   row 3: CPU by pod, memory by pod, connections over time
 New Relic gets what the database integrations report (nri-mysql, nri-postgresql,
-the MongoDB exporter, nri-db for Sybase) and the container agent.
+the MongoDB exporter) and the container agent.
 Every widget lists candidate queries; install_dashboards.py keeps the first
 one that runs and has data, and shows a short note when none does (often
 latency). Before a database is registered the first candidate is kept.
@@ -17,15 +17,15 @@ Writes dbplat-workload-<db>.json and dbplat-overview.json next to this file.
 """
 import json, os
 
-NS = {"mysql": "mysql", "postgres": "postgres", "mongodb": "mongodb", "sybase": "sybase"}
-DOCKER = {"mysql": "mysql-assessment", "postgres": "postgres-assessment", "mongodb": "mongodb-assessment", "sybase": "sybase-assessment"}
+NS = {"mysql": "mysql", "postgres": "postgres", "mongodb": "mongodb"}
+DOCKER = {"mysql": "mysql-assessment", "postgres": "postgres-assessment", "mongodb": "mongodb-assessment"}
 
 
 class C:
     """One candidate: columns {alias: aggregate} from src [where], summed over facet."""
     def __init__(self, cols, src, where="", facet="", bucket="1 minute"):
         self.cols, self.src, self.where, self.facet = cols, src, where, facet
-        self.bucket = bucket   # dbplat-sybase-buckets: TIMESERIES bucket (Sybase: 5 minutes)
+        self.bucket = bucket   # TIMESERIES bucket
 
     def _w(self):
         return (" WHERE " + self.where) if self.where else ""
@@ -75,7 +75,7 @@ def spec(db):
                        "writes": "average(`db.rowsInsertedPerSecond`) + average(`db.rowsUpdatedPerSecond`) + average(`db.rowsDeletedPerSecond`)"}, S, "", F),
                     C({"reads": "average(`db.rowsReturnedPerSecond`)",
                        "writes": "average(`db.rowsInsertedPerSecond`) + average(`db.rowsUpdatedPerSecond`) + average(`db.rowsDeletedPerSecond`)"}, S, "", F)]}
-    elif db == "mongodb":
+    else:  # mongodb
         # dbplat-mongo-primary: the exporter reads the PRIMARY (--no-mongodb.direct-connect) and New Relic
         # stores its counters as running totals (gauges). So: derivative() per series, primary only
         # (rs_state 1), then summed. getmore/command left out (replication and heartbeats, not the app).
@@ -92,34 +92,14 @@ def spec(db):
                       C({"connections": "average(mongodb_ss_connections)"}, S, "conn_type = 'current'")],
              "rw": [C({"reads": "filter(" + OPS + ", WHERE legacy_op_type = 'query')",
                        "writes": "filter(" + OPS + ", WHERE legacy_op_type IN ('insert', 'update', 'delete'))"}, S, OPW, "legacy_op_type")]}
-    else:  # sybase (nri-db: one SYBASE event per row of each MDA query; queryName says which)
-        # dbplat-sybase-dashboards (14 Nov): names checked against New Relic -- nri-db sends them in
-        # lowercase (transactions, not Transactions), and every query shares the SYBASE event type,
-        # so each chart picks its query's rows. monState counters are running totals: derivative().
-        S, MS = "SYBASE", "queryName = 'monState'"
-        # dbplat-sybase-buckets: nri-db samples about once a minute and derivative() needs two samples
-        # in a bucket, so Sybase rate charts use 5-minute buckets (1-minute buckets stayed empty).
-        B = "5 minutes"
-        m = {"up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
-             "ops": [C({"ops_per_sec": "derivative(transactions, 1 second)"}, S, MS, bucket=B)],
-             "lat": [],
-             "err": [C({"errors_per_sec": "derivative(numdeadlocks, 1 second) + derivative(rollbacks, 1 second)"}, S, MS, bucket=B),
-                     C({"errors_per_sec": "derivative(numdeadlocks, 1 second)"}, S, MS, bucket=B)],
-             "conn": [C({"connections": "latest(connections)"}, S, MS, bucket=B)],
-             "rw": [C({"reads": "derivative(selects, 1 second)",
-                       "writes": "derivative(inserts, 1 second) + derivative(updates, 1 second) + derivative(deletes, 1 second)"}, S, MS, bucket=B),
-                    C({"reads": "derivative(logicalreads, 1 second)", "writes": "derivative(physicalwrites, 1 second)"}, S, MS, bucket=B)]}
     # dbplat-more-panels (14 Nov): cache hit % and slow queries for every database, on the names each
     # integration really sends; an empty list = not collected by New Relic for that database (a note).
     hit = {"mysql": [C({"cache_hit_pct": "100 - 100 * average(`db.innodb.bufferPoolReadsPerSecond`) / average(`db.innodb.bufferPoolReadRequestsPerSecond`)"}, "MysqlSample")],
            "postgres": [C({"cache_hit_pct": "100 * average(`db.bufferHitsPerSecond`) / (average(`db.bufferHitsPerSecond`) + average(`db.readsPerSecond`))"}, "PostgresqlDatabaseSample")],
-           "mongodb": [],   # the MongoDB exporter sends no cache hit/miss counters
-           "sybase": [C({"cache_hit_pct": "100 - 100 * derivative(physicalreads, 1 second) / derivative(cachesearches, 1 second)"},
-                        "SYBASE", "queryName = 'monDataCache'", bucket="5 minutes")]}
+           "mongodb": []}   # the MongoDB exporter sends no cache hit/miss counters
     slow = {"mysql": [C({"slow_per_sec": "average(`query.slowQueriesPerSecond`)"}, "MysqlSample", "", "entityName")],
             "postgres": [],  # dbplat-mysql-extended: PostgresSlowQueries not received (checked 14 Nov) -> not collected
-            "mongodb": [],   # the MongoDB exporter sends no per-query data
-            "sybase": []}    # step B: monCachedStatement
+            "mongodb": []}   # the MongoDB exporter sends no per-query data
     m["hit"], m["slow"] = hit[db], slow[db]
     k8s = "namespaceName = '%s'" % NS[db]
     dock = "name LIKE '%s%%'" % DOCKER[db]
@@ -132,7 +112,7 @@ def spec(db):
                     C({"mib": "average(memoryUsageBytes) / 1048576"}, "ContainerSample", dock, "name")]
     return m
 
-TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB", "sybase": "Sybase ASE"}
+TITLES = {"mysql": "MySQL", "postgres": "PostgreSQL", "mongodb": "MongoDB"}
 
 def w(title, viz, col, row, width, height, candidates):
     return {"title": title, "viz": viz, "column": col, "row": row, "width": width, "height": height,
@@ -168,15 +148,15 @@ def workload(db):
 
 def overview():
     W, col = [], 1
-    for db in ("mysql", "postgres", "mongodb", "sybase"):
-        b = w(TITLES[db] + " ops/sec now", "viz.billboard", col, 1, 3, 3, cands(spec(db)["ops"], False))
+    for db in ("mysql", "postgres", "mongodb"):
+        b = w(TITLES[db] + " ops/sec now", "viz.billboard", col, 1, 4, 3, cands(spec(db)["ops"], False))
         b["up"], b["label"] = spec(db)["up"], TITLES[db]   # judged by that database's own data
         W.append(b)
-        col += 3
+        col += 4
     cpu = C({"cores": "average(cpuUsedCores)"}, "K8sContainerSample",
-            "namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase')", "namespaceName, podName, containerName")
+            "namespaceName IN ('mysql', 'postgres', 'mongodb')", "namespaceName, podName, containerName")
     mem = C({"gib": "average(memoryWorkingSetBytes) / 1073741824"}, "K8sContainerSample",
-            "namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase')", "namespaceName, podName, containerName")
+            "namespaceName IN ('mysql', 'postgres', 'mongodb')", "namespaceName, podName, containerName")
     W.append(w("CPU by database (cores)", "viz.line", 1, 4, 6, 3, [{"nrql": cpu.query(True, "namespaceName"), "probe": cpu.probe()}]))
     W.append(w("Memory by database (GiB)", "viz.line", 7, 4, 6, 3, [{"nrql": mem.query(True, "namespaceName"), "probe": mem.probe()}]))
     return {"name": "Database platform - overview", "database": "*", "label": "all databases", "up": "",
@@ -185,7 +165,7 @@ def overview():
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     out = {"dbplat-overview.json": overview()}
-    for db in ("mysql", "postgres", "mongodb", "sybase"):
+    for db in ("mysql", "postgres", "mongodb"):
         out["dbplat-workload-%s.json" % db] = workload(db)
     for name, d in out.items():
         with open(os.path.join(here, name), "w") as fh:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ###############################################################################
 # observability/lib/customer_db_where.sh -- where a customer-database check runs.
-# Shared by every engine's customer_db.sh (MySQL, PostgreSQL; MongoDB and Sybase ASE
+# Shared by every engine's customer_db.sh (MySQL, PostgreSQL; MongoDB
 # next) and by every tool (PMM now; New Relic and Splunk next), so all of them check
 # a customer database the same way.
 #

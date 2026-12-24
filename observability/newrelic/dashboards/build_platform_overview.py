@@ -16,25 +16,25 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_workload_dashboards import C, spec, cands, w, TITLES
 
-DBS = ("postgres", "mysql", "mongodb", "sybase")
+DBS = ("postgres", "mysql", "mongodb")
 
 
 def overview():
     W = []
     for i, db in enumerate(DBS):
-        m, col = spec(db), 1 + 3 * i
+        m, col = spec(db), 1 + 4 * i
         t = TITLES[db]
-        ops = w(t + " - ops/sec now", "viz.billboard", col, 1, 3, 3, cands(m["ops"], False))
-        thr = w(t + " - throughput (ops/sec)", "viz.line", col, 7, 3, 3, cands(m["ops"], True))
+        ops = w(t + " - ops/sec now", "viz.billboard", col, 1, 4, 3, cands(m["ops"], False))
+        thr = w(t + " - throughput (ops/sec)", "viz.line", col, 7, 4, 3, cands(m["ops"], True))
         for x in (ops, thr):
             x["up"], x["label"] = m["up"], t
         q = ("SELECT latest(outcome) AS result FROM DbplatTestResult WHERE database = '%s' "
              "AND `check` = 'OVERALL' FACET test SINCE 1 month ago" % db)
-        res = w(t + " - last test result", "viz.table", col, 4, 3, 3,
+        res = w(t + " - last test result", "viz.table", col, 4, 4, 3,
                 [{"nrql": q, "probe": "SELECT count(*) FROM DbplatTestResult WHERE database = '%s' SINCE 1 month ago" % db}])
         res["up"], res["label"] = "SELECT count(*) FROM DbplatTestResult WHERE database = '%s' SINCE 1 month ago" % db, t
         W += [ops, res, thr]
-    ns = "namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase')"
+    ns = "namespaceName IN ('mysql', 'postgres', 'mongodb')"
     cpu = C({"cores": "average(cpuUsedCores)"}, "K8sContainerSample", ns, "namespaceName, podName, containerName")
     mem = C({"gib": "average(memoryWorkingSetBytes) / 1073741824"}, "K8sContainerSample", ns, "namespaceName, podName, containerName")
     k8s_up = "SELECT count(*) FROM K8sContainerSample WHERE %s SINCE 1 day ago" % ns

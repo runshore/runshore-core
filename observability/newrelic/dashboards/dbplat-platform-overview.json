@@ -14,7 +14,7 @@
      "viz": "viz.billboard",
      "column": 1,
      "row": 1,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -28,9 +28,9 @@
     {
      "title": "MySQL - ops/sec now",
      "viz": "viz.billboard",
-     "column": 4,
+     "column": 5,
      "row": 1,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -48,9 +48,9 @@
     {
      "title": "MongoDB - ops/sec now",
      "viz": "viz.billboard",
-     "column": 7,
+     "column": 9,
      "row": 1,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -62,27 +62,11 @@
      "label": "MongoDB"
     },
     {
-     "title": "Sybase ASE - ops/sec now",
-     "viz": "viz.billboard",
-     "column": 10,
-     "row": 1,
-     "width": 3,
-     "height": 3,
-     "candidates": [
-      {
-       "nrql": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' SINCE 5 minutes ago",
-       "probe": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
-      }
-     ],
-     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
-     "label": "Sybase ASE"
-    },
-    {
      "title": "PostgreSQL - last test result",
      "viz": "viz.table",
      "column": 1,
      "row": 4,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -96,9 +80,9 @@
     {
      "title": "MySQL - last test result",
      "viz": "viz.table",
-     "column": 4,
+     "column": 5,
      "row": 4,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -112,9 +96,9 @@
     {
      "title": "MongoDB - last test result",
      "viz": "viz.table",
-     "column": 7,
+     "column": 9,
      "row": 4,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -126,27 +110,11 @@
      "label": "MongoDB"
     },
     {
-     "title": "Sybase ASE - last test result",
-     "viz": "viz.table",
-     "column": 10,
-     "row": 4,
-     "width": 3,
-     "height": 3,
-     "candidates": [
-      {
-       "nrql": "SELECT latest(outcome) AS result FROM DbplatTestResult WHERE database = 'sybase' AND `check` = 'OVERALL' FACET test SINCE 1 month ago",
-       "probe": "SELECT count(*) FROM DbplatTestResult WHERE database = 'sybase' SINCE 1 month ago"
-      }
-     ],
-     "up": "SELECT count(*) FROM DbplatTestResult WHERE database = 'sybase' SINCE 1 month ago",
-     "label": "Sybase ASE"
-    },
-    {
      "title": "PostgreSQL - throughput (ops/sec)",
      "viz": "viz.line",
      "column": 1,
      "row": 7,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -160,9 +128,9 @@
     {
      "title": "MySQL - throughput (ops/sec)",
      "viz": "viz.line",
-     "column": 4,
+     "column": 5,
      "row": 7,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -180,9 +148,9 @@
     {
      "title": "MongoDB - throughput (ops/sec)",
      "viz": "viz.line",
-     "column": 7,
+     "column": 9,
      "row": 7,
-     "width": 3,
+     "width": 4,
      "height": 3,
      "candidates": [
       {
@@ -194,22 +162,6 @@
      "label": "MongoDB"
     },
     {
-     "title": "Sybase ASE - throughput (ops/sec)",
-     "viz": "viz.line",
-     "column": 10,
-     "row": 7,
-     "width": 3,
-     "height": 3,
-     "candidates": [
-      {
-       "nrql": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' TIMESERIES 5 minutes",
-       "probe": "SELECT derivative(transactions, 1 second) AS `ops_per_sec` FROM SYBASE WHERE queryName = 'monState' SINCE 1 day ago"
-      }
-     ],
-     "up": "SELECT count(*) FROM SYBASE SINCE 1 day ago",
-     "label": "Sybase ASE"
-    },
-    {
      "title": "CPU by database (cores)",
      "viz": "viz.line",
      "column": 1,
@@ -218,11 +170,11 @@
      "height": 3,
      "candidates": [
       {
-       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') FACET namespaceName, podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET namespaceName TIMESERIES 1 minute",
-       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago"
+       "nrql": "SELECT sum(`_cores`) AS `cores` FROM (SELECT average(cpuUsedCores) AS `_cores` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb') FACET namespaceName, podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET namespaceName TIMESERIES 1 minute",
+       "probe": "SELECT average(cpuUsedCores) AS `cores` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb') SINCE 1 day ago"
       }
      ],
-     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb') SINCE 1 day ago",
      "label": "these databases"
     },
     {
@@ -234,11 +186,11 @@
      "height": 3,
      "candidates": [
       {
-       "nrql": "SELECT sum(`_gib`) AS `gib` FROM (SELECT average(memoryWorkingSetBytes) / 1073741824 AS `_gib` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') FACET namespaceName, podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET namespaceName TIMESERIES 1 minute",
-       "probe": "SELECT average(memoryWorkingSetBytes) / 1073741824 AS `gib` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago"
+       "nrql": "SELECT sum(`_gib`) AS `gib` FROM (SELECT average(memoryWorkingSetBytes) / 1073741824 AS `_gib` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb') FACET namespaceName, podName, containerName TIMESERIES 1 minute LIMIT MAX) FACET namespaceName TIMESERIES 1 minute",
+       "probe": "SELECT average(memoryWorkingSetBytes) / 1073741824 AS `gib` FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb') SINCE 1 day ago"
       }
      ],
-     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb', 'sybase') SINCE 1 day ago",
+     "up": "SELECT count(*) FROM K8sContainerSample WHERE namespaceName IN ('mysql', 'postgres', 'mongodb') SINCE 1 day ago",
      "label": "these databases"
     }
    ]

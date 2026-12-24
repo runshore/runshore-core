@@ -13,4 +13,3 @@ capabilities:
     postgres: true
     mysql: true
     mongodb: true
-    sybase: false

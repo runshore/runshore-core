@@ -52,7 +52,6 @@ case "$ENGINE" in
   mysql) CLIENT="mysqldump" ;;
   postgresql) CLIENT="pg_dump" ;;
   mongodb) CLIENT="mongodump" ;;
-  sybase) fail "SAP ASE requires a configured Backup Server and dump device; this streaming adapter does not support it"; exit 3 ;;
   *) fail "unsupported database engine"; exit 2 ;;
 esac
 
