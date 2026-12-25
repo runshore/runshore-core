@@ -31,6 +31,7 @@ GO_VERSION="${GO_VERSION:-${RUNSHORE_GO_VERSION}}"
 NODE_VERSION="${NODE_VERSION:-${RUNSHORE_NODE_VERSION}}"
 MONGOSH_VERSION="${MONGOSH_VERSION:-${RUNSHORE_MONGOSH_VERSION}}"
 HELM_VERSION="${HELM_VERSION:-${RUNSHORE_HELM_VERSION}}"
+AWSCLI_KEY_FPR="${AWSCLI_KEY_FPR:-${RUNSHORE_AWSCLI_KEY_FPR}}"
 # MongoDB Database Tools are released independently from mongosh / MongoDB Server.
 MONGODB_TOOLS_VERSION="${MONGODB_TOOLS_VERSION:-100.20.1}"
 K3S_CHANNEL="${K3S_CHANNEL:-${RUNSHORE_K3S_CHANNEL}}"
@@ -252,9 +253,31 @@ i_terraform() {
     apt_i terraform
 }
 i_aws() {
-    apt_base
-    curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${AWSA}.zip" -o /tmp/awscli.zip
-    rm -rf /tmp/aws && unzip -q /tmp/awscli.zip -d /tmp && ${SUDO} /tmp/aws/install --update && rm -rf /tmp/aws /tmp/awscli.zip
+    # SEC-008: private temp folder (not a fixed /tmp path), and the download must be signed by the AWS CLI team
+    # key. The key is kept in the repo (scripts/install/keys/) and its fingerprint is pinned in versions.env, so
+    # a swapped key or a swapped download both stop the step before anything is installed. When AWS rotates the
+    # key, update the .asc file and RUNSHORE_AWSCLI_KEY_FPR together.
+    apt_base; dl_begin
+    local base="${AWSCLI_BASE_URL:-https://awscli.amazonaws.com}" f="awscli-exe-linux-${AWSA}.zip"
+    local key="${AWSCLI_KEY_FILE:-${SCRIPT_DIR}/keys/awscli-team-public-key.asc}"
+    [[ -f "${key}" ]] || { echo "[FAIL] AWS CLI signing key file is missing: ${key}" >&2; dl_end; return 1; }
+    [[ "${AWSCLI_KEY_FPR}" =~ ^[0-9A-F]{40}$ ]] || { echo "[FAIL] the AWS CLI key fingerprint pin is not set" >&2; dl_end; return 1; }
+    export GNUPGHOME="${DL_DIR}/gnupg"; mkdir -m 700 "${GNUPGHOME}"
+    gpg --batch --quiet --import "${key}" >/dev/null 2>&1 \
+        || { echo "[FAIL] could not read the AWS CLI signing key" >&2; unset GNUPGHOME; dl_end; return 1; }
+    local got; got="$(gpg --batch --with-colons --fingerprint 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')" || true
+    [[ "${got}" == "${AWSCLI_KEY_FPR}" ]] \
+        || { echo "[FAIL] the AWS CLI signing key is ${got:-unreadable}, expected ${AWSCLI_KEY_FPR} -- nothing was installed" >&2; unset GNUPGHOME; dl_end; return 1; }
+    dl_get "${base}/${f}" "${DL_DIR}/${f}" && dl_get "${base}/${f}.sig" "${DL_DIR}/${f}.sig" \
+        || { echo "[FAIL] could not download the AWS CLI package and its signature -- nothing was installed" >&2; unset GNUPGHOME; dl_end; return 1; }
+    local st; st="$(gpg --batch --status-fd 1 --verify "${DL_DIR}/${f}.sig" "${DL_DIR}/${f}" 2>/dev/null)" || true
+    if ! printf '%s\n' "${st}" | grep -q '^\[GNUPG:\] GOODSIG ' \
+       || ! printf '%s\n' "${st}" | awk -v fp="${AWSCLI_KEY_FPR}" '$2 == "VALIDSIG" && $NF == fp { ok = 1 } END { exit !ok }'; then
+        echo "[FAIL] the AWS CLI package is not signed by the AWS CLI team key -- nothing was installed" >&2
+        unset GNUPGHOME; dl_end; return 1
+    fi
+    unzip -q "${DL_DIR}/${f}" -d "${DL_DIR}/x" && ${SUDO} "${DL_DIR}/x/aws/install" --update; local rc=$?
+    unset GNUPGHOME; dl_end; return ${rc}
 }
 i_azure() {
     add_repo microsoft https://packages.microsoft.com/keys/microsoft.asc \

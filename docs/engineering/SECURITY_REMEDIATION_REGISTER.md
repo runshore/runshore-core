@@ -20,7 +20,7 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 | SEC-005 | Tracked `.env` in the IDURAR demo app | Info | COMPLETE (assessed, no change) |
 | SEC-006 | Sybase, SQL Server and CloudWatch removed from `main` | Info | COMPLETE |
 | SEC-007 | k3s installer script is not pinned or checksummed | Low to Medium | NOT STARTED |
-| SEC-008 | AWS CLI installer downloaded to a fixed `/tmp` path and run as root, unverified | Medium | NOT STARTED |
+| SEC-008 | AWS CLI installer downloaded to a fixed `/tmp` path and run as root, unverified | Medium | Code fixed; real install NEEDS VERIFICATION |
 | SEC-009 | Vendor apt repository keys fetched without fingerprint check | Low | NOT STARTED |
 | SEC-010 | k3s secrets not encrypted at rest on the Lima VM | Medium | NEEDS VERIFICATION |
 | SEC-011 | Secret values passed with `--from-literal` (about 100 uses) | Medium | NEEDS VERIFICATION |
@@ -84,8 +84,11 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 ### SEC-008: AWS CLI installer downloaded to a fixed `/tmp` path and run as root
 - **Where:** `i_aws` in `install_prereqs_linux.sh` (downloads to `/tmp/awscli.zip`, extracts to `/tmp/aws`, runs the installer with sudo, no verification).
 - **Severity:** Medium. **Exploitability:** on a shared host, another local user could replace the files at the predictable path before they run; a network attacker could alter the download.
-- **Proposed remediation:** use a private temp folder (as the Go, Node, kubectl and Helm installers now do) and verify the download with the signature AWS publishes, or install from a vendor package.
-- **Status:** NOT STARTED.
+- **Remediation:** `i_aws` now downloads the package and its signature into a private temp folder, imports the AWS CLI team public key from `scripts/install/keys/awscli-team-public-key.asc`, requires its fingerprint to equal the pin `RUNSHORE_AWSCLI_KEY_FPR` in `versions.env`, and installs only when the signature is good and made by that key. The key and fingerprint were checked against AWS's own documentation (key `A6310ACC4672475C`, expires 2027-07-01).
+- **Validation evidence:** new test `scripts/install/aws_installer_test.sh` uses throwaway keys and a fake package. It passes for a correctly signed package and refuses a tampered download, a package signed by another key, a missing signature, a key file that does not match the pin, an expired key and a missing key file; no temp folder is left behind. The same test fails against the old installer. The existing installer tests give the same results before and after.
+- **Not verified:** a real install on Linux, and AWS's real published package against the pinned key (the build sandbox could not reach AWS). On the Mac the test is NOT RUN until `gpg` is installed.
+- **Residual risk:** this protects against a swapped or corrupted download and a swapped key file. It does not protect against a compromise of AWS's signing key. When AWS rotates the key (the current one expires 2027-07-01), the installer fails closed until the `.asc` file and the pin are updated together.
+- **Status:** code COMPLETE; real install NEEDS VERIFICATION (run once on the Lima VM or WSL).
 
 ### SEC-009: Vendor apt repository keys fetched without a fingerprint check
 - **Where:** `add_repo` in `install_prereqs_linux.sh` (HashiCorp, Microsoft and similar). Keys are fetched over HTTPS and trusted.
