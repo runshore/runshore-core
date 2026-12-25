@@ -36,7 +36,7 @@ that were reconciled into it, not parallel masters.
 
 ## 3. Ownership and contact
 
-- Owner and author: Linus Baptiste, RunShore (runshore.co.uk).
+- Owner and author: linussbap, RunShore (runshore.co.uk).
 - GitHub: the `runshore` organisation owns the repository; `CODEOWNERS` names the owner account for every path.
 - `.mailmap` shows one author name in `git log`. History was not rewritten.
 
@@ -72,7 +72,7 @@ Work is reported with one of these labels:
 
 - `main` is the published line. Large changes are developed on a branch and merged fast-forward.
 - Removed capabilities live on named branches and tags, never only in someone's working copy.
-- Commits are made as `Linus Baptiste <linick@runshore.co.uk>`. A history rewrite needs explicit approval and is not planned.
+- Commits are made as `linussbap <linick@runshore.co.uk>`. Earlier commits carry other names; `.mailmap` shows them as linussbap. A history rewrite needs explicit approval and is not planned.
 - `.runshore-backups/` holds dated change backups and is kept for now; a keep-or-archive decision is open.
 
 ## 7. Quality and security

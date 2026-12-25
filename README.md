@@ -2,7 +2,7 @@
 
 > **RunShore 2** (version 2.0.0-dev): Customer Integration and the DEMO / LIVE design. RunShore 1 (the Platform) continues in its own repository.
 
-**Author and owner:** Linus Baptiste, [RunShore](https://runshore.co.uk) (linick@runshore.co.uk)
+**Author and owner:** linussbap, [RunShore](https://runshore.co.uk) (linick@runshore.co.uk)
 
 **The AI-assisted Database Assessment Platform.** One UI to **deploy, monitor, assess and tear down** production-style database clusters across local and cloud environments: MySQL, PostgreSQL and MongoDB, on local K3s/containerd and cloud Kubernetes (AWS, Azure and GCP). It also explains what it is doing: Ask AI answers from live platform state, and LEARN teaches the technology underneath.
 
