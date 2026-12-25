@@ -1,0 +1,96 @@
+# Validation evidence
+
+Written 2026-12-25 at commit `52531f45`. For `runshore-core`.
+
+This document records the tests that were actually run, what they showed, and what is still not proven.
+**A passing run is evidence for the checks listed, not proof that the platform works end to end or is free of
+vulnerabilities.** No secret values appear here; files are named, never their contents.
+
+Status labels: COMPLETE (verified by evidence), IN PROGRESS, BLOCKED, NOT STARTED, NEEDS VERIFICATION
+(believed done, not yet proven), NOT RUN (a check that exists but was not run).
+
+The Lima run reports are saved on the Lima VM in `~/runshore-core/logs/validation/`. That folder is
+git-ignored, so the reports are not in this repository; the numbers below were copied from them.
+
+## Summary
+
+| Area | Result | Status |
+|---|---|---|
+| Mac: code verification | 41 PASS, 0 FAIL, 2 NOT RUN at `cf24c74d` | COMPLETE |
+| Lima: clone matches GitHub | HEAD equals `origin/main` at `52531f45`; working tree clean | COMPLETE |
+| Lima: code tests on Linux | 42 PASS, 0 FAIL, 2 NOT RUN; no syntax error in 824 shell scripts | COMPLETE |
+| Lima: live stack runs from the new repo | UI, proxy and API processes run from `~/runshore-core`; UI and API answer | COMPLETE |
+| Lima: boot service starts the new repo | Verified after a VM restart on 2026-12-25 | COMPLETE |
+| Lima: TEI port-forward stopped by `manage-stack.sh stop` | Stopped on Lima; port 18080 free afterwards | COMPLETE |
+| Helm installer (SEC-001) on a real host | Not exercised; see "Open" | NEEDS VERIFICATION |
+| Logins to real databases from the new stack | No database pods were deployed during these tests | NEEDS VERIFICATION |
+| Release tarball tests (2 tests) | Need a built release under `~/platform-releases` | NOT RUN |
+| shellcheck | Not installed | NOT RUN |
+| Cloud accounts (AWS, Azure, GCP) | Outside these tests | NOT RUN |
+
+## 1. Mac verification history
+
+The read-only verify script runs the Go build and AI tests, the frontend lint, build and node tests, the Python
+tests, `bash -n` on every shell script, and every shell test. Cluster and cloud tools are stubbed, so no test can
+touch a cluster or a cloud account.
+
+| Commit | PASS | FAIL | NOT RUN | Shell syntax errors | Note |
+|---|---|---|---|---|---|
+| `1304f4bd` | 40 | 5 | 2 | 1 | Stale tests, `check_cli.sh` unclosed group |
+| `b57b0c7e` | 40 | 1 | 2 | 0 | Cloud-resources test timed out |
+| `cf24c74d` | 41 | 0 | 2 | 0 | Test given a fast `python3`; fixed |
+
+The two NOT RUN tests are `scripts/release/install_test.sh` and `scripts/release/test_release.sh`. Both need a
+built release tarball.
+
+## 2. Lima: what was done and what proves it
+
+| Step | Evidence | Status |
+|---|---|---|
+| Fresh clone from GitHub into a new folder | Clone at `0078a319`, branch `main`, 193 commits, tree clean, HEAD equal to `origin/main` | COMPLETE |
+| Old stack stopped, ports freed | `manage-stack.sh stop` in the old repo; ports 5173, 9999, 8080 then 18080 confirmed free | COMPLETE |
+| Fast-forward to `52531f45` | `git merge --ff-only`; two files changed; HEAD equal to `origin/main` | COMPLETE |
+| Private local files carried over | 18 files copied and each checked identical to the old copy; 1 already present; none missing in the old repo; none skipped | COMPLETE |
+| `setup/setup.sh` run | Every `.env` reported as kept; prerequisites reported as installed; wizard ended cleanly | COMPLETE |
+| Boot service repointed | Unit now starts and stops from `~/runshore-core`; old unit backed up under `~/runshore-core/logs/backups/` | COMPLETE |
+| Full test (live health plus code tests) | 20 PASS, 0 FAIL, 0 NOT RUN; `git status` empty before and after | COMPLETE |
+| Restart of the VM | Live health re-run: 19 PASS, 0 FAIL (code tests skipped by design); ports held by processes from the new repo; process ids reset | COMPLETE |
+
+Live health covers: HEAD equals `origin/main`, tree clean, the boot service names the new repo and is enabled,
+ports 5173, 9999 and 8080 are held by processes whose working folder is in the new repo, the UI and API answer
+HTTP 200 and the proxy answers, nothing runs from the old repo, no leftover `kubectl port-forward`, the k3s node
+is Ready and every pod is Running or Completed, every `*.env.example` has its `.env`, secret files are owner-only,
+and the RAG index is present.
+
+## 3. Findings from this work
+
+| ID | Finding | Outcome | Status |
+|---|---|---|---|
+| V-1 | `setup/env_files.sh` creates a missing `.env` with new random passwords for RunShore-owned databases. A fresh clone has none of the git-ignored `.env` files, so setup would have generated passwords that do not match databases already built from the old repo. | Prevented: the private files were copied from the old repo before setup ran, and setup then kept them all. Whether the new stack logs in to a running database was not tested (no database pods at the time). | Mitigated; NEEDS VERIFICATION with real databases |
+| V-2 | The existing boot service `runshore-stack.service` pointed at the old repo, so a reboot would have started the old stack. | Unit repointed with `runshore_service_linux.sh install --no-start`; confirmed after a restart. | COMPLETE |
+| V-3 | A RAG index build leaves a `kubectl port-forward` to `svc/tei-embeddings` on port 18080, kept after the pod is scaled down. | `manage-stack.sh stop` and `reset` now stop that one port-forward, matched by executable and target. PMM and Splunk Web port-forwards are managed elsewhere and are listed, not stopped. New test `scripts/maintenance/manage_stack_portforward_test.sh` passes on the Mac and runs in the Lima suite. | COMPLETE |
+| V-4 | `.gitignore` ignores every `runtime/` folder, so a new file there is silently untracked; `git add` of a path inside it is refused. | New test placed in `scripts/maintenance/`; `git add -u` used for the tracked file. `.gitignore` unchanged. | COMPLETE |
+| V-5 | Two untracked files named `200` and `404` appeared once in the Lima repo root after the first full test run. They were deleted before their contents or times were read. | Not reproduced: the live checks alone, a second full run and a run after the restart all left the tree clean. No test in the repository was found that writes such files. Cause unknown. | Unexplained one-off |
+
+While the test scripts were being built, several faults in the scripts themselves were found and fixed before
+the evidence runs: an HTTP check that printed `000000` and so passed when it should fail, a verify step that
+reported "0 failures" when it ran no tests, the permissions check flagging a tracked `*.example` template, and
+an interactive terminal left in the old folder being counted as a running process.
+
+## 4. Open
+
+- **Helm installer (SEC-001):** the pinned, checksum-verified installer was tested only against a mock download
+  server. On Lima, Helm was already installed (3.22.2, the pin is 3.22.1), so the installer was skipped. A real
+  install on a clean Linux host is NEEDS VERIFICATION.
+- **Databases:** no database pods were deployed in k3s during these tests. Database login from the new stack,
+  deploy and destroy flows, and the monitoring registrations were not exercised here.
+- **Release tarball tests:** two tests are NOT RUN until a release tarball is built.
+- **shellcheck** is not installed; installing it is the owner's decision.
+- **Cloud accounts and Windows:** not part of these tests. The Windows `.ps1` installer is unverified.
+- **TEI pod:** it is running on Lima (it restarts with k3s). Scaling it to 0 is the owner's decision.
+
+## 5. Test tooling
+
+The scripts used for these runs (the verify script, the Lima clone, update, carry-over and full-test scripts)
+currently live in `~/Downloads` on the Mac and are not in this repository. Moving the reusable ones into
+`tools/`, as the engineering standard expects, is NOT STARTED.
