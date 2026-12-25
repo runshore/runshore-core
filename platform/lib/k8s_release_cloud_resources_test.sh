@@ -8,6 +8,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SUT="${1:-${HERE}/k8s_release_cloud_resources.sh}"
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK}"' EXIT
 mkdir -p "${WORK}/bin"
+# Fast python: pyenv's python3 is a shim that costs about 0.5 s per call, and the fake kubectl (Python) is
+# called hundreds of times. Put the real interpreter first on this test's PATH.
+_py="$(python3 -c 'import sys; print(sys.executable)' 2>/dev/null)"
+[[ -n "${_py}" && -x "${_py}" ]] && ln -s "${_py}" "${WORK}/bin/python3"
 printf '#!/bin/sh\nexit 0\n' > "${WORK}/bin/sleep"; chmod +x "${WORK}/bin/sleep"
 cat > "${WORK}/bin/kubectl" <<'FAKE'
 #!/usr/bin/env python3
