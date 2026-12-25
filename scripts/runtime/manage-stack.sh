@@ -25,6 +25,9 @@
 #
 #   $0 stop
 #       Stops application processes only, including all RunShore Vite instances.
+#       Also stops a leftover TEI port-forward (svc/tei-embeddings, local port 18080)
+#       from RAG index builds. Other port-forwards (PMM, Splunk Web) are managed
+#       elsewhere: they are listed, never stopped. The same applies to reset.
 #
 #   $0 reset
 #       Stops application, then starts normally without rebuilding.
@@ -338,6 +341,35 @@ force_clean_application() {
 # Stop application
 ###############################################################################
 
+###############################################################################
+# TEI port-forward (RAG index builds)
+###############################################################################
+
+# A RAG index build starts "kubectl port-forward svc/tei-embeddings 18080:80" by
+# hand and nothing stops it afterwards, so it keeps port 18080 and a dead tunnel
+# to a pod that is meant to be scaled to 0. Stop only that one, matched by its
+# executable (kubectl) and its target. PMM and Splunk Web run their own managed,
+# self-restarting port-forwards: those are listed for information, never stopped.
+kubectl_portforward_lines() {   # "pid command" for each kubectl port-forward
+    ps -axo pid=,command= | awk '$2 ~ /(^|\/)kubectl$/ && /port-forward/ && !/awk/' || true
+}
+
+stop_tei_portforward() {
+    local PIDS
+    PIDS="$(kubectl_portforward_lines | awk '/svc\/tei-embeddings/ {print $1}' | sort -un | tr '\n' ' ')"
+    [[ -n "${PIDS// /}" ]] || return 0
+    printf '%s\n' "[STOP] TEI port-forward (svc/tei-embeddings)..."
+    terminate_pid_list "TEI port-forward" "${PIDS}"
+}
+
+report_other_portforwards() {
+    local OTHERS
+    OTHERS="$(kubectl_portforward_lines | grep -v 'svc/tei-embeddings' || true)"
+    [[ -n "${OTHERS}" ]] || return 0
+    printf '%s\n' "[INFO] Other kubectl port-forwards are still running (managed elsewhere, not stopped here):"
+    printf '%s\n' "${OTHERS}" | sed 's/^/       /'
+}
+
 shutdown_stack() {
     printf '\n'
     printf '%s\n' "=== STOPPING APPLICATION ==="
@@ -370,6 +402,9 @@ shutdown_stack() {
     # Final cleanup of application ports.
     kill_port_processes "${BACKEND_PORT}"
     kill_port_processes "${PROXY_PORT}"
+
+    stop_tei_portforward
+    report_other_portforwards
 
     printf '\n'
     printf '%s\n' "[OK] Application stopped."
