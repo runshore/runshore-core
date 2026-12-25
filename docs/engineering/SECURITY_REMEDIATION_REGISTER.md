@@ -1,0 +1,132 @@
+# Security remediation register
+
+Written 2026-12-25 at commit `cf24c74d`. For `runshore-core`.
+
+This register lists security findings with severity, exploitability, remediation, validation evidence and
+residual risk. **It does not claim the platform is free of vulnerabilities.** Severities are a first assessment
+and need the owner's review. No secret values appear here; where a value matters it is described, not shown.
+
+Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, NEEDS VERIFICATION
+(believed done, not yet proven). A finding can have a code status and a separate owner action.
+
+## Summary
+
+| ID | Finding | Severity | Status |
+|---|---|---|---|
+| SEC-001 | Helm installed by piping a moving-branch script into a root shell | Medium | Code fixed; real install NEEDS VERIFICATION |
+| SEC-002 | Literal password in `validate_connectivity.sh` | Low | Code fixed; owner action open |
+| SEC-003 | Credential pattern scan of the current tree | Info | NEEDS VERIFICATION (pattern scan only) |
+| SEC-004 | Git history of the start commit `215d4e92` never triaged | Unknown | NOT STARTED |
+| SEC-005 | Tracked `.env` in the IDURAR demo app | Info | COMPLETE (assessed, no change) |
+| SEC-006 | Sybase, SQL Server and CloudWatch removed from `main` | Info | COMPLETE |
+| SEC-007 | k3s installer script is not pinned or checksummed | Low to Medium | NOT STARTED |
+| SEC-008 | AWS CLI installer downloaded to a fixed `/tmp` path and run as root, unverified | Medium | NOT STARTED |
+| SEC-009 | Vendor apt repository keys fetched without fingerprint check | Low | NOT STARTED |
+| SEC-010 | k3s secrets not encrypted at rest on the Lima VM | Medium | NEEDS VERIFICATION |
+| SEC-011 | Secret values passed with `--from-literal` (about 100 uses) | Medium | NEEDS VERIFICATION |
+| SEC-012 | `fetch_kubeconfig.sh` flagged for review | Unknown | NOT STARTED |
+| SEC-013 | Third-party code and binaries kept in the repository | Unknown | NEEDS VERIFICATION |
+| SEC-014 | Backend security tests are not part of the verification run | Process gap | NEEDS VERIFICATION |
+| SEC-015 | TLS has not been assessed per trust boundary | Unknown | NOT STARTED |
+
+## Findings
+
+### SEC-001: Helm installed by piping a moving-branch script into a root shell
+- **Where:** `scripts/install/install_prereqs_linux.sh`, function `i_helm`.
+- **Severity:** Medium (supply chain, runs as root).
+- **Exploitability:** needs a compromise of the upstream branch or of the network path. Not exploitable from the repository alone.
+- **Remediation:** pinned version (`RUNSHORE_HELM_VERSION` in `versions.env`, override `HELM_VERSION`); the release is downloaded to a private temp folder, checked against the SHA-256 Helm publishes, then installed to `/usr/local/bin/helm`. Commit `15d4fe4f`.
+- **Validation evidence:** `bash -n` passes; the installer manifest test and the uninstaller safety test give the same result before and after; the function was exercised against a fake download server (a good download installs; a wrong checksum, a missing checksum file and a malformed version all stop before anything is installed).
+- **Not verified:** a real install on Linux; that the checksum file exists at the URL the function uses.
+- **Residual risk:** the checksum comes from the same host as the tarball, so it protects against corrupt or partial downloads, not against a compromise of that host.
+- **Status:** code COMPLETE; real install NEEDS VERIFICATION (run once on the Lima VM or WSL).
+
+### SEC-002: Literal password in `validate_connectivity.sh`
+- **Where:** `db-platform/postgres/validation/validate_connectivity.sh`, line 8 (a `psql` example for a test pod).
+- **Severity:** Low. The value is placeholder-shaped; it was not assessed as a live credential and is not recorded here.
+- **Exploitability:** anyone who can read the repository could read it; it matters only if it was ever a real password or is reused.
+- **Remediation:** the line now reads the password from the environment and refuses to run without it. Commit `cf379704`.
+- **Validation evidence:** `bash -n` passes; no literal `PGPASSWORD` assignment remains in the file.
+- **Residual risk:** the old value is still in git history (history was not rewritten).
+- **Owner action (open):** confirm the value was never real, or rotate it.
+- **Status:** code COMPLETE; owner action open.
+
+### SEC-003: Credential pattern scan of the current tree
+- **Scope:** tracked files except `docs/` and `knowledge/`. Patterns: cloud access keys, private key headers, common token prefixes, and quoted values assigned to names such as password, secret, token and api key.
+- **Result:** 39 files matched. The non-vendored matches were inspected with values masked. They were Kubernetes secret names, test values, `.example` files and one literal (SEC-002). The rest is vendored third-party code. No real-looking credential was found.
+- **Limits:** this is a pattern scan, not a dedicated secrets scanner; it can miss secrets. History was not scanned in this pass.
+- **Severity:** Info.
+- **Status:** NEEDS VERIFICATION. Next step: run a dedicated secrets scanner over the full history (installing one is the owner's decision).
+
+### SEC-004: Start commit `215d4e92` never triaged
+- **Context:** the first RunShore 2 commit was copied from RunShore 1 and is on `origin/main`. An earlier pattern scan flagged 12 possible secrets in it. They were never triaged in this programme.
+- **Severity:** Unknown until triaged. Anything real in a published commit must be treated as exposed and rotated.
+- **Not checked:** whether the GitHub repository is public or private.
+- **Status:** NOT STARTED.
+
+### SEC-005: Tracked `.env` in the IDURAR demo app
+- **Where:** `apps/idurar/application/frontend/.env`.
+- **Content (names only):** `VITE_FILE_BASE_URL`, `VITE_BACKEND_SERVER`, `PROD`. Values are addresses and a flag. No secret seen.
+- **Severity:** Info. **Remediation:** none needed. **Status:** COMPLETE (assessed, no change).
+
+### SEC-006: Sybase, SQL Server and CloudWatch removed from `main`
+- **Effect:** fewer installers, images, credential paths and cloud integrations in the supported product. This is a reduction in exposure, not a fix to a vulnerability.
+- **Evidence:** removal commits are listed in `DECISION_RECORD_SYBASE_SQLSERVER_OUT_OF_MAIN.md`; the verification run is clean for the checks it covers.
+- **Residual risk:** the removed code lives on in the preserved branches and tag and is not maintained.
+- **Status:** COMPLETE.
+
+### SEC-007: k3s installer script is not pinned or checksummed
+- **Where:** `i_k3s` in `install_prereqs_linux.sh`. The script from `get.k3s.io` is fetched into a private folder, checked to be a shell script, then run as root. That script verifies the k3s binary against the vendor's published checksums.
+- **Severity:** Low to Medium. **Exploitability:** needs a compromise of the vendor site or the network path.
+- **Proposed remediation:** pin `K3S_VERSION` and verify the install script's checksum before running it.
+- **Status:** NOT STARTED.
+
+### SEC-008: AWS CLI installer downloaded to a fixed `/tmp` path and run as root
+- **Where:** `i_aws` in `install_prereqs_linux.sh` (downloads to `/tmp/awscli.zip`, extracts to `/tmp/aws`, runs the installer with sudo, no verification).
+- **Severity:** Medium. **Exploitability:** on a shared host, another local user could replace the files at the predictable path before they run; a network attacker could alter the download.
+- **Proposed remediation:** use a private temp folder (as the Go, Node, kubectl and Helm installers now do) and verify the download with the signature AWS publishes, or install from a vendor package.
+- **Status:** NOT STARTED.
+
+### SEC-009: Vendor apt repository keys fetched without a fingerprint check
+- **Where:** `add_repo` in `install_prereqs_linux.sh` (HashiCorp, Microsoft and similar). Keys are fetched over HTTPS and trusted.
+- **Severity:** Low (standard vendor practice, but the fingerprint is not pinned). **Status:** NOT STARTED.
+
+### SEC-010: k3s secrets not encrypted at rest on the Lima VM
+- **Source:** recorded in an earlier review in this programme. **Not re-verified in this pass.**
+- **Severity:** Medium for a shared or multi-user host; lower for a single-user local lab.
+- **Status:** NEEDS VERIFICATION.
+
+### SEC-011: Secret values passed with `--from-literal`
+- **Source:** an earlier scan counted 103 uses of `kubectl create secret ... --from-literal`. **Not re-verified in this pass.**
+- **Why it matters:** values on a command line can be seen by other users of the machine while the command runs. The README states that secrets never appear on a host command line, so this needs checking against that rule.
+- **Severity:** Medium. **Status:** NEEDS VERIFICATION. Proposed: review each use; move values to files or standard input.
+
+### SEC-012: `fetch_kubeconfig.sh` flagged for review
+- **Where:** `platform/cloud/kubernetes/bootstrap/fetch_kubeconfig.sh`. Flagged by file name only in an earlier scan; not reviewed.
+- **Status:** NOT STARTED.
+
+### SEC-013: Third-party code and binaries kept in the repository
+- **What:** `apps/` holds vendored application source (chiefly WordPress, plus IDURAR and Django). The repository also holds a sysbench source archive and the YCSB tool.
+- **Not assessed:** versions, known vulnerabilities and provenance. These are demo applications; if one is ever exposed beyond the demo, an out-of-date core is a risk.
+- **Status:** NEEDS VERIFICATION.
+
+### SEC-014: Backend security tests are not part of the verification run
+- **Evidence:** the verification script runs the Go tests for `ui/backend/ai` only. `ui/backend/server_security_test.go` exists, but the verification does not run it. The README's claims (backend bound to localhost, strict CORS) are therefore not confirmed by that run.
+- **Status:** NEEDS VERIFICATION. Proposed: add the rest of the backend tests to the verification.
+
+### SEC-015: TLS per trust boundary
+- **Boundaries to assess:** browser to the Node proxy, proxy to the Go backend (localhost), backend to cloud APIs, scripts to the databases, and observability agents to their services.
+- **Known evidence:** one example connection string uses `sslmode=require`.
+- **Status:** NOT STARTED.
+
+## Not assessed
+
+Terraform and Kubernetes manifest misconfiguration, cloud identity and permissions, container image contents, dependency vulnerabilities (npm and Go modules), authentication and authorisation beyond the localhost binding, prompt-injection and data-leak review of Ask AI, and the web-search allow-list. Absence from this register is not evidence of safety.
+
+## Suggested order
+
+1. SEC-004 and SEC-003: scan the full history with a dedicated scanner; rotate anything real.
+2. SEC-008, SEC-007: verified downloads for the remaining root-run installers.
+3. SEC-011, SEC-010, SEC-012: review how secrets are created, stored and fetched.
+4. SEC-014, SEC-015: widen the tests; assess TLS per boundary.
+5. SEC-013: record the versions of the vendored applications and tools.
