@@ -16,7 +16,7 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 | SEC-001 | Helm installed by piping a moving-branch script into a root shell | Medium | Code fixed; real install NEEDS VERIFICATION |
 | SEC-002 | Literal password in `validate_connectivity.sh` | Low | Code fixed; owner action open |
 | SEC-003 | Credential pattern scan of the current tree | Info | NEEDS VERIFICATION (pattern scan only) |
-| SEC-004 | Git history of the start commit `215d4e92` never triaged | Unknown | NOT STARTED |
+| SEC-004 | Git history never scanned for secrets | Low (after triage) | Scanned and triaged; 1 low finding tracked as SEC-017; scan is a pattern search only |
 | SEC-005 | Tracked `.env` in the IDURAR demo app | Info | COMPLETE (assessed, no change) |
 | SEC-006 | Sybase, SQL Server and CloudWatch removed from `main` | Info | COMPLETE |
 | SEC-007 | k3s installer script is not pinned or checksummed | Low to Medium | NOT STARTED |
@@ -29,6 +29,7 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 | SEC-014 | Backend security tests are not part of the verification run | Process gap | NEEDS VERIFICATION |
 | SEC-015 | TLS has not been assessed per trust boundary | Unknown | NOT STARTED |
 | SEC-016 | MongoDB Database Tools `.deb` downloaded to a fixed `/tmp` path and installed as root, unverified | Medium | Fixed; real signature verified; full install NEEDS VERIFICATION |
+| SEC-017 | Literal monitoring-user password in the New Relic MySQL and PostgreSQL configs, in history since `215d4e92` | Low | NOT STARTED |
 
 ## Findings
 
@@ -59,11 +60,14 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 - **Severity:** Info.
 - **Status:** NEEDS VERIFICATION. Next step: run a dedicated secrets scanner over the full history (installing one is the owner's decision).
 
-### SEC-004: Start commit `215d4e92` never triaged
-- **Context:** the first RunShore 2 commit was copied from RunShore 1 and is on `origin/main`. An earlier pattern scan flagged 12 possible secrets in it. They were never triaged in this programme.
-- **Severity:** Unknown until triaged. Anything real in a published commit must be treated as exposed and rotated.
-- **Not checked:** whether the GitHub repository is public or private.
-- **Status:** NOT STARTED.
+### SEC-004: Git history never scanned for secrets
+- **Context:** the first RunShore 2 commit `215d4e92` was copied from RunShore 1. An earlier pattern scan flagged 12 possible secrets in it. The repository was public until the owner made it private on 2026-12-26; how long it was public is unknown.
+- **Scan (2026-12-26, gitleaks 8.30.1, HEAD `8c57274f`):** 196 commits, about 220 MB, full history, matches redacted. 28 findings in 14 files: 24 generic-api-key, 2 linkedin-client-secret, 1 private-key, 1 curl-auth-header. The redacted report is `logs/validation/gitleaks-20261226T143005Z.json` on the Mac (git-ignored).
+- **Triage:** 24 findings are false positives: the three public GPG fingerprint pins in `versions.env`; redaction test fixtures (a sample private-key block and a fake bearer token in `ui/backend/ai/safety_test.go`; obviously fake keys and tokens in five Go test files); example text in two third-party WordPress files (each seen in two copies); and a Kubernetes Secret name in `tools/splunk.sh`. The other 4 findings are one literal password, tracked as SEC-017.
+- **Severity:** Low after triage. No AWS key IDs, GitHub tokens, Anthropic keys or real private keys were found by gitleaks or by the earlier pattern search.
+- **Not checked:** gitleaks is a pattern scanner. It can miss secrets in formats it has no rule for, in binary files, or in untracked history on other machines. Dependency and image secrets were not scanned. Absence of findings is not proof that no secret exists.
+- **Residual risk:** history was public for an unknown period and was not rewritten, so anything real that was ever committed must be treated as exposed.
+- **Status:** scan and triage COMPLETE; the pattern-scan limits above remain.
 
 ### SEC-005: Tracked `.env` in the IDURAR demo app
 - **Where:** `apps/idurar/application/frontend/.env`.
@@ -134,13 +138,19 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 - **Residual risk:** protects against a swapped or corrupted download and a swapped key file, not against a compromise of MongoDB's signing key. When MongoDB rotates the key, the installer fails closed until the `.asc` file and the pin are updated together. `apt` may print a notice that the download is not sandboxed because the private folder is not readable by the `_apt` user; this is harmless.
 - **Status:** fix and real-signature check COMPLETE; full install on a clean host NEEDS VERIFICATION.
 
+### SEC-017: Literal monitoring-user password in the New Relic database configs
+- **Where:** `observability/newrelic/image/integrations.d/mysql-config.yml` and `postgresql-config.yml`, line 9 (`PASSWORD:`, user `newrelic`, hosts `mysql-assessment` and `postgres-assessment`). Both files hold the same 15-character value. It is in history since `215d4e92`. A comment in `db-platform/postgres/workload/run_stress2sql.sh` records that this value was an old default with no confirmed relationship to the generated database credentials.
+- **Severity:** Low. **Exploitability:** needs network access to the demo databases and the user to exist with that password. The repository owner states the value is not used on any real database (2026-12-26). That statement is not independently verified.
+- **Remediation (not done):** read the password from an environment variable or Kubernetes Secret at deploy time, and remove the literal. If the value is ever found in use, rotate it. Removing it from the files does not remove it from history.
+- **Status:** NOT STARTED. Needs impact analysis first: the image is built from these files, so the change touches the New Relic deploy path.
+
 ## Not assessed
 
 Terraform and Kubernetes manifest misconfiguration, cloud identity and permissions, container image contents, dependency vulnerabilities (npm and Go modules), authentication and authorisation beyond the localhost binding, prompt-injection and data-leak review of Ask AI, and the web-search allow-list. Absence from this register is not evidence of safety.
 
 ## Suggested order
 
-1. SEC-004 and SEC-003: scan the full history with a dedicated scanner; rotate anything real.
+1. SEC-017 and SEC-003: remove the literal password from the New Relic configs; rotate anything real. (SEC-004 scan done.)
 2. SEC-008 (done), SEC-016, SEC-007: verified downloads for the remaining root-run installers.
 3. SEC-011, SEC-010, SEC-012: review how secrets are created, stored and fetched.
 4. SEC-014, SEC-015: widen the tests; assess TLS per boundary.
