@@ -28,7 +28,7 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 | SEC-013 | Third-party code and binaries kept in the repository | Unknown | NEEDS VERIFICATION |
 | SEC-014 | Backend security tests are not part of the verification run | Process gap | NEEDS VERIFICATION |
 | SEC-015 | TLS has not been assessed per trust boundary | Unknown | NOT STARTED |
-| SEC-016 | MongoDB Database Tools `.deb` downloaded to a fixed `/tmp` path and installed as root, unverified | Medium | Code fixed; real install NEEDS VERIFICATION |
+| SEC-016 | MongoDB Database Tools `.deb` downloaded to a fixed `/tmp` path and installed as root, unverified | Medium | Fixed; real signature verified; full install NEEDS VERIFICATION |
 
 ## Findings
 
@@ -129,9 +129,10 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 - **Severity:** Medium. **Exploitability:** needs a compromise of the download host or network path, or another local user planting a file at the predictable `/tmp` path before the install.
 - **Remediation:** the package and its `.sig` are downloaded into a private temp folder; the key in `scripts/install/keys/mongodb-tools-signing-key.asc` must match the pin `RUNSHORE_MONGODB_TOOLS_KEY_FPR` in `versions.env`; `apt` is run only on a package whose signature is good and made by that key.
 - **Validation evidence:** a read-only probe on the Lima VM (2026-12-26, version 100.20.1) found a `.deb.sig` next to the `.deb` for all five supported platform and architecture combinations, and the key's fingerprint matched the pin (`D4E4 5C29 2A5C 9496 2F0D 10E1 3132 835C 1D92 5D5B`, created 2020, no expiry). The new test `scripts/install/mongodb_installer_test.sh` (throwaway keys, fake package, fake apt) accepts a correctly signed package and refuses a tampered download, a package signed by another key, a missing signature, a key file that does not match the pin, an expired key, a missing key file and a missing pin; no temp folder is left behind. The same test fails against the old installer.
-- **Not verified:** the real signature of the real package against the pinned key (to be checked on Lima, as was done for SEC-008), and a real install on a clean host.
+- **Real-package evidence (2026-12-26, Lima VM, Ubuntu 24.04 x86_64, commit `58985ffc`):** the Database Tools 100.20.1 package for `ubuntu2404-x86_64` (69,147,396 bytes, sha256 `96a9c32b5ea4492a2533151f420e41d5b762559951a1ec916eb3a72886734021`) and its signature were downloaded and checked against the pinned key: GOODSIG and VALIDSIG, primary fingerprint `D4E4 5C29 2A5C 9496 2F0D 10E1 3132 835C 1D92 5D5B`, signed by `MongoDB CLI Tools Release Signing Key`. Both installer tests passed on Lima (`mongodb_installer_test.sh` 13 of 13, `aws_installer_test.sh` 10 of 10). Report: `logs/validation/lima-mongodb-signature-20261226T101439Z.txt` on Lima (git-ignored).
+- **Not verified:** `i_mongodb_tools` was not run end to end (no `apt install` on a clean host); the check above repeats its signature step outside the installer. The packages for the other four platform and architecture combinations were not downloaded; the probe showed a `.sig` exists for each.
 - **Residual risk:** protects against a swapped or corrupted download and a swapped key file, not against a compromise of MongoDB's signing key. When MongoDB rotates the key, the installer fails closed until the `.asc` file and the pin are updated together. `apt` may print a notice that the download is not sandboxed because the private folder is not readable by the `_apt` user; this is harmless.
-- **Status:** code COMPLETE; real signature and real install NEEDS VERIFICATION.
+- **Status:** fix and real-signature check COMPLETE; full install on a clean host NEEDS VERIFICATION.
 
 ## Not assessed
 
