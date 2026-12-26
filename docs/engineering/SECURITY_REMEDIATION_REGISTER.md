@@ -28,6 +28,7 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 | SEC-013 | Third-party code and binaries kept in the repository | Unknown | NEEDS VERIFICATION |
 | SEC-014 | Backend security tests are not part of the verification run | Process gap | NEEDS VERIFICATION |
 | SEC-015 | TLS has not been assessed per trust boundary | Unknown | NOT STARTED |
+| SEC-016 | MongoDB Database Tools `.deb` downloaded to a fixed `/tmp` path and installed as root, unverified | Medium | Code fixed; real install NEEDS VERIFICATION |
 
 ## Findings
 
@@ -123,6 +124,15 @@ Status labels: COMPLETE (done and verified), IN PROGRESS, BLOCKED, NOT STARTED, 
 - **Known evidence:** one example connection string uses `sslmode=require`.
 - **Status:** NOT STARTED.
 
+### SEC-016: MongoDB Database Tools package downloaded to a fixed `/tmp` path and installed as root
+- **Where:** `i_mongodb_tools` in `install_prereqs_linux.sh`. It fetched the `.deb` with `curl` to `/tmp/<package>` and ran `apt install` on it as root, with no signature or hash check.
+- **Severity:** Medium. **Exploitability:** needs a compromise of the download host or network path, or another local user planting a file at the predictable `/tmp` path before the install.
+- **Remediation:** the package and its `.sig` are downloaded into a private temp folder; the key in `scripts/install/keys/mongodb-tools-signing-key.asc` must match the pin `RUNSHORE_MONGODB_TOOLS_KEY_FPR` in `versions.env`; `apt` is run only on a package whose signature is good and made by that key.
+- **Validation evidence:** a read-only probe on the Lima VM (2026-12-26, version 100.20.1) found a `.deb.sig` next to the `.deb` for all five supported platform and architecture combinations, and the key's fingerprint matched the pin (`D4E4 5C29 2A5C 9496 2F0D 10E1 3132 835C 1D92 5D5B`, created 2020, no expiry). The new test `scripts/install/mongodb_installer_test.sh` (throwaway keys, fake package, fake apt) accepts a correctly signed package and refuses a tampered download, a package signed by another key, a missing signature, a key file that does not match the pin, an expired key, a missing key file and a missing pin; no temp folder is left behind. The same test fails against the old installer.
+- **Not verified:** the real signature of the real package against the pinned key (to be checked on Lima, as was done for SEC-008), and a real install on a clean host.
+- **Residual risk:** protects against a swapped or corrupted download and a swapped key file, not against a compromise of MongoDB's signing key. When MongoDB rotates the key, the installer fails closed until the `.asc` file and the pin are updated together. `apt` may print a notice that the download is not sandboxed because the private folder is not readable by the `_apt` user; this is harmless.
+- **Status:** code COMPLETE; real signature and real install NEEDS VERIFICATION.
+
 ## Not assessed
 
 Terraform and Kubernetes manifest misconfiguration, cloud identity and permissions, container image contents, dependency vulnerabilities (npm and Go modules), authentication and authorisation beyond the localhost binding, prompt-injection and data-leak review of Ask AI, and the web-search allow-list. Absence from this register is not evidence of safety.
@@ -130,7 +140,7 @@ Terraform and Kubernetes manifest misconfiguration, cloud identity and permissio
 ## Suggested order
 
 1. SEC-004 and SEC-003: scan the full history with a dedicated scanner; rotate anything real.
-2. SEC-008, SEC-007: verified downloads for the remaining root-run installers.
+2. SEC-008 (done), SEC-016, SEC-007: verified downloads for the remaining root-run installers.
 3. SEC-011, SEC-010, SEC-012: review how secrets are created, stored and fetched.
 4. SEC-014, SEC-015: widen the tests; assess TLS per boundary.
 5. SEC-013: record the versions of the vendored applications and tools.

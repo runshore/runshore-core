@@ -34,6 +34,7 @@ HELM_VERSION="${HELM_VERSION:-${RUNSHORE_HELM_VERSION}}"
 AWSCLI_KEY_FPR="${AWSCLI_KEY_FPR:-${RUNSHORE_AWSCLI_KEY_FPR}}"
 # MongoDB Database Tools are released independently from mongosh / MongoDB Server.
 MONGODB_TOOLS_VERSION="${MONGODB_TOOLS_VERSION:-100.20.1}"
+MONGODB_TOOLS_KEY_FPR="${MONGODB_TOOLS_KEY_FPR:-${RUNSHORE_MONGODB_TOOLS_KEY_FPR}}"
 K3S_CHANNEL="${K3S_CHANNEL:-${RUNSHORE_K3S_CHANNEL}}"
 K3S_VERSION="${K3S_VERSION:-}"
 ONLY="${RUNSHORE_INSTALL_GROUPS:-required,kubernetes,scripts,terraform,aws,azure,gcp}"
@@ -293,8 +294,11 @@ i_psql() { apt_i postgresql-client; }
 i_mysql() { if [[ "${ID}" == debian ]]; then apt_i default-mysql-client; else apt_i mysql-client; fi; }
 i_mongosh() { ${SUDO} env PATH="/usr/local/bin:${PATH}" npm install -g --no-audit --no-fund "mongosh@${MONGOSH_VERSION}"; }
 i_mongodb_tools() {
+    # SEC-016: private temp folder (not a fixed /tmp path), and the .deb must be signed by the MongoDB Database Tools
+    # signing key. The key is kept in the repo (scripts/install/keys/) and its fingerprint is pinned in versions.env.
+    # When MongoDB rotates the key, update the .asc file and RUNSHORE_MONGODB_TOOLS_KEY_FPR together.
     apt_base
-    local platform tool_arch package deb_url deb_file
+    local platform tool_arch package
     case "${ID}:${VERSION_ID}:${ARCH}" in
         ubuntu:24.04:amd64) platform=ubuntu2404; tool_arch=x86_64 ;;
         ubuntu:24.04:arm64) platform=ubuntu2404; tool_arch=arm64 ;;
@@ -307,11 +311,27 @@ i_mongodb_tools() {
             ;;
     esac
     package="mongodb-database-tools-${platform}-${tool_arch}-${MONGODB_TOOLS_VERSION}.deb"
-    deb_file="/tmp/${package}"
-    deb_url="https://fastdl.mongodb.org/tools/db/${package}"
-    curl -fsSL "${deb_url}" -o "${deb_file}"
-    ${SUDO} env DEBIAN_FRONTEND=noninteractive apt install -y "${deb_file}"
-    rm -f "${deb_file}"
+    dl_begin
+    local base="${MONGODB_TOOLS_BASE_URL:-https://fastdl.mongodb.org/tools/db}"
+    local key="${MONGODB_TOOLS_KEY_FILE:-${SCRIPT_DIR}/keys/mongodb-tools-signing-key.asc}"
+    [[ -f "${key}" ]] || { echo "[FAIL] MongoDB tools signing key file is missing: ${key}" >&2; dl_end; return 1; }
+    [[ "${MONGODB_TOOLS_KEY_FPR}" =~ ^[0-9A-F]{40}$ ]] || { echo "[FAIL] the MongoDB tools key fingerprint pin is not set" >&2; dl_end; return 1; }
+    export GNUPGHOME="${DL_DIR}/gnupg"; mkdir -m 700 "${GNUPGHOME}"
+    gpg --batch --quiet --import "${key}" >/dev/null 2>&1 \
+        || { echo "[FAIL] could not read the MongoDB tools signing key" >&2; unset GNUPGHOME; dl_end; return 1; }
+    local got; got="$(gpg --batch --with-colons --fingerprint 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')" || true
+    [[ "${got}" == "${MONGODB_TOOLS_KEY_FPR}" ]] \
+        || { echo "[FAIL] the MongoDB tools signing key is ${got:-unreadable}, expected ${MONGODB_TOOLS_KEY_FPR} -- nothing was installed" >&2; unset GNUPGHOME; dl_end; return 1; }
+    dl_get "${base}/${package}" "${DL_DIR}/${package}" && dl_get "${base}/${package}.sig" "${DL_DIR}/${package}.sig" \
+        || { echo "[FAIL] could not download the MongoDB tools package and its signature -- nothing was installed" >&2; unset GNUPGHOME; dl_end; return 1; }
+    local st; st="$(gpg --batch --status-fd 1 --verify "${DL_DIR}/${package}.sig" "${DL_DIR}/${package}" 2>/dev/null)" || true
+    if ! printf '%s\n' "${st}" | grep -q '^\[GNUPG:\] GOODSIG ' \
+       || ! printf '%s\n' "${st}" | awk -v fp="${MONGODB_TOOLS_KEY_FPR}" '$2 == "VALIDSIG" && $NF == fp { ok = 1 } END { exit !ok }'; then
+        echo "[FAIL] the MongoDB tools package is not signed by the MongoDB tools key -- nothing was installed" >&2
+        unset GNUPGHOME; dl_end; return 1
+    fi
+    ${SUDO} env DEBIAN_FRONTEND=noninteractive apt install -y "${DL_DIR}/${package}"; local rc=$?
+    unset GNUPGHOME; dl_end; return ${rc}
 }
 i_java() { apt_i default-jre-headless; }   # Java runtime for YCSB (MongoDB workload)
 
