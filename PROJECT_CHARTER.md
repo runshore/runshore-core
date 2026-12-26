@@ -95,7 +95,8 @@ Work is reported with one of these labels:
 | `SECURITY_STANDARD`, `THREAT_MODEL` | NOT STARTED |
 | `docs/engineering/VALIDATION_EVIDENCE.md` | Written |
 | `docs/engineering/REFACTORING_PROGRESS.md` | Written |
-| `SOURCE_RECONCILIATION`, `RELEASE_AND_HANDOVER` | NOT STARTED |
+| `docs/engineering/SOURCE_RECONCILIATION.md` | Written |
+| `RELEASE_AND_HANDOVER` | NOT STARTED |
 
 (Documents marked NOT STARTED do not exist yet. They are listed so the gaps are visible, not hidden.)
 
