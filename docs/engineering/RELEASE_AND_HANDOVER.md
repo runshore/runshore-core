@@ -16,7 +16,8 @@ Status labels: COMPLETE (verified by evidence), IN PROGRESS, BLOCKED, NOT STARTE
 | Changelog | Out of date | `docs/CHANGELOG.md` stops at 2026-11-25 ("Unreleased") |
 | r5 release notes | Partly out of date | `docs/release-notes-r5.md` says there is no TEI button and that nothing is pushed. Both changed after 2026-12-19 |
 | Continuous integration | NOT STARTED | No `.github/workflows` folder |
-| Release tarball build and install tests | NOT RUN | `scripts/release/package_release.sh`, `install_test.sh`, `test_release.sh` exist but were not run this week |
+| Release tarball build and `test_release.sh` | Dry run passed 2026-12-26 (15 PASS, 0 FAIL, 3 WARN) | On a throwaway tag, not a release. See `VALIDATION_EVIDENCE.md` section 6 |
+| `install_test.sh` | NOT RUN | Installs a packaged copy on a host |
 
 Conclusion: `runshore-core` is a source repository that works from a clone. It is not a released product. No release should be cut until the NEEDS VERIFICATION items in section 5 are closed.
 
@@ -35,6 +36,8 @@ Known mismatches to fix before the first release:
 - `release.sh` says "there is no VERSION file", but `VERSION` exists and reads `2.0.0-dev`. Decide which is the source of truth.
 - `release.sh` starts from the latest `v*` tag, and there is none. Its default start is 1.0.0, which is wrong for RunShore 2.
 - The Ask AI index (`rag/index/knowledge-index.json`) was not regenerated, by instruction. The release build rejects a mismatched index, so this must be a separate, approved step.
+
+Fixed after the 2026-12-26 dry run (see `VALIDATION_EVIDENCE.md` section 6): the package now leaves out the developer-only `tools/ui/payload` folder, its credential scan accepts the exact redaction-test fixtures in `ui/backend/ai/safety_test.go`, and `test_release.sh` compares non-ASCII file names correctly. Still open from that run: 12 files that name the Mac home folder, and two settings files that exist nowhere in the repository.
 
 ## 3. Install paths
 
@@ -80,7 +83,7 @@ Installer hardening done: SEC-001 to SEC-016 are in `SECURITY_REMEDIATION_REGIST
 | `RELEASE-CANDIDATE-NOTES.md`, `docs/CHANGELOG.md`, `docs/release-notes-r5.md` brought up to date | NOT STARTED |
 | `docs/runbooks/platform-rebuild-runbook.md` | Empty file (0 lines). Needs writing or removing |
 | `docs/architecture/platform-architecture.md` | Empty file, linked from the README |
-| Release tarball build and `install_test.sh` | NOT RUN |
+| `install_test.sh`, and a package built from a real release tag | NOT RUN |
 | End-to-end install on a clean Linux host | NEEDS VERIFICATION |
 | Windows installer and PowerShell scripts | NOT RUN |
 | Real database login and workflows against deployed databases | NOT RUN (none deployed) |
@@ -98,6 +101,6 @@ Installer hardening done: SEC-001 to SEC-016 are in `SECURITY_REMEDIATION_REGIST
 1. Secret scan of full history (needs approval).
 2. Fix the `release.sh` and `VERSION` mismatch; decide the first tag.
 3. Update the three release documents.
-4. Run `package_release.sh` and `install_test.sh` on the Mac, then a clean Linux install on Lima. Record results in `VALIDATION_EVIDENCE.md`.
+4. Run `install_test.sh` on the Mac (`package_release.sh` and `test_release.sh` passed as a dry run), then a clean Linux install on Lima. Record results in `VALIDATION_EVIDENCE.md`.
 5. Update the Windows clone and run the Windows install on the laptop.
 6. Only then cut the tag.

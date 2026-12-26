@@ -24,7 +24,8 @@ git-ignored, so the reports are not in this repository; the numbers below were c
 | Lima: TEI port-forward stopped by `manage-stack.sh stop` | Stopped on Lima; port 18080 free afterwards | COMPLETE |
 | Helm installer (SEC-001) on a real host | Not exercised; see "Open" | NEEDS VERIFICATION |
 | Logins to real databases from the new stack | No database pods were deployed during these tests | NEEDS VERIFICATION |
-| Release tarball tests (2 tests) | Need a built release under `~/platform-releases` | NOT RUN |
+| Release package build and `test_release.sh` (dry run on a throwaway tag, Mac) | 15 PASS, 0 FAIL, 3 WARN at `f68efd32` | COMPLETE for the dry run; see section 6 |
+| `install_test.sh` (installs the packaged copy on a host) | Not run | NOT RUN |
 | shellcheck | Not installed | NOT RUN |
 | Cloud accounts (AWS, Azure, GCP) | Outside these tests | NOT RUN |
 
@@ -84,7 +85,7 @@ an interactive terminal left in the old folder being counted as a running proces
   install on a clean Linux host is NEEDS VERIFICATION.
 - **Databases:** no database pods were deployed in k3s during these tests. Database login from the new stack,
   deploy and destroy flows, and the monitoring registrations were not exercised here.
-- **Release tarball tests:** two tests are NOT RUN until a release tarball is built.
+- **Release tarball tests:** `test_release.sh` was run on a dry-run tarball (section 6). `install_test.sh` is NOT RUN.
 - **shellcheck** is not installed; installing it is the owner's decision.
 - **Cloud accounts and Windows:** not part of these tests. The Windows `.ps1` installer is unverified.
 - **TEI pod:** it is running on Lima (it restarts with k3s). Scaling it to 0 is the owner's decision.
@@ -94,3 +95,38 @@ an interactive terminal left in the old folder being counted as a running proces
 The scripts used for these runs (the verify script, the Lima clone, update, carry-over and full-test scripts)
 currently live in `~/Downloads` on the Mac and are not in this repository. Moving the reusable ones into
 `tools/`, as the engineering standard expects, is NOT STARTED.
+
+## 6. Release package dry run (2026-12-26)
+
+Run on the Mac with `package_release.sh` then `test_release.sh`, from a throwaway local clone with a throwaway tag
+`v0.0.1-dryrun`. The real repository got no tag; nothing was pushed. The tarball is 48 MB, with 6,501 files staged
+and 6,462 compared with the tag. Result at `f68efd32`: **15 PASS, 0 FAIL, 3 WARN**. The saved log is on the Mac
+(`logs/validation/release-dryrun-20261226T154638Z.txt`, git-ignored).
+
+What passed: checksum; one unpacked folder; manifest version; no personal notes; the Ask AI knowledge bundle matches
+the reviewed list; no secrets, licences, state or `node_modules`; the credential scan; the Ask AI corpus boundary check
+(6 accepted hit groups unchanged); the personal email scrub; package contents identical to the tag; symlinks; all 810
+shell scripts pass `bash -n`; every settings file a script sources is in the package or has an example; setup (vet,
+tests, build); backend build; frontend `npm ci` and build; proxy `npm ci`.
+
+Three problems were found on the way and fixed in the release tooling (five local commits, `f9154edb`, `37f17900`,
+`01668497`, `1aff0ab4`, `f68efd32`):
+
+| Finding | Cause | Fix |
+|---|---|---|
+| Package refused to build | A developer patch bundle, `tools/ui/payload/inhouse-v3a.tgz`, is committed, and `.tgz` files are forbidden | The 110 files in `tools/ui/payload` are left out of the package and skipped in the comparison. They stay in git |
+| Credential scan flagged `ui/backend/ai/safety_test.go` | Redaction test fixtures: Amazon's documented example key, an alphabet-order token and one sample key block | The scan accepts those exact values in that one file only. Any other secret there, or the same value elsewhere, is still reported. The first version of this fix put the values in the script as plain text and the scan flagged the script; they are now written in two pieces |
+| `test_release.sh` reported 31 files as missing and extra | Test bug. Git prints non-ASCII names as escape codes, and macOS stores accented names decomposed while git keeps them composed | The test lists names with `core.quotepath=false` and compares them as Unicode NFC. No real mismatch existed |
+
+Warnings still open:
+
+- `CHANGELOG has no 0.0.1-dryrun section`: expected for a dry run. A real release adds its section.
+- 12 files name the Mac home folder: eleven developer tools under `tools/` and `tools/ui`, `docs/reference/runshore_author_guide.html`, plus `test_release.sh`, which matches its own search string. Whether the tools stay in the consumer package is the owner's decision.
+- `inventory/runtime.env` and `observability/newrelic/deploy/kubernetes/runtime.env` are sourced by scripts but exist nowhere in the repository. The first is read from `${RUNTIME_ROOT}/inventory/`, so it is probably created at run time. NEEDS VERIFICATION.
+
+Not proven by this run: the package was not installed or started (`install_test.sh` is NOT RUN); the tag was a dry-run
+name, not a release, so the version, changelog and release notes are unchanged; no vector index was built
+(`RAG_EMBED_URL` unset), so the package searches by keyword only; the run says nothing about Linux hosts, Windows,
+databases or clouds. The test's own closing line ("good to hand over") is about the checks listed here, not about
+installation.
+
