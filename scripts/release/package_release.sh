@@ -89,6 +89,13 @@ if [[ -n "${OFFICE_LEFT_OUT}" ]]; then
     (cd "${STAGE}" && printf '%s\n' "${OFFICE_LEFT_OUT}" | tr '\n' '\0' | xargs -0 rm -f)
     ok "left out $(printf '%s\n' "${OFFICE_LEFT_OUT}" | wc -l | tr -d ' ') office/PDF document(s) -- they stay in git; clients get the Markdown docs"
 fi
+# Internal UI patch payload snapshots (tools/ui/payload) are developer-only: they stay in git and are left out of the
+# package, as RELEASE-CANDIDATE-NOTES.md says. test_release.sh skips the same folder when it compares with the tag.
+if [[ -d "${STAGE}/tools/ui/payload" ]]; then
+    PAYLOAD_N="$(find "${STAGE}/tools/ui/payload" -type f | wc -l | tr -d ' ')"
+    rm -rf "${STAGE}/tools/ui/payload"
+    ok "left out ${PAYLOAD_N} internal UI patch payload file(s) (tools/ui/payload) -- they stay in git"
+fi
 FILES="$(cd "${STAGE}" && find . -type f | sed 's|^\./||' | sort)"
 ok "staged $(echo "${FILES}" | wc -l | tr -d ' ') files"
 

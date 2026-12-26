@@ -52,7 +52,7 @@ B="$(cd "${P}" && find . -type f | sed 's|^\./||' | grep -v '^runtime/tools/' | 
 
 echo " 3. same files as git tag ${VER}"
 if git -C "${REPO}" rev-parse -q --verify "refs/tags/${VER}" >/dev/null; then
-    git -C "${REPO}" ls-tree -r --name-only "${VER}" | sort > "${T}/git.txt"
+    git -C "${REPO}" ls-tree -r --name-only "${VER}" | grep -v '^tools/ui/payload/' | sort > "${T}/git.txt"
     ( cd "${P}" && find . \( -type f -o -type l \) | sed 's|^\./||' | grep -v '^RELEASE-MANIFEST.md$' | grep -v '^knowledge_bundle/' | sort ) > "${T}/tar.txt"
     MISSING="$(comm -23 "${T}/git.txt" "${T}/tar.txt")"; EXTRA="$(comm -13 "${T}/git.txt" "${T}/tar.txt")"
     if [[ -z "${MISSING}${EXTRA}" ]]; then ok "$(wc -l < "${T}/tar.txt" | tr -d ' ') files, identical to the tag"
