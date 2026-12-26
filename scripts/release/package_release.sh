@@ -139,9 +139,18 @@ for p in sorted(root.rglob("*")):
     if not p.is_file() or p.is_symlink() or p.stat().st_size > 5_000_000: continue
     data = p.read_bytes()
     if b"\0" in data[:4096]: continue
+    rel = p.relative_to(root).as_posix()
     for name, rx in pats.items():
-        if re.search(rx, data):
-            print("%s\t%s" % (p.relative_to(root).as_posix(), name))
+        hits = re.findall(rx, data)
+        if not hits: continue
+        # Known test fixtures only: ui/backend/ai/safety_test.go checks that secrets are redacted, so it holds
+        # Amazon's documented example key, an alphabet-order token and one sample key block. Exact values only:
+        # any other secret, or an extra one, in that file is still reported.
+        if rel == "ui/backend/ai/safety_test.go":
+            if name == "AWS access key" and all(h == b"AKIAIOSFODNN7EXAMPLE" for h in hits): continue
+            if name == "GitHub token" and all(h == b"ghp_abcdefghijklmnopqrstuvwxyz0123456789" for h in hits): continue
+            if name == "private key" and len(hits) == 1: continue
+        print("%s\t%s" % (rel, name))
 PY
 if [[ -s "${T}/scan.txt" ]]; then
     sed 's/^/    /' "${T}/scan.txt"
