@@ -147,8 +147,8 @@ for p in sorted(root.rglob("*")):
         # Amazon's documented example key, an alphabet-order token and one sample key block. Exact values only:
         # any other secret, or an extra one, in that file is still reported.
         if rel == "ui/backend/ai/safety_test.go":
-            if name == "AWS access key" and all(h == b"AKIAIOSFODNN7EXAMPLE" for h in hits): continue
-            if name == "GitHub token" and all(h == b"ghp_abcdefghijklmnopqrstuvwxyz0123456789" for h in hits): continue
+            if name == "AWS access key" and all(h == b"AKIA" + b"IOSFODNN7EXAMPLE" for h in hits): continue
+            if name == "GitHub token" and all(h == b"ghp_" + b"abcdefghijklmnopqrstuvwxyz0123456789" for h in hits): continue
             if name == "private key" and len(hits) == 1: continue
         print("%s\t%s" % (rel, name))
 PY
