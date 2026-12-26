@@ -51,9 +51,11 @@ B="$(cd "${P}" && find . -type f | sed 's|^\./||' | grep -v '^runtime/tools/' | 
 [[ -z "${B}" ]] && ok "no secrets, licences, state, node_modules" || { bad "found:"; echo "${B}" | head -10 | sed 's/^/        /'; }
 
 echo " 3. same files as git tag ${VER}"
+# macOS keeps accented file names decomposed (NFD) while git keeps them composed (NFC): compare both as NFC.
+nfc() { python3 -c 'import sys,unicodedata as u; sys.stdout.buffer.write(u.normalize("NFC", sys.stdin.buffer.read().decode("utf-8","surrogateescape")).encode("utf-8","surrogateescape"))'; }
 if git -C "${REPO}" rev-parse -q --verify "refs/tags/${VER}" >/dev/null; then
-    git -C "${REPO}" -c core.quotepath=false ls-tree -r --name-only "${VER}" | grep -v '^tools/ui/payload/' | sort > "${T}/git.txt"
-    ( cd "${P}" && find . \( -type f -o -type l \) | sed 's|^\./||' | grep -v '^RELEASE-MANIFEST.md$' | grep -v '^knowledge_bundle/' | sort ) > "${T}/tar.txt"
+    git -C "${REPO}" -c core.quotepath=false ls-tree -r --name-only "${VER}" | grep -v '^tools/ui/payload/' | nfc | sort > "${T}/git.txt"
+    ( cd "${P}" && find . \( -type f -o -type l \) | sed 's|^\./||' | grep -v '^RELEASE-MANIFEST.md$' | grep -v '^knowledge_bundle/' | nfc | sort ) > "${T}/tar.txt"
     MISSING="$(comm -23 "${T}/git.txt" "${T}/tar.txt")"; EXTRA="$(comm -13 "${T}/git.txt" "${T}/tar.txt")"
     if [[ -z "${MISSING}${EXTRA}" ]]; then ok "$(wc -l < "${T}/tar.txt" | tr -d ' ') files, identical to the tag"
     else
