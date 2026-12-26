@@ -96,7 +96,7 @@ Work is reported with one of these labels:
 | `docs/engineering/VALIDATION_EVIDENCE.md` | Written |
 | `docs/engineering/REFACTORING_PROGRESS.md` | Written |
 | `docs/engineering/SOURCE_RECONCILIATION.md` | Written |
-| `RELEASE_AND_HANDOVER` | NOT STARTED |
+| `docs/engineering/RELEASE_AND_HANDOVER.md` | Written |
 
 (Documents marked NOT STARTED do not exist yet. They are listed so the gaps are visible, not hidden.)
 
