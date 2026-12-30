@@ -5,11 +5,22 @@
 
 # Platform documentation and runbooks
 docs/CLIENT_SETUP.md
+docs/progress-and-status.md
+docs/deployment-guides/postgresql-deployment.md
+docs/deployment-guides/mysql-deployment.md
+docs/deployment-guides/mongodb-deployment.md
+docs/deployment-guides/pmm-deployment.md
+docs/deployment-guides/newrelic-deployment.md
+docs/deployment-guides/splunk-deployment.md
+docs/registration/README.md
+docs/registration/postgresql-registration.md
+docs/registration/mysql-registration.md
+docs/registration/mongodb-registration.md
+docs/extending/adding-a-database.md
+docs/extending/adding-an-observability-tool.md
 # HELD (empty in the dev repo too): docs/architecture/platform-architecture.md
 docs/architecture/runtime-state.md
 # HELD (empty in the dev repo too): docs/deployment-guides/aws-kubernetes-deployment.md
-# HELD (empty in the dev repo too): docs/deployment-guides/newrelic-deployment.md
-# HELD (empty in the dev repo too): docs/deployment-guides/postgresql-deployment.md
 # HELD (dev command x1 (lines 17)): docs/runbooks/disaster-recovery-runbook.md
 # HELD (empty in the dev repo too): docs/runbooks/platform-rebuild-runbook.md
 # HELD (dev command x4 (lines 67,88,89,90)): docs/sybase-image.md
