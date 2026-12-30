@@ -14,7 +14,7 @@ The provider dispatcher in `db-platform/postgres/pitr/kubernetes/create_pitr_clo
 
 | Resolved scope/provider | Implementation | Backup source |
 |---|---|---|
-| `kubernetes`, `local`, `minikube`, `kind`, `vm` | `create_pitr_clone_cluster_kubernetes.sh` | Local MinIO Barman Object Store |
+| `kubernetes`, `local`, `kind`, `vm` (and other local aliases) | `create_pitr_clone_cluster_kubernetes.sh` | Local MinIO Barman Object Store |
 | `gcp` | `create_pitr_clone_cluster_gcp.sh` | GCS Barman Object Store |
 | `aws`, `azure` | `create_pitr_clone_cluster_cloud.sh` | The source cluster's configured Barman Object Store |
 

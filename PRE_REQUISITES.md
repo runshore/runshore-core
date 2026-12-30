@@ -182,7 +182,7 @@ Actual requirements depend on the database engines, replicas, observability comp
 - Have network access to the official operating-system, Go, Node.js, Kubernetes, Helm, and container registries/package sources required by the chosen deployment.
 - The standard installer profile installs the RunShore source runtime (Go and Node.js), K3s/containerd, `kubectl`, Helm, and platform utilities including Python 3, `jq`, Git, `curl`, and `lsof`, plus Terraform and the AWS, Azure and GCP CLIs.
 - Database clients and Podman tooling are optional profiles or feature-specific prerequisites; install only those required by your selected deployment.
-- Docker and Minikube are not installed by the containerd-edition customer installer.
+- No container desktop or separate local Kubernetes tool is installed by the containerd-edition customer installer.
 
 ### Installation and validation
 
@@ -311,7 +311,7 @@ For GitHub Enterprise or another SSH host, obtain that host's name and fingerpri
 
 ## 7. Keep user accounts and repository locations consistent
 
-SSH keys, `known_hosts`, Git configuration, and GitHub CLI credentials belong to a particular OS/Linux user. For example, `/home/customer/.ssh/known_hosts` and `/root/.ssh/known_hosts` are separate. Authentication configured for one user is not automatically available to another.
+SSH keys, `known_hosts`, Git configuration, and GitHub CLI credentials belong to a particular OS/Linux user. For example, `/home/<user>/.ssh/known_hosts` and `/root/.ssh/known_hosts` are separate. Authentication configured for one user is not automatically available to another.
 
 - Use one designated, non-root account for RunShore source and application work.
 - On Windows, perform Linux Git operations as the named WSL user, not `root`.

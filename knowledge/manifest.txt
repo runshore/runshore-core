@@ -21,8 +21,8 @@ docs/extending/adding-an-observability-tool.md
 # HELD (empty in the dev repo too): docs/architecture/platform-architecture.md
 docs/architecture/runtime-state.md
 # HELD (empty in the dev repo too): docs/deployment-guides/aws-kubernetes-deployment.md
-# HELD (dev command x1 (lines 17)): docs/runbooks/disaster-recovery-runbook.md
-# HELD (empty in the dev repo too): docs/runbooks/platform-rebuild-runbook.md
+docs/runbooks/disaster-recovery-runbook.md
+docs/runbooks/platform-rebuild-runbook.md
 # HELD (dev command x4 (lines 67,88,89,90)): docs/sybase-image.md
 # Environments (Mac / Linux Lima / Windows WSL2) and repository sync - 21 Nov 2026
 docs/repo-sync/README.md
@@ -81,3 +81,37 @@ learning/curriculum/operating-systems/macos/02-files-permissions-processes.md
 learning/curriculum/operating-systems/macos/03-homebrew-launchd-logs.md
 learning/curriculum/operating-systems/zsh/01-zsh-essentials.md
 learning/curriculum/databases/postgresql/01-secure-connections-tls.md
+
+# Public-release corpus expansion (Dec 2026)
+PRE_REQUISITES.md
+README.md
+docs/deployment-guides/cloud-deployment.md
+docs/design-decisions/ownership-and-permissions.md
+docs/engineering/PLATFORM_ARCHITECTURE.md
+docs/engineering/REPOSITORY_STRUCTURE.md
+docs/engineering/SCRIPT_INVENTORY.md
+docs/engineering/VALIDATION_EVIDENCE.md
+docs/operations/backup-and-recovery.md
+docs/operations/replication-and-failover.md
+docs/operations/workloads.md
+docs/overview/what-is-runshore.md
+docs/reference/ask-ai-and-learn.md
+docs/reference/glossary-and-faq.md
+docs/reference/knowledge/README.md
+docs/reference/knowledge/diagnostics-evidence.md
+docs/reference/knowledge/evidence-and-ask-ai.md
+docs/reference/knowledge/insights-how-it-works.md
+docs/reference/knowledge/known-harmless-messages.md
+docs/reference/knowledge/secure-database-connections.md
+docs/reference/knowledge/tests-under-load.md
+docs/reference/knowledge/timings-how-counted.md
+docs/reference/knowledge/workload-ai-assessment.md
+docs/reference/knowledge/workload-evidence.md
+docs/reference/knowledge/workload-report-data.md
+docs/reference/knowledge/workload-report-page.md
+docs/reference/knowledge/workloads-window.md
+docs/reference/security-model.md
+docs/reference/ui-guide.md
+docs/reference/what-runshore-collects.md
+docs/troubleshooting/2026-10-09/01-which-credentials-deploy-uses.md
+docs/troubleshooting/known-failures.md

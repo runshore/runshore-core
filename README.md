@@ -95,8 +95,8 @@ A **release proof** copies the repository without development tooling, rebuilds 
 
 RunShore uses one local Kubernetes runtime across all three customer platforms:
 **K3s + containerd on Ubuntu 24.04**. macOS runs that Ubuntu guest in Lima;
-Linux runs it natively; Windows runs it in WSL 2. Docker Desktop and Minikube
-are not installed by the customer setup. Terraform and the AWS, Azure and GCP
+Linux runs it natively; Windows runs it in WSL 2. No separate
+container desktop is installed by the customer setup. Terraform and the AWS, Azure and GCP
 CLIs are installed by default so every cloud scope is available.
 
 ### macOS

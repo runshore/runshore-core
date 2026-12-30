@@ -56,7 +56,7 @@ Ports: frontend 5173, Node proxy 9999, backend 8080. The embedding service is re
 
 | Environment | Runtime | Notes |
 |---|---|---|
-| Local | K3s with containerd on Ubuntu 24.04 | macOS runs that Ubuntu guest in Lima, Linux runs it natively, Windows runs it in WSL 2. Docker Desktop and Minikube are not installed by the customer setup. |
+| Local | K3s with containerd on Ubuntu 24.04 | macOS runs that Ubuntu guest in Lima, Linux runs it natively, Windows runs it in WSL 2. No container desktop is installed by the customer setup. |
 | AWS | EKS through Terraform | `platform/cloud/aws` |
 | Azure | AKS through Terraform | `platform/cloud/azure` |
 | GCP | GKE through Terraform | `platform/cloud/gcp` |
