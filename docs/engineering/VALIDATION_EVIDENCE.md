@@ -22,7 +22,7 @@ git-ignored, so the reports are not in this repository; the numbers below were c
 | Lima: live stack runs from the new repo | UI, proxy and API processes run from `~/runshore-core`; UI and API answer | COMPLETE |
 | Lima: boot service starts the new repo | Verified after a VM restart on 2026-12-25 | COMPLETE |
 | Lima: TEI port-forward stopped by `manage-stack.sh stop` | Stopped on Lima; port 18080 free afterwards | COMPLETE |
-| Helm installer (SEC-001) on a real host | Not exercised; see "Open" | NEEDS VERIFICATION |
+| Helm installer (SEC-001) on a real host | Installed at the pinned 3.22.1 on a clean host, installer exit code 0; the checksum line in the installer log is not yet read | COMPLETE for the install, log check pending |
 | Clean Ubuntu 24.04 host (new Lima VM): clone, prerequisite install, setup, `validate` | `validate` RESULT: PASS (0 failures, 0 warnings) at `817fa03d` | COMPLETE, see section 7 |
 | Logins to a real database from the new stack (PostgreSQL) | Cluster healthy; superuser and application logins pass | COMPLETE for PostgreSQL, see section 7 |
 | Logins to MySQL, MongoDB | Not deployed on the new VM | NOT RUN |
