@@ -43,7 +43,7 @@ Fixed after the 2026-12-26 dry run (see `VALIDATION_EVIDENCE.md` section 6): the
 
 | Host | Entry point | Proven this week |
 |---|---|---|
-| Native Linux | `scripts/install/install_prereqs_linux.sh`, `runshore_service_linux.sh` | Signature checks for the AWS CLI and MongoDB tools verified against real vendor packages on Lima. Full install NEEDS VERIFICATION |
+| Native Linux | `scripts/install/install_prereqs_linux.sh`, `runshore_service_linux.sh` | Signature checks for the AWS CLI and MongoDB tools verified against real vendor packages on Lima. Full install on a clean Ubuntu 24.04 VM from a git clone verified 2026-12-26: `validate` PASS (`VALIDATION_EVIDENCE.md` section 7) |
 | macOS with Lima | `scripts/install/install_prereqs_macos.sh`, `macos_lima.sh` | Lima is the working Linux test host (k3s). Mac prerequisite install NEEDS VERIFICATION |
 | Windows with WSL2 | `scripts/install/windows/` and the Windows app (`RunShore-Setup.exe`, Inno Setup) | NOT RUN. PowerShell and the installer were not executed this week |
 
@@ -65,7 +65,7 @@ Installer hardening done: SEC-001 to SEC-016 are in `SECURITY_REMEDIATION_REGIST
 
 - Authoritative repository: `runshore/runshore-core` on GitHub (private since 2026-12-26), branch `main`. Work is done on the Mac in `integration/platform-modernisation` and pushed by fast-forward only.
 - Audit trail on `origin`: branches `feature/sybase`, `feature/sql-server-kubernetes` and tag `pre-sybase-cloudwatch-removal`. Do not delete them.
-- Lima VM `runshore-linux` is a test clone updated by fast-forward. The Windows laptop is a later test clone, not yet updated.
+- Lima VM `runshore-linux2` is the clean test host: a git clone of `main` updated by fast-forward, installed from scratch on 2026-12-26 and healthy. The older VM `runshore-linux` is stopped, kept as a fallback and not deleted; its unique data is backed up on the Mac. The Windows laptop is a later test clone, not yet updated.
 - Ownership: `CODEOWNERS` is `* @linussbap`. Commits use that identity. History was not rewritten.
 
 ### Working rules a new engineer must keep
@@ -84,9 +84,9 @@ Installer hardening done: SEC-001 to SEC-016 are in `SECURITY_REMEDIATION_REGIST
 | `docs/runbooks/platform-rebuild-runbook.md` | Empty file (0 lines). Needs writing or removing |
 | `docs/architecture/platform-architecture.md` | Empty file, linked from the README |
 | `install_test.sh`, and a package built from a real release tag | NOT RUN |
-| End-to-end install on a clean Linux host | NEEDS VERIFICATION |
+| End-to-end install on a clean Linux host | COMPLETE from a git clone on Ubuntu 24.04 (2026-12-26, `validate` PASS). From a packaged tarball: NOT RUN |
 | Windows installer and PowerShell scripts | NOT RUN |
-| Real database login and workflows against deployed databases | NOT RUN (none deployed) |
+| Real database login and workflows against deployed databases | PostgreSQL: COMPLETE (healthy 3-instance cluster, logins pass, backup and PITR assessment success). MySQL, MongoDB: NOT RUN |
 | Cloud deployments (AWS, Azure, GCP) | NOT RUN (no cloud accounts used) |
 | Full-history secret scan (gitleaks) | NOT STARTED. Needs approval to install. Do it before sharing the repository |
 | shellcheck across scripts | NOT RUN |
@@ -101,6 +101,6 @@ Installer hardening done: SEC-001 to SEC-016 are in `SECURITY_REMEDIATION_REGIST
 1. Secret scan of full history (needs approval).
 2. Fix the `release.sh` and `VERSION` mismatch; decide the first tag.
 3. Update the three release documents.
-4. Run `install_test.sh` on the Mac (`package_release.sh` and `test_release.sh` passed as a dry run), then a clean Linux install on Lima. Record results in `VALIDATION_EVIDENCE.md`.
+4. Run `install_test.sh` on the Mac (`package_release.sh` and `test_release.sh` passed as a dry run), then repeat the clean Linux install from the packaged tarball. The clean install from a git clone is done and recorded in `VALIDATION_EVIDENCE.md` section 7.
 5. Update the Windows clone and run the Windows install on the laptop.
 6. Only then cut the tag.

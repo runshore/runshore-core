@@ -23,7 +23,9 @@ git-ignored, so the reports are not in this repository; the numbers below were c
 | Lima: boot service starts the new repo | Verified after a VM restart on 2026-12-25 | COMPLETE |
 | Lima: TEI port-forward stopped by `manage-stack.sh stop` | Stopped on Lima; port 18080 free afterwards | COMPLETE |
 | Helm installer (SEC-001) on a real host | Not exercised; see "Open" | NEEDS VERIFICATION |
-| Logins to real databases from the new stack | No database pods were deployed during these tests | NEEDS VERIFICATION |
+| Clean Ubuntu 24.04 host (new Lima VM): clone, prerequisite install, setup, `validate` | `validate` RESULT: PASS (0 failures, 0 warnings) at `817fa03d` | COMPLETE, see section 7 |
+| Logins to a real database from the new stack (PostgreSQL) | Cluster healthy; superuser and application logins pass | COMPLETE for PostgreSQL, see section 7 |
+| Logins to MySQL, MongoDB | Not deployed on the new VM | NOT RUN |
 | Release package build and `test_release.sh` (dry run on a throwaway tag, Mac) | 15 PASS, 0 FAIL, 3 WARN at `f68efd32` | COMPLETE for the dry run; see section 6 |
 | `install_test.sh` (installs the packaged copy on a host) | Not run | NOT RUN |
 | shellcheck | Not installed | NOT RUN |
@@ -80,11 +82,11 @@ an interactive terminal left in the old folder being counted as a running proces
 
 ## 4. Open
 
-- **Helm installer (SEC-001):** the pinned, checksum-verified installer was tested only against a mock download
-  server. On Lima, Helm was already installed (3.22.2, the pin is 3.22.1), so the installer was skipped. A real
-  install on a clean Linux host is NEEDS VERIFICATION.
-- **Databases:** no database pods were deployed in k3s during these tests. Database login from the new stack,
-  deploy and destroy flows, and the monitoring registrations were not exercised here.
+- **Helm installer (SEC-001):** the installer ran on a clean host (section 7) and installed Helm at the pinned version
+  3.22.1 (installer exit code 0; it stops on a checksum mismatch). The earlier mock-server test and this real install
+  agree. Reading the saved installer log for the checksum line is still to do.
+- **Databases:** PostgreSQL is deployed and checked on the new VM (section 7). MySQL, MongoDB, the monitoring
+  registrations and the other flows were not exercised.
 - **Release tarball tests:** `test_release.sh` was run on a dry-run tarball (section 6). `install_test.sh` is NOT RUN.
 - **shellcheck** is not installed; installing it is the owner's decision.
 - **Cloud accounts and Windows:** not part of these tests. The Windows `.ps1` installer is unverified.
@@ -130,3 +132,36 @@ name, not a release, so the version, changelog and release notes are unchanged; 
 databases or clouds. The test's own closing line ("good to hand over") is about the checks listed here, not about
 installation.
 
+## 7. Clean-host install on a new Lima VM (2026-12-26 to 2026-12-30)
+
+Host: Lima VM `runshore-linux2` (Lima 2.3.0, vz, x86_64), Ubuntu 24.04.5, 8 CPUs, 16 GB, 80 GB disk (67 GB free after
+install). It was created without the project's tools; the check before the install listed 14 required tools as
+missing, which is what a clean host should show. The earlier VM `runshore-linux` was stopped (not deleted) and its
+unique data was copied to the Mac and checksum-verified first (git bundle of the old dev repo with its 48 unpushed
+commits, evidence reports, work copies and the SAP ASE media). The Mac backup folder holds credentials and stays out of git.
+
+| Step | Result | Status |
+|---|---|---|
+| `git clone -b main` over SSH with a new read-only deploy key | HEAD `817fa03d`, equal to the Mac's `origin/main` | COMPLETE |
+| `install_prereqs_linux.sh` (default profile) | Exit code 0. Go 1.27.1, Node 24.11.0, npm 11.6.1, k3s 1.37.4 (active), kubectl 1.38.0, Helm 3.22.1, Terraform 1.17.3, AWS CLI 2.44.8, Azure CLI 2.94.1, gcloud 596.0.2, Maven, PHP 8.3, ripgrep, Java 25 | COMPLETE |
+| `check_prereqs.sh` | "All required tools are present" | COMPLETE |
+| `setup/setup.sh` | Created the settings files, built and started the platform, installed the database clients, installed `runshore-stack.service`. All credential screens were left empty (no New Relic, Splunk or Ask AI keys), so those paths are untested | COMPLETE for setup; credential paths NOT RUN |
+| `linux_host.sh validate` | RESULT: PASS (failures 0, warnings 0): OS, CPUs, memory, disk, systemd, tools, k3s node Ready, service enabled and active, UI :5173, proxy :9999 and backend :8080 all HTTP 200 | COMPLETE |
+| UI in the Mac browser | Loaded at `localhost:5173` (screenshots); host chip showed Linux VM, branch `main` | COMPLETE |
+| PostgreSQL deploy from the UI (Demo, Kubernetes) | CloudNativePG cluster `platform-postgres`: 3 of 3 instances ready, "Cluster in healthy state", PostgreSQL 17.11, 20 Gi volume each, a MinIO pod and an S3 backup credentials secret present | COMPLETE |
+| PostgreSQL logins (2026-12-30) | Superuser login passes (primary, not in recovery). `appuser` logs in over TCP to `appdb` through the `-rw` service | COMPLETE |
+| Recovery and PITR assessment (UI) | Started 01:38:06, finished 01:42:13 UTC on 2026-12-30, 4m09s, "Status: success": baseline seeded, a backup was triggered, a point-in-time clone built and then removed (only `platform-postgres` left). Read from the activity feed on screen; the full log was not saved | COMPLETE (feed), log not saved |
+
+Findings from this work:
+
+| Finding | Detail | Action |
+|---|---|---|
+| The prerequisite installer needs an interactive terminal | `install_prereqs_linux.sh` stops with "No interactive terminal is available for sudo authentication" when run through a pipe. This is deliberate | Kept. Scripts that drive a VM must hand it a real terminal. Automated installs would need a documented non-interactive option, a decision for the owner |
+| "Run assessment" button on Assess for demo databases | The backend answers 409 ("arrive in the next step") for demo databases, so the button could only fail. The Customer and Inhouse workspaces use it and are unchanged | Fixed in `72433dcc` (button hidden for demo databases only); lint and build pass on the VM and Mac |
+| Barman Cloud native backup method is deprecated | The assessment feed printed a warning that the `barmanObjectStore` method will be removed in CloudNativePG 1.28.0 and the plugin should be used. Which manifest still sets it is NEEDS VERIFICATION | Open. The Barman plugin is already installed by `deploy_barman_cloud_plugin.sh`; review `db-platform/postgres/manifests` before the operator is upgraded |
+| Frontend build warning | One chunk is 585 kB, over the 500 kB advisory limit | Low. Not changed |
+| Pods restarted once, 26 minutes before the check | The cluster returned to healthy by itself; cause not examined (the Mac may have slept) | Low. Noted only |
+
+Not proven by this run: installation from a packaged release tarball or `install_test.sh` (NOT RUN); MySQL and MongoDB
+deployments; the monitoring tool registrations (PMM was not examined); Ask AI; New Relic and Splunk; cloud accounts;
+Windows; shellcheck. The result covers one host type (Ubuntu 24.04 on Lima, x86_64) and says nothing about others.
