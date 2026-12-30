@@ -6,7 +6,7 @@ import CollapsibleSection from "../shared/CollapsibleSection"; // runshore-colla
 import { useCallback, useEffect, useState } from "react";
 import { getCustomerDatabaseAssessment, listCustomerDatabases, runCustomerDatabaseAssessment } from "./observeApi";
 import ContextBadge from "./ContextBadge";
-import { dbOptionLabel } from "./dbContext";
+import { dbContext, dbOptionLabel } from "./dbContext";
 
 const btn = { height: "30px", padding: "0 12px", borderRadius: "4px", border: "1px solid #484F5A", background: "#272C36", color: "#E3E7EC", fontSize: "11px", fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)" };
 const btnMain = { ...btn, background: "#246B52", borderColor: "#347D63", color: "#FFFFFF" };
@@ -154,6 +154,8 @@ export default function AssessPanel({ styles }) {
   const header = styles?.panelHeader || {};
   const title = styles?.panelTitle || {};
   const st = report ? STATUS[report.status] || STATUS.amber : null;
+  // dbplat-assess-hide-demo-run: for a demo database RunShore deployed, this action answers "arrive in the next step" (409), so it is not offered; demo assessments run from Recovery and PITR assessment (left panel).
+  const isDemo = dbContext(databases.find((d) => d.name === selected)) === "DEMO";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -166,9 +168,9 @@ export default function AssessPanel({ styles }) {
           </select>
         </label>
         <ContextBadge db={databases.find((d) => d.name === selected)} />
-        <button type="button" style={btnMain} disabled={busy || !selected} onClick={run}>{busy ? "Assessing (about 15 s)..." : "Run assessment"}</button>
+        {!isDemo && <button type="button" style={btnMain} disabled={busy || !selected} onClick={run}>{busy ? "Assessing (about 15 s)..." : "Run assessment"}</button>}
         {report && <button type="button" style={btn} onClick={() => download(report)}>Download report (Markdown)</button>}
-        <span style={{ color: "#A4AAB3", fontSize: "11px" }}>{report ? `Created ${report.created_at}` : "Runs a fresh Discover and Activity reading, then builds the report. Read-only."}</span>
+        <span style={{ color: "#A4AAB3", fontSize: "11px" }}>{report ? `Created ${report.created_at}` : isDemo ? "Demo database: run its assessment from Recovery and PITR assessment in the left panel." : "Runs a fresh Discover and Activity reading, then builds the report. Read-only."}</span>
       </section>
 
       {(message || checks.length > 0) && (
