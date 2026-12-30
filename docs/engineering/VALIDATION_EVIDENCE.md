@@ -22,7 +22,7 @@ git-ignored, so the reports are not in this repository; the numbers below were c
 | Lima: live stack runs from the new repo | UI, proxy and API processes run from `~/runshore-core`; UI and API answer | COMPLETE |
 | Lima: boot service starts the new repo | Verified after a VM restart on 2026-12-25 | COMPLETE |
 | Lima: TEI port-forward stopped by `manage-stack.sh stop` | Stopped on Lima; port 18080 free afterwards | COMPLETE |
-| Helm installer (SEC-001) on a real host | Installed at the pinned 3.22.1 on a clean host, installer exit code 0; the checksum line in the installer log is not yet read | COMPLETE for the install, log check pending |
+| Helm installer (SEC-001) on a real host | Installed at the pinned 3.22.1 on a clean host, installer exit code 0; the checksum line is not yet found: a search of the Lima install log for checksum, signature and SEC lines on 2026-12-30 returned no lines | COMPLETE for the install, log check pending |
 | Clean Ubuntu 24.04 host (new Lima VM): clone, prerequisite install, setup, `validate` | `validate` RESULT: PASS (0 failures, 0 warnings) at `817fa03d` | COMPLETE, see section 7 |
 | Logins to a real database from the new stack (PostgreSQL) | Cluster healthy; superuser and application logins pass | COMPLETE for PostgreSQL, see section 7 |
 | Logins to MySQL, MongoDB | Not deployed on the new VM | NOT RUN |
@@ -30,6 +30,8 @@ git-ignored, so the reports are not in this repository; the numbers below were c
 | `install_test.sh` (installs the packaged copy on a host) | Not run | NOT RUN |
 | shellcheck | Not installed | NOT RUN |
 | Cloud accounts (AWS, Azure, GCP) | Outside these tests | NOT RUN |
+| Windows laptop (WSL): update and `validate` | PASS at `8cff1da4`, 0 failures, 1 warning (6 GB memory); see section 7 | COMPLETE for validate |
+| Ask AI meaning index rebuilt with the real model | 355 chunks, rebuild is a no-op, verified; live use not tested; see section 7 | COMPLETE for the build |
 
 ## 1. Mac verification history
 
@@ -151,6 +153,8 @@ commits, evidence reports, work copies and the SAP ASE media). The Mac backup fo
 | PostgreSQL deploy from the UI (Demo, Kubernetes) | CloudNativePG cluster `platform-postgres`: 3 of 3 instances ready, "Cluster in healthy state", PostgreSQL 17.11, 20 Gi volume each, a MinIO pod and an S3 backup credentials secret present | COMPLETE |
 | PostgreSQL logins (2026-12-30) | Superuser login passes (primary, not in recovery). `appuser` logs in over TCP to `appdb` through the `-rw` service | COMPLETE |
 | Recovery and PITR assessment (UI) | Started 01:38:06, finished 01:42:13 UTC on 2026-12-30, 4m09s, "Status: success": baseline seeded, a backup was triggered, a point-in-time clone built and then removed (only `platform-postgres` left). Read from the activity feed on screen; the full log was not saved | COMPLETE (feed), log not saved |
+| Ask AI meaning (vector) index rebuilt (2026-12-30, `8cff1da4`) | TEI pod started, index built with `BAAI/bge-small-en-v1.5`: 355 chunks, 355 embedded, 384 dimensions, 2,056,959 bytes; second build embedded 0 and left the file identical; verified against the shipped corpus; TEI scaled back to 0. The index is git-ignored. `go test -count=1 ./ai/...` passed on the same host and commit before the rebuild. Whether the running Ask AI loads the new index without a restart, and the answer quality with the new documents, were not tested | COMPLETE for the build and verification; live use NOT RUN |
+| Windows laptop (WSL `RunShore-Ubuntu-24.04`), updated to `8cff1da4`, `linux_host.sh validate` | RESULT: PASS (failures 0, warnings 1: memory 6 GB, 8 GB or more recommended). The laptop has not deployed a database | COMPLETE for validate; deploys NOT RUN |
 
 Findings from this work:
 
