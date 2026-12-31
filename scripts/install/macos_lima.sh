@@ -90,7 +90,19 @@ step "3. Prepare the source package"
 # runtime state, build output, dependency directories, logs or backup bundles,
 # nor software/ (SAP media and built images: the SAP installer goes in by step 4b,
 # checked and checksummed, and only when the customer supplies it).
-tar -czf "${ARCHIVE}" \
+# runshore-private-env: never send this computer's private settings into the VM.
+# "._*" are the extra files macOS makes; they are left out too.
+PRIVATE=(--exclude='._*' --exclude='*.local.env' --exclude='*.secrets.env')
+# 1) every *.env file that is not committed to Git (when this folder is a Git copy)
+while IFS= read -r f; do PRIVATE+=("--exclude=./$f"); done \
+    < <(git -C "${REPO_ROOT}" ls-files --others -- '*.env' 2>/dev/null)
+# 2) every settings file made from a .example template (also works without Git)
+for f in "${REPO_ROOT}"/shared/env/*.env.example; do
+    [ -e "$f" ] && PRIVATE+=("--exclude=./shared/env/$(basename "${f%.example}")")
+done
+# COPYFILE_DISABLE and the two --no- options leave out macOS-only file attributes.
+COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "${ARCHIVE}" \
+    "${PRIVATE[@]}" \
     --exclude='./.git' --exclude='*/.git' \
     --exclude='*/node_modules' --exclude='./node_modules' \
     --exclude='./shared/secrets' --exclude='./shared/secrets/**' \
