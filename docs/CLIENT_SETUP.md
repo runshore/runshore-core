@@ -256,8 +256,9 @@ save it in ADMIN → then register your databases.
 **New Relic** — enter the license key before deploying. Sybase monitoring
 also needs the account ID and insert key.
 
-**Splunk** — on Docker, choose the admin password in setup. On Kubernetes and
-the clouds Splunk creates its own; see it under CONNECTION INFO → Show.
+**Splunk** (the log analytics server) — on Docker, choose the admin password in setup. On Kubernetes and
+the clouds Splunk creates its own login; to look up the login for Splunk running in Kubernetes, open
+CONNECTION INFO → Show.
 Upload a licence file in setup or ADMIN, or run on the trial licence.
 
 **Sybase (SAP ASE)** — SAP software is never included or downloaded by the

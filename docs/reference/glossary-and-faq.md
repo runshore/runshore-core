@@ -2,6 +2,8 @@
 
 ## Glossary
 
+### Platform and environments
+
 | Term | Meaning |
 |---|---|
 | Scope | The environment an action targets: local Kubernetes, AWS, Azure or GCP. Scripts receive it as `SCOPE` |
@@ -10,16 +12,31 @@
 | Lima, WSL 2 | How the Ubuntu environment runs on macOS and Windows |
 | Operator | Software that runs a database on Kubernetes: Percona XtraDB Cluster operator (MySQL), CloudNativePG (PostgreSQL), Percona Server for MongoDB operator |
 | PXC / CNPG / PSMDB | Short names for those three operators and their clusters |
+
+### Backup, recovery and logs
+
+| Term | Meaning |
+|---|---|
 | PITR | Point-in-time recovery: restoring to an exact moment using a backup plus archived logs |
 | Barman Cloud | The backup tool CloudNativePG uses to archive backups and write-ahead logs |
 | PBM | Percona Backup for MongoDB |
 | WAL, binlog, oplog | The write-ahead log (PostgreSQL), binary log (MySQL) and operations log (MongoDB) used for replication and PITR |
 | MinIO | An S3-compatible object store used for local backups |
+| Evidence | Saved results (logs, scorecards, samples) that back every assessment claim |
+| Verification gate | The final destroy step that fails if anything billable remains in the cloud |
+
+### Monitoring tools
+
+| Term | Meaning |
+|---|---|
 | PMM | Percona Monitoring and Management, a database metrics tool |
 | New Relic, Splunk | Commercial observability tools RunShore can register databases with; Splunk collects logs through its HTTP event collector (HEC) |
 | Registration | Connecting a database to a monitoring tool. "Registered" means the registration exists; "validated" means data arrives |
-| Evidence | Saved results (logs, scorecards, samples) that back every assessment claim |
-| Verification gate | The final destroy step that fails if anything billable remains in the cloud |
+
+### Ask AI
+
+| Term | Meaning |
+|---|---|
 | TEI | Text Embeddings Inference, the optional service behind meaning search |
 | RAG | Retrieval-augmented generation: Ask AI retrieves documents before answering |
 | Corpus, manifest | The reviewed documents Ask AI may search, and the allowlist file that names them |
