@@ -33,7 +33,11 @@ bash "${SCRIPT_DIR}/install_prereqs_macos.sh"
 command -v limactl >/dev/null 2>&1 || fail "Lima is not available on PATH. Open a new Terminal and run setup again."
 
 step "2. Create or start the isolated Ubuntu VM"
-if ! limactl list --format '{{.Name}}' 2>/dev/null | grep -Fxq "${VM}"; then
+# Read the VM list first, then search it. Piping limactl into 'grep -q' fails under
+# pipefail: grep exits at the first match, limactl is cut off (exit 141) and an
+# existing VM looks missing, so the script tried to create it again.
+VM_NAMES="$(limactl list --format '{{.Name}}' 2>/dev/null || true)"
+if ! grep -Fxq "${VM}" <<<"${VM_NAMES}"; then
     SET='.mounts=[] | .containerd.system=false | .containerd.user=false | .portForwards=[{"guestPort":5173,"hostPort":5173},{"guestPort":9999,"hostPort":9999},{"guestPort":8080,"hostPort":8080},{"guestPort":18443,"hostPort":18443},{"guestPort":18000,"hostPort":18000},{"guestPort":8088,"hostPort":8088},{"guestPort":3000,"hostPort":3000},{"guestPort":8888,"hostPort":8888},{"guestPort":8001,"hostPort":8001},{"guestPort":8082,"hostPort":8082},{"guestPortRange":[1,65535],"ignore":true}]'
     echo "+ limactl create --name=${VM} --cpus=${CPUS} --memory=${MEMORY} --disk=${DISK} template:ubuntu-${UBUNTU_VERSION}"
     if ! limactl create --name="${VM}" --tty=false --cpus="${CPUS}" --memory="${MEMORY}" --disk="${DISK}" --set "${SET}" "template:ubuntu-${UBUNTU_VERSION}"; then
