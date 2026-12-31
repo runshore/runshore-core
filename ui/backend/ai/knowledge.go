@@ -414,6 +414,7 @@ func (d *dispatcher) searchRunbooks(res *toolResult, query string, selectedDatab
 	if len(selectedDatabase) > 0 {
 		database = selectedDatabase[0]
 	}
+	database = knowledgeDatabaseForQuery(query, database)
 	root := docsRoot()
 	if root == "" {
 		res.Reason = "the platform docs folder was not found"

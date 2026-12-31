@@ -5,6 +5,20 @@ import (
 	"strings"
 )
 
+// maxDBKnowledge names SAP MaxDB in knowledge search only. MaxDB is not in
+// validDatabases: the UI cannot select it and no state tool reports on it.
+const maxDBKnowledge = "maxdb"
+
+// knowledgeDatabaseForQuery returns the engine whose documents answer the query.
+// The UI always sends the selected engine, so without this a question that names
+// MaxDB would be answered from (for example) the MySQL documents only.
+func knowledgeDatabaseForQuery(query, selected string) string {
+	if databaseMarkers(query)[maxDBKnowledge] {
+		return maxDBKnowledge
+	}
+	return selected
+}
+
 // databaseMarkers extracts explicit database-engine identifiers from source
 // paths, headings and content. Multi-engine sections are considered ambiguous.
 func databaseMarkers(values ...string) map[string]bool {
@@ -21,6 +35,8 @@ func databaseMarkers(values ...string) map[string]bool {
 				found["mysql"] = true
 			case "mongo", "mongodb", "psmdb":
 				found["mongodb"] = true
+			case "maxdb", "sapdb", "livecache":
+				found[maxDBKnowledge] = true
 			}
 		}
 	}
@@ -35,6 +51,11 @@ func databaseContextMatches(database, source, heading, content string) bool {
 	markers := databaseMarkers(source, heading, content)
 	if len(markers) == 0 {
 		return true // engine-neutral reference material
+	}
+	if database == maxDBKnowledge {
+		// MaxDB is documented mainly as a migration source, so its pages name the
+		// target engine as well. Accept those, but never another engine's own page.
+		return markers[maxDBKnowledge]
 	}
 	return len(markers) == 1 && markers[database]
 }

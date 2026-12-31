@@ -115,3 +115,11 @@ docs/reference/ui-guide.md
 docs/reference/what-runshore-collects.md
 docs/troubleshooting/2026-10-09/01-which-credentials-deploy-uses.md
 docs/troubleshooting/known-failures.md
+
+# SAP MaxDB (branch feature/maxdb-kubernetes, Dec 2026)
+docs/deployment-guides/maxdb-deployment.md
+docs/engineering/DECISION_RECORD_MAXDB_SEPARATE_BRANCH.md
+docs/reference/maxdb-dba-guide.md
+docs/reference/maxdb-to-postgresql-migration.md
+learning/curriculum/databases/maxdb/01-architecture-and-first-session.md
+learning/curriculum/databases/maxdb/02-backup-and-recovery.md

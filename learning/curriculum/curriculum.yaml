@@ -166,6 +166,13 @@ areas:
           title: MongoDB Manual
           owner: MongoDB Inc.
           url: https://www.mongodb.com/docs/manual/
+      - id: maxdb
+        title: SAP MaxDB
+        summary: Volumes, savepoints, backup and moving off MaxDB. Reference only; on its own branch, local Kubernetes.
+        official:
+          title: SAP MaxDB documentation
+          owner: SAP
+          url: https://maxdb.sap.com/
 
   - id: observability
     title: Observability
