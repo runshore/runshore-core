@@ -107,7 +107,9 @@ check "wrong processor: refuses" 1 "x86_64" env FAKE_ARCH=aarch64 "${B[@]}"
 check "accepted: builds and saves the image" 0 "[PASS] Archive" env MAXDB_ACCEPT_LICENSE=Y "${B[@]}"
 ok "the installer did run after acceptance" grep -qF "./SDBINST -b" "${STATE}/podman"
 ok "archive written" test -s "${T}/repo/software/maxdb/images/runshore-maxdb.tar"
-tar -czf "${T}/evil.tgz" -C "${T}/pkg" --transform 's#^#../#' -P maxdb-all 2>/dev/null
+# -P keeps the "../" in the names; it works with both GNU tar (Linux) and bsdtar (macOS).
+tar -P -czf "${T}/evil.tgz" -C "${T}/pkg/maxdb-all" ../maxdb-all
+ok "test archive really has an unsafe path" bash -c 'tar -tf "$1" 2>/dev/null | grep -q "^\.\./"' _ "${T}/evil.tgz"
 check "archive with unsafe paths: refuses" 1 "unsafe paths" env MAXDB_ACCEPT_LICENSE=Y MAXDB_MEDIA="${T}/evil.tgz" "${B[@]}"
 
 ###############################################################################
