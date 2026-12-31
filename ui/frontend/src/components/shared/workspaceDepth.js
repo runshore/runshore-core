@@ -4,7 +4,7 @@
 // column ends level with the bottom of the menu. Column grids (.rs-cols) stretch each column to that depth
 // and the LAST panel in a column grows to fill it; a column whose content is taller scrolls inside itself.
 export const DEPTH_CSS = `
-.rs-depth-area { position: relative; flex: 1 1 0; min-width: 0; }
+.rs-depth-area { position: relative; flex: 1 1 0; min-width: 0; min-height: calc(100svh - 230px); }
 .rs-depth-fill { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .rs-depth-fill > :last-child:not(style) { flex: 1 1 auto; }
 .rs-depth-stack > :last-child:not(style) { flex: 1 1 auto; }

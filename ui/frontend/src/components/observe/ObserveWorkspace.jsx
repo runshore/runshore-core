@@ -101,7 +101,7 @@ export default function ObserveWorkspace({ styles, world, view, onViewChange, on
             </button>
           );
         })}
-        <div style={{ marginTop: "8px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>
+        <div style={{ flex: "1 1 auto", marginTop: "8px", padding: "8px 10px", border: "1px solid #313742", borderRadius: "6px", color: "#A4AAB3", fontSize: "11px", lineHeight: 1.6 }}>
           {live
             ? (inhouse ? "RunShore-owned copies restored from customer dumps. The customer's own databases are never touched." : "Customer-owned databases. RunShore does not deploy, load, fail over or destroy customer databases.")
             : "RunShore demo environments. Every action is available here: deploy, workload, failover / PITR, assess, monitor."}
