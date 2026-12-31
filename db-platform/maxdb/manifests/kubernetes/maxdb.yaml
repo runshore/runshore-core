@@ -1,0 +1,160 @@
+# SAP MaxDB on Kubernetes -- single instance, PVC-backed, demo and learning only.
+#
+# Applied by db-platform/maxdb/deploy/kubernetes/deploy.sh, which fills in the
+# image and database name and applies it into the namespace MAXDB_NAMESPACE.
+# imagePullPolicy is Never on purpose: the image holds SAP software, is built on
+# this machine and must never come from, or go to, a registry.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: maxdb-data
+  labels:
+    app.kubernetes.io/name: maxdb
+    app.kubernetes.io/instance: platform-maxdb
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: maxdb-backup
+  labels:
+    app.kubernetes.io/name: maxdb
+    app.kubernetes.io/instance: platform-maxdb
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-maxdb
+  labels:
+    app.kubernetes.io/name: maxdb
+    app.kubernetes.io/instance: platform-maxdb
+    app.kubernetes.io/component: database
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: maxdb
+      app.kubernetes.io/instance: platform-maxdb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: maxdb
+        app.kubernetes.io/instance: platform-maxdb
+        app.kubernetes.io/component: database
+    spec:
+      # MaxDB records the host name with the database, so it must not change
+      # when the pod is replaced.
+      hostname: maxdb
+      terminationGracePeriodSeconds: 120
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: maxdb
+          image: __MAXDB_IMAGE__
+          imagePullPolicy: Never
+          ports:
+            - name: listener
+              containerPort: 7210
+            - name: xserver
+              containerPort: 7200
+          env:
+            - name: MAXDB_DATABASE
+              value: "__MAXDB_DATABASE__"
+            - name: MAXDB_DBM_USER
+              valueFrom:
+                secretKeyRef:
+                  name: platform-maxdb-credentials
+                  key: dbm-username
+            - name: MAXDB_DBM_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: platform-maxdb-credentials
+                  key: dbm-password
+            - name: MAXDB_DBA_USER
+              valueFrom:
+                secretKeyRef:
+                  name: platform-maxdb-credentials
+                  key: username
+            - name: MAXDB_DBA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: platform-maxdb-credentials
+                  key: password
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              memory: 2Gi
+          startupProbe:
+            exec:
+              command: ["/usr/local/bin/maxdb-healthcheck"]
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            exec:
+              command: ["/usr/local/bin/maxdb-healthcheck"]
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 4
+          volumeMounts:
+            - name: data
+              mountPath: /var/opt/sdb
+            - name: backup
+              mountPath: /backup
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: maxdb-data
+        - name: backup
+          persistentVolumeClaim:
+            claimName: maxdb-backup
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-maxdb
+  labels:
+    app.kubernetes.io/name: maxdb
+    app.kubernetes.io/instance: platform-maxdb
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: maxdb
+    app.kubernetes.io/instance: platform-maxdb
+  ports:
+    - name: listener
+      port: 7210
+      targetPort: listener
+    - name: xserver
+      port: 7200
+      targetPort: xserver

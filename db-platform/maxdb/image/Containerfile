@@ -1,0 +1,26 @@
+# SAP MaxDB base image: operating-system packages only.
+#
+# No SAP software is in this file, the repository or the build context.
+# build.sh installs MaxDB into a container made from this image, using the
+# installation package the customer downloaded from SAP.
+FROM docker.io/library/rockylinux:9
+
+RUN dnf install -y \
+        file \
+        gzip \
+        hostname \
+        libstdc++ \
+        libxcrypt-compat \
+        ncurses \
+        ncurses-libs \
+        procps-ng \
+        shadow-utils \
+        tar \
+        util-linux \
+        which \
+    && dnf clean all
+
+# SAP's recommended owner and group names. Fixed ids so that Kubernetes
+# (runAsUser, fsGroup) and the persistent volume agree on ownership.
+RUN groupadd --gid 1000 sdba \
+    && useradd --uid 1000 --gid sdba --create-home --shell /bin/bash sdb

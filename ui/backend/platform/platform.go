@@ -5,6 +5,7 @@ var ValidPlatforms = map[string]bool{
 	"postgres": true,
 	"mysql":    true,
 	"mongodb":  true,
+	"maxdb":    true,
 }
 
 // ValidObservabilityTools defines the supported observability integrations.
@@ -34,6 +35,7 @@ var ValidRegisterActions = map[string]bool{
 	"postgres": true,
 	"mysql":    true,
 	"mongodb":  true,
+	"maxdb":    true,
 	"pmm":      true,
 	"newrelic": true,
 	"splunk":   true,

@@ -1,0 +1,5 @@
+id: maxdb
+type: database
+name: SAP MaxDB
+supported_targets:
+  - kubernetes

@@ -5,6 +5,7 @@ var ValidPlatforms = map[string]bool{
 	"postgres": true,
 	"mysql":    true,
 	"mongodb":  true,
+	"maxdb":    true,
 }
 
 // Supported observability integrations.
