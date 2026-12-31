@@ -18,8 +18,12 @@ VM="${RUNSHORE_LIMA_VM:-${RUNSHORE_LIMA_VM_NAME}}"
 CPUS="${RUNSHORE_LIMA_CPUS:-${RUNSHORE_LIMA_VM_CPUS}}"
 MEMORY="${RUNSHORE_LIMA_MEMORY_GIB:-${RUNSHORE_LIMA_VM_MEMORY_GIB}}"
 DISK="${RUNSHORE_LIMA_DISK_GIB:-${RUNSHORE_LIMA_VM_DISK_GIB}}"
-ARCHIVE="$(mktemp "${TMPDIR:-/tmp}/runshore-source.XXXXXX.tar.gz")"
-trap 'rm -f "${ARCHIVE}"' EXIT
+# macOS mktemp only fills in the XXXXXX when they END the template, so a name that ends in ".tar.gz"
+# became the literal file "runshore-source.XXXXXX.tar.gz" and the next run failed with "File exists".
+# Make a private temp FOLDER (trailing XXXXXX works on macOS and Linux) and keep the archive inside it.
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/runshore-source.XXXXXX")"
+ARCHIVE="${WORK_DIR}/runshore-source.tar.gz"
+trap '[ -n "${WORK_DIR:-}" ] && rm -rf -- "${WORK_DIR}"' EXIT
 
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==== %s ====\n' "$*"; }
