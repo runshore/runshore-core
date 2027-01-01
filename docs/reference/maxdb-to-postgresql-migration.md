@@ -15,7 +15,8 @@ Status: a method, not a tested RunShore feature. RunShore has not migrated a Max
 3. **Export the MaxDB data** with `loadercli`.
 4. **Load** it into a RunShore PostgreSQL copy with `COPY`.
 5. **Compare** row counts and sums for every table.
-6. **Run the workload** on the copy and compare timings on the same hardware.
+6. **Run the workload** on the copy and compare timings on the same hardware. Keep MaxDB timings internal: SAP's Community
+   licence forbids giving benchmark results to anyone else without SAP's written approval.
 7. **Report** the findings, risks and cutover plan.
 
 Plan an outage. Without a change-replication tool that reads MaxDB, changes made after the export are not carried over.
@@ -48,14 +49,18 @@ EXPORT TABLE HOTEL.CUSTOMER
   DATA OUTSTREAM '/backup/customer.csv'
 ```
 
-Then load it with `psql`, after creating the table:
+Connect `loadercli` as the owner of the table, `MONA` for the tutorial tables. Another user gets `Missing privilege`, even one
+who can read the table.
+
+MaxDB writes a NULL as `"?"` and an empty string as `""`. PostgreSQL treats a quoted value as text, so name the columns that
+can hold a NULL in `FORCE_NULL`, here `amt` and `note` of an example table:
 
 ```text
-\copy customer FROM 'customer.csv' WITH (FORMAT csv)
+\copy keepme FROM 'keep.csv' WITH (FORMAT csv, NULL '?', FORCE_NULL (amt, note))
 ```
 
-Check how NULL values appear in the CSV before you load, and give `COPY` the matching `NULL` option. A NULL loaded as
-an empty string is the easiest mistake to miss.
+Without `FORCE_NULL`, every NULL in a text column arrives as a question mark. A real value of `?` would become NULL, so
+search the source for that first. The PostgreSQL side of this has NOT been run by RunShore yet.
 
 ## Sybase ASE and SQL Server: the same steps
 

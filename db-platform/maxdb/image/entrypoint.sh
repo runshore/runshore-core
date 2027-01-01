@@ -45,6 +45,38 @@ dbm() { "${DBMCLI}" -d "${DB}" -u "${MAXDB_DBM_USER},${MAXDB_DBM_PASSWORD}" "$@"
 
 is_online() { dbm db_state | grep -qw ONLINE; }
 
+# sqlcli's exit code does not say whether the SQL worked (tested with 7.9.11.15),
+# so look for its error line, which starts with "* -" and a number.
+sql_as()   # sql_as <user> <password> <statement>
+{
+    local output
+    output="$("${INSTALL}/bin/sqlcli" -d "${DB}" -u "$1,$2" -x -A "$3" 2>&1)" || return 1
+    if grep -qE '^\* -[0-9]+:' <<<"${output}"; then
+        hide_secrets <<<"${output}"
+        return 1
+    fi
+}
+
+# SAP's tutorial tables belong to user MONA, whose password SAP publishes.
+# Let the administrator read them, then give MONA the administrator's password.
+prepare_tutorial()
+{
+    local table
+    for table in CITY CUSTOMER EMPLOYEE HOTEL RESERVATION ROOM; do
+        sql_as MONA RED "GRANT SELECT ON HOTEL.${table} TO ${MAXDB_DBA_USER}" || return 1
+    done
+    sql_as "${MAXDB_DBA_USER}" "${MAXDB_DBA_PASSWORD}" "ALTER PASSWORD MONA ${MAXDB_DBA_PASSWORD}" || return 1
+    if sql_as MONA RED "SELECT 1 FROM DUAL" >/dev/null 2>&1; then
+        echo "[FAIL] The tutorial user MONA still has SAP's published password."
+        return 1
+    fi
+    sql_as "${MAXDB_DBA_USER}" "${MAXDB_DBA_PASSWORD}" "SELECT COUNT(*) FROM HOTEL.CUSTOMER" || {
+        echo "[FAIL] ${MAXDB_DBA_USER} cannot read the tutorial table HOTEL.CUSTOMER."
+        return 1
+    }
+    echo "[PASS] Tutorial schema HOTEL is readable, and MONA's published password is replaced."
+}
+
 create_database()
 {
     local script output
@@ -73,7 +105,6 @@ db_admin
 db_activate ${MAXDB_DBA_USER},${MAXDB_DBA_PASSWORD}
 load_systab
 auto_update_statistics ON
-auto_extend ON
 load_tutorial
 db_execute SET LOG AUTO OVERWRITE ON
 DBM
@@ -86,6 +117,7 @@ DBM
         return 1
     fi
     is_online || { echo "[FAIL] ${DB} is not ONLINE after creation."; return 1; }
+    prepare_tutorial || return 1
     mv -- "${STARTED}" "${CREATED}"
     echo "[PASS] Database ${DB} created."
 }
@@ -107,8 +139,9 @@ fi
 
 trap stop_all TERM INT
 
+# -Y: no SAP network (NI) support, which only SAP systems use.
 echo "[INFO] Starting the global listener (port 7210)..."
-"${LISTENER}" start || { echo "[FAIL] The global listener did not start."; exit 1; }
+"${LISTENER}" -Y start || { echo "[FAIL] The global listener did not start."; exit 1; }
 
 if [[ -e "${CREATED}" ]]; then
     echo "[INFO] Bringing the existing database ${DB} online..."

@@ -192,11 +192,13 @@ engine exec "${BUILDER}" bash -c '
 echo "[INFO] Databases registered by the installer (normally none):"
 engine exec "${BUILDER}" /opt/sdb/MaxDB/bin/dbmcli db_enum || echo "[WARN] dbmcli could not list databases."
 # The volume mounted at /var/opt/sdb hides these files, so keep a copy to seed it.
+# The folders are named, not ".": the top folder of a Kubernetes volume belongs to
+# root, and unpacking "." would fail trying to change it.
 engine exec "${BUILDER}" bash -c '
     set -e
     /opt/sdb/globalprograms/bin/sdbgloballistener -all stop >/dev/null 2>&1 || true
     mkdir -p /opt/sdb-seed
-    tar -cf /opt/sdb-seed/var-opt-sdb.tar -C /var/opt/sdb .
+    tar -cf /opt/sdb-seed/var-opt-sdb.tar -C /var/opt/sdb data globaldata
     chmod 0644 /opt/sdb-seed/var-opt-sdb.tar
 '
 for name in entrypoint healthcheck; do

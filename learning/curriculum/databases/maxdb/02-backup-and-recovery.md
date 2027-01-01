@@ -62,22 +62,24 @@ You need a complete backup and **every** log backup after it. In the `ADMIN` sta
 the log backups in order, stopping with `UNTIL`:
 
 ```text
+recover_start FullBackup
 recover_start LogBackup LOG 001 UNTIL 20261231 093000
 ```
 
-Return code `-8020` looks like an error but means "give me the next log backup". Continue with `recover_replace`.
+You do not open the database yourself: when the chosen time is reached, MaxDB brings it `ONLINE`. Return code `-8020` looks like an error but means "give me the next log backup". Continue with `recover_replace`.
 
 ## In RunShore
 
 `db-platform/maxdb/image/entrypoint.sh` finishes with `SET LOG AUTO OVERWRITE ON`. That keeps a small demo from filling up,
-and it is also why the demo can restore a complete backup but cannot recover to a point in time. RunShore has no automated
+and it is also why the demo can restore a complete backup but cannot recover to a point in time. You can
+practise it by following "Restore MaxDB to a point in time" in `docs/reference/maxdb-dba-guide.md`. RunShore has no automated
 MaxDB recovery assessment yet.
 
 ## Quiz
 
 ### Users say every update hangs, but MaxDB is ONLINE. What do you check first?
 - [ ] The size of the data cache
-- [x] How full the log area is, with db_state -v
+- [x] Whether the log area is full, with db_state -v
 - [ ] Whether the X server port is open
 Explanation: A full log area stops all changes while the database stays ONLINE. Port problems would stop connections, not updates.
 

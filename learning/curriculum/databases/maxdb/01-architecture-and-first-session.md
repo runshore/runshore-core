@@ -72,8 +72,11 @@ kubectl --context k3s exec -it -n maxdb deploy/platform-maxdb -- bash
 Then, inside the pod:
 
 ```bash
-# Read-only: is the database up, and how full is it?
-dbmcli -d $MAXDB_DATABASE -u $MAXDB_DBM_USER,$MAXDB_DBM_PASSWORD db_state -v
+# Read-only: is the database up?
+dbmcli -d $MAXDB_DATABASE -u $MAXDB_DBM_USER,$MAXDB_DBM_PASSWORD db_state
+
+# Read-only: how full are the data and log areas?
+dbmcli -d $MAXDB_DATABASE -u $MAXDB_DBM_USER,$MAXDB_DBM_PASSWORD info STATE
 
 # Read-only: query SAP's tutorial data.
 sqlcli -d $MAXDB_DATABASE -u $MAXDB_DBA_USER,$MAXDB_DBA_PASSWORD "SELECT COUNT(*) FROM HOTEL.CUSTOMER"
@@ -112,8 +115,8 @@ Explanation: An existing volume cannot change size. Log overwrite affects the lo
 
 ### E1. Describe the running database
 Kind: read-only
-Run `db_state -v` with `dbmcli`, then `\s` in `sqlcli`. Write down the state, how full the data and log areas are, and the server version.
-Good answer: State ONLINE, with the Database Full and Log Full values from db_state -v, and the kernel version from the sqlcli status output. The learner uses the DBM account for the first command and DBADMIN for the second, and changes nothing.
+Run `db_state` and `info STATE` with `dbmcli`, then `\s` in `sqlcli`. Write down the state, how full the data and log areas are, and the server version.
+Good answer: State ONLINE, with the Data (%) and Log (%) values from info STATE, and the kernel version from the sqlcli status output. The learner uses the DBM account for the first command and DBADMIN for the second, and changes nothing.
 
 ### E2. Translate from an engine you know
 Kind: read-only

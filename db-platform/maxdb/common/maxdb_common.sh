@@ -57,8 +57,12 @@ maxdb_dbm()
         dbmcli -d "$MAXDB_DATABASE" -u "$MAXDB_DBM_USER,$MAXDB_DBM_PASSWORD" "$@"' _ "${@:2}"
 }
 
+# sqlcli's exit code does not say whether the SQL worked, so this looks for its
+# error line, which starts with "* -" and a number.
 maxdb_sql()
 {
     kubectl exec -n "${NAMESPACE}" "$1" -c maxdb -- bash -c '
-        sqlcli -d "$MAXDB_DATABASE" -u "$MAXDB_DBA_USER,$MAXDB_DBA_PASSWORD" -x -A "$1"' _ "$2"
+        output="$(sqlcli -d "$MAXDB_DATABASE" -u "$MAXDB_DBA_USER,$MAXDB_DBA_PASSWORD" -x -A "$1" 2>&1)" || exit 1
+        printf "%s\n" "$output"
+        ! grep -qE "^\* -[0-9]+:" <<<"$output"' _ "$2"
 }

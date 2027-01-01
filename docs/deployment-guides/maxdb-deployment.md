@@ -1,7 +1,8 @@
 # MaxDB deployment (local Kubernetes)
 
-Status: NOT RUN against real SAP software. The scripts were tested with stand-ins for `kubectl` and the SAP tools.
-The first real build may show a missing operating-system library or a difference between MaxDB builds.
+Status: partly proven. On 1 January 2027 SAP's installer and the pod's start-up script ran with real MaxDB 7.9.11.15 on an
+Ubuntu 24.04 machine: database creation, clean stop, restart on the same volume, recovery after a hard crash, backup and
+point-in-time recovery all worked. NOT RUN yet: the image build on Rocky Linux and the deployment on K3s.
 
 SAP MaxDB lives on the branch `feature/maxdb-kubernetes`, not on `main`. It is for learning and as a migration source.
 
@@ -51,12 +52,15 @@ software's data folder and the database volumes, and `maxdb-backup`, mounted at 
 The Secret `platform-maxdb-credentials` holds two generated accounts: `DBM`, the operator account for `dbmcli`, and
 `DBADMIN`, the SQL administrator for `sqlcli`. Values are never printed.
 
-SAP's tutorial data also creates the SQL user `MONA`, whose default password SAP publishes. Keep this database inside
-the cluster and never put real data in it.
+SAP's tutorial tables belong to the SQL user `MONA`, whose password SAP publishes. On first start RunShore gives `MONA` the
+same password as `DBADMIN` and lets `DBADMIN` read the tables. Keep this database inside the cluster and never put real
+data in it.
+
+The demo has one 1 GB data volume and does not grow by itself, so it cannot fill the disk.
 
 ## Check that MaxDB data survives a restart
 
-Do this once after the first deploy, because it has not been proven yet. Create a table, replace the pod, then read the
+This worked outside Kubernetes. Do it once after the first deploy to prove it on K3s too. Create a table, replace the pod, then read the
 table again:
 
 ```bash
