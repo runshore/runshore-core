@@ -1,7 +1,6 @@
 # Decision record: SAP MaxDB lives on its own branch
 
-Status: accepted 31 December 2026. The installer and start-up script ran with real MaxDB 7.9.11.15 on 1 January 2027; the
-image build and the K3s deployment are NOT RUN.
+Status: accepted 31 December 2026. Built, deployed and validated on local K3s on 1 January 2027 with MaxDB 7.9.11.15.
 
 ## Decision
 
@@ -38,6 +37,7 @@ This is a summary, not legal advice. The `LICENSE` file in SAP's package is the 
 
 ## Open items
 
-- NEEDS VERIFICATION: the image build on Rocky Linux 9 and the deployment on K3s. SAP's optional `diagnose` tool and "slow"
+- NEEDS VERIFICATION: `destroy.sh` on K3s, and loading a MaxDB export into PostgreSQL.
+- SAP's optional `diagnose` tool and "slow"
   kernel need the old `libncurses.so.5`, which the image does not have; nothing RunShore uses needs it.
 - The meaning-search index must be rebuilt before it covers these pages. Until then Ask AI finds them by keyword.

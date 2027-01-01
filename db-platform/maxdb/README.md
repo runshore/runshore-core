@@ -3,8 +3,8 @@
 SAP MaxDB as a RunShore database on local Kubernetes: one instance, for learning and as a migration source.
 Not for production, and not available on AWS, Azure or GCP.
 
-Status: partly proven. On 1 January 2027 SAP's installer and `image/entrypoint.sh` ran with real MaxDB 7.9.11.15 on Ubuntu
-24.04. NOT RUN yet: the Rocky Linux image build and the deployment on K3s.
+Status: working on local K3s since 1 January 2027 (MaxDB 7.9.11.15). Evidence and open points:
+`docs/deployment-guides/maxdb-deployment.md`.
 
 | File | What it does |
 |---|---|

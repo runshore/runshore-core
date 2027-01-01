@@ -21,6 +21,12 @@ These are fetched by `scripts/install/install_prereqs_linux.sh` and related scri
 | Homebrew (macOS) | `https://brew.sh` | `README.md` |
 | Inno Setup 6.7.4 (Windows installer builder) | the `jrsoftware/issrc` GitHub release `is-6_7_4` | `scripts/install/windows/app/build.ps1` |
 
+## Software the customer downloads
+
+| Software | Source | Used in |
+|---|---|---|
+| SAP MaxDB Community Edition (branch `feature/maxdb-kubernetes` only) | `https://developers.sap.com/trials-downloads.html` | `db-platform/maxdb/image/build.sh` |
+
 ## Helm charts and Kubernetes manifests
 
 | Component | Source | Used in |

@@ -1,8 +1,9 @@
 # MaxDB deployment (local Kubernetes)
 
-Status: partly proven. On 1 January 2027 SAP's installer and the pod's start-up script ran with real MaxDB 7.9.11.15 on an
-Ubuntu 24.04 machine: database creation, clean stop, restart on the same volume, recovery after a hard crash, backup and
-point-in-time recovery all worked. NOT RUN yet: the image build on Rocky Linux and the deployment on K3s.
+Status: working on local K3s. On 1 January 2027 MaxDB 7.9.11.15 was built on Rocky Linux 9 and deployed on K3s v1.37.4 in an
+Ubuntu 24.04 VM: the image build, deploy and validate passed, and a row survived replacing the pod. A hard crash, backup and
+point-in-time recovery were tested with the same MaxDB and start-up script outside Kubernetes. `destroy.sh` has NOT been
+run on K3s yet.
 
 SAP MaxDB lives on the branch `feature/maxdb-kubernetes`, not on `main`. It is for learning and as a migration source.
 
@@ -60,7 +61,7 @@ The demo has one 1 GB data volume and does not grow by itself, so it cannot fill
 
 ## Check that MaxDB data survives a restart
 
-This worked outside Kubernetes. Do it once after the first deploy to prove it on K3s too. Create a table, replace the pod, then read the
+This passed on 1 January 2027. Repeat it on a new machine or after changing the image. Create a table, replace the pod, then read the
 table again:
 
 ```bash

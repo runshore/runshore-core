@@ -83,7 +83,7 @@ In `sqlcli`:
 | `\dt HOTEL.%` | Lists the tables of a schema. The wildcard is `%`; `*` finds nothing |
 | `\ds` | Lists schemas |
 | `\dp` | Lists database procedures |
-| `SELECT * FROM HOTEL.CUSTOMER` | Reads SAP's tutorial data |
+| `SELECT * FROM HOTEL.CUSTOMER WHERE ROWNO <= 10` | Reads the first 10 rows of SAP's tutorial data. `ROWNO` is MaxDB's `TOP` or `LIMIT` |
 
 ### sqlcli in scripts: do not trust the exit code
 
