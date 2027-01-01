@@ -18,8 +18,12 @@ VM="${RUNSHORE_LIMA_VM:-${RUNSHORE_LIMA_VM_NAME}}"
 CPUS="${RUNSHORE_LIMA_CPUS:-${RUNSHORE_LIMA_VM_CPUS}}"
 MEMORY="${RUNSHORE_LIMA_MEMORY_GIB:-${RUNSHORE_LIMA_VM_MEMORY_GIB}}"
 DISK="${RUNSHORE_LIMA_DISK_GIB:-${RUNSHORE_LIMA_VM_DISK_GIB}}"
-ARCHIVE="$(mktemp "${TMPDIR:-/tmp}/runshore-source.XXXXXX.tar.gz")"
-trap 'rm -f "${ARCHIVE}"' EXIT
+# macOS mktemp only fills in the XXXXXX when they END the template, so a name that ends in ".tar.gz"
+# became the literal file "runshore-source.XXXXXX.tar.gz" and the next run failed with "File exists".
+# Make a private temp FOLDER (trailing XXXXXX works on macOS and Linux) and keep the archive inside it.
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/runshore-source.XXXXXX")"
+ARCHIVE="${WORK_DIR}/runshore-source.tar.gz"
+trap '[ -n "${WORK_DIR:-}" ] && rm -rf -- "${WORK_DIR}"' EXIT
 
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==== %s ====\n' "$*"; }
@@ -29,7 +33,11 @@ bash "${SCRIPT_DIR}/install_prereqs_macos.sh"
 command -v limactl >/dev/null 2>&1 || fail "Lima is not available on PATH. Open a new Terminal and run setup again."
 
 step "2. Create or start the isolated Ubuntu VM"
-if ! limactl list --format '{{.Name}}' 2>/dev/null | grep -Fxq "${VM}"; then
+# Read the VM list first, then search it. Piping limactl into 'grep -q' fails under
+# pipefail: grep exits at the first match, limactl is cut off (exit 141) and an
+# existing VM looks missing, so the script tried to create it again.
+VM_NAMES="$(limactl list --format '{{.Name}}' 2>/dev/null || true)"
+if ! grep -Fxq "${VM}" <<<"${VM_NAMES}"; then
     SET='.mounts=[] | .containerd.system=false | .containerd.user=false | .portForwards=[{"guestPort":5173,"hostPort":5173},{"guestPort":9999,"hostPort":9999},{"guestPort":8080,"hostPort":8080},{"guestPort":18443,"hostPort":18443},{"guestPort":18000,"hostPort":18000},{"guestPort":8088,"hostPort":8088},{"guestPort":3000,"hostPort":3000},{"guestPort":8888,"hostPort":8888},{"guestPort":8001,"hostPort":8001},{"guestPort":8082,"hostPort":8082},{"guestPortRange":[1,65535],"ignore":true}]'
     echo "+ limactl create --name=${VM} --cpus=${CPUS} --memory=${MEMORY} --disk=${DISK} template:ubuntu-${UBUNTU_VERSION}"
     if ! limactl create --name="${VM}" --tty=false --cpus="${CPUS}" --memory="${MEMORY}" --disk="${DISK}" --set "${SET}" "template:ubuntu-${UBUNTU_VERSION}"; then

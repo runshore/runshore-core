@@ -88,9 +88,7 @@ README.md
 docs/deployment-guides/cloud-deployment.md
 docs/design-decisions/ownership-and-permissions.md
 docs/engineering/PLATFORM_ARCHITECTURE.md
-docs/engineering/REPOSITORY_STRUCTURE.md
 docs/engineering/SCRIPT_INVENTORY.md
-docs/engineering/VALIDATION_EVIDENCE.md
 docs/operations/backup-and-recovery.md
 docs/operations/replication-and-failover.md
 docs/operations/workloads.md
@@ -115,6 +113,7 @@ docs/reference/ui-guide.md
 docs/reference/what-runshore-collects.md
 docs/troubleshooting/2026-10-09/01-which-credentials-deploy-uses.md
 docs/troubleshooting/known-failures.md
+docs/reference/vendor-sources.md
 
 # SAP MaxDB (branch feature/maxdb-kubernetes, Dec 2026)
 docs/deployment-guides/maxdb-deployment.md

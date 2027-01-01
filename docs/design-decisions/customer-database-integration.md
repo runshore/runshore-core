@@ -129,8 +129,10 @@ the Linux Lima VM). It is idempotent, and `remove` undoes everything it created.
   largest tables, top statements from performance_schema (200 test queries seen).
 - **Prerequisite:** PMM deployed in the Linux VM's k3s
   (`SCOPE=kubernetes bash observability/pmm/deploy/kubernetes/deploy_pmm_stack.kubernetes.sh`).
-- **Found while building it:** sourcing `shared/env/pmm.env` switches on `set -e`, which ended the
-  script silently when no PMM pod existed; the script now reads the values from the file instead.
+- **Found while building it:** the script that connects a customer MySQL to Percona monitoring (PMM)
+  ended without printing anything when the monitoring pod was missing. The cause: sourcing
+  `shared/env/pmm.env` switches on `set -e`, which ended the script silently when no PMM pod existed;
+  the script now reads the values from the file instead.
   MySQL's default `cte_max_recursion_depth` (1000) stopped the 5000-row seed; it is raised for that
   session only.
 
