@@ -15,7 +15,9 @@ set -Eeuo pipefail
 # Where the package goes (one of):
 #   software/maxdb/media/            the folder deploy.sh looks in
 #   MAXDB_MEDIA=<file or folder>     anywhere else
-# Accepted: .tgz, .tar.gz, .tar, or a folder that contains SDBINST.
+# Accepted: .tgz, .tar.gz, .tar, .zip, or a folder that contains SDBINST.
+#   MAXDB_SHA256=<value>             the checksum SAP shows next to the download;
+#                                    when set, a different file is refused
 #
 # Build tool: rootful Podman (a build tool only; K3s runs the database).
 ###############################################################################
@@ -73,8 +75,8 @@ echo "[2/7] Finding your MaxDB package..."
 no_media()
 {
     echo "[FAIL] $1"
-    echo "       Download SAP MaxDB 7.9 for Linux x86_64 with your own SAP account from"
-    echo "       https://support.sap.com/software.html and save it in:"
+    echo "       Download \"SAP MaxDB for Linux (x86, 64 bit)\", the free Community Edition, from"
+    echo "       https://developers.sap.com/trials-downloads.html (search for MaxDB) and save it in:"
     echo "       ${ROOT_DIR}/software/maxdb/media/"
     echo "       or set MAXDB_MEDIA to the file or folder."
     exit 1
@@ -84,7 +86,7 @@ PACKAGE=""
 if [[ -f "${MEDIA}" ]]; then
     PACKAGE="${MEDIA}"
 elif [[ -z "$(find "${MEDIA}" -type f -name SDBINST -print -quit)" ]]; then
-    mapfile -t found < <(find "${MEDIA}" -maxdepth 1 -type f \( -iname '*.tgz' -o -iname '*.tar.gz' -o -iname '*.tar' \) | sort)
+    mapfile -t found < <(find "${MEDIA}" -maxdepth 1 -type f \( -iname '*.tgz' -o -iname '*.tar.gz' -o -iname '*.tar' -o -iname '*.zip' \) | sort)
     if (( ${#found[@]} == 0 )); then
         if [[ -n "$(find "${MEDIA}" -maxdepth 1 -type f -iname '*.sar' -print -quit)" ]]; then
             echo "[FAIL] This is a .SAR file. Unpack it with SAP's SAPCAR tool into a folder:"
@@ -92,23 +94,41 @@ elif [[ -z "$(find "${MEDIA}" -type f -name SDBINST -print -quit)" ]]; then
             echo "       then set MAXDB_MEDIA to that folder (it must contain SDBINST)."
             exit 1
         fi
-        no_media "No .tgz, .tar.gz, .tar or SDBINST in ${MEDIA}"
+        no_media "No .tgz, .tar.gz, .tar, .zip or SDBINST in ${MEDIA}"
     fi
     (( ${#found[@]} == 1 )) || { echo "[FAIL] More than one package found. Keep one, or set MAXDB_MEDIA to the file:"; printf '       %s\n' "${found[@]}"; exit 1; }
     PACKAGE="${found[0]}"
 fi
 
 if [[ -n "${PACKAGE}" ]]; then
-    names="$(tar -tf "${PACKAGE}")" || { echo "[FAIL] ${PACKAGE} is not a readable tar archive."; exit 1; }
+    echo "[INFO] Package: ${PACKAGE}"
+    SHA256="$(sha256sum "${PACKAGE}" | cut -d' ' -f1)"
+    echo "[INFO] sha256 : ${SHA256}"
+    if [[ -n "${MAXDB_SHA256:-}" ]]; then
+        [[ "${SHA256}" == "${MAXDB_SHA256,,}" ]] || { echo "[FAIL] This does not match MAXDB_SHA256, so the file is damaged or is not the one SAP lists."; exit 1; }
+        echo "[PASS] Checksum matches the one you gave."
+    else
+        echo "[INFO] Compare it with the SHA-256 on SAP's download page, or set MAXDB_SHA256."
+    fi
+    IS_ZIP="no"
+    [[ "${PACKAGE,,}" == *.zip ]] && IS_ZIP="yes"
+    if [[ "${IS_ZIP}" == "yes" ]]; then
+        command -v unzip >/dev/null 2>&1 || { echo "[FAIL] unzip is missing. Install it with: sudo apt-get install -y unzip"; exit 1; }
+        names="$(unzip -Z1 "${PACKAGE}")" || { echo "[FAIL] ${PACKAGE} is not a readable zip file."; exit 1; }
+    else
+        names="$(tar -tf "${PACKAGE}")" || { echo "[FAIL] ${PACKAGE} is not a readable tar archive."; exit 1; }
+    fi
     if grep -qE '^/|(^|/)\.\.(/|$)' <<<"${names}"; then
         echo "[FAIL] The archive contains unsafe paths. Nothing was unpacked."
         exit 1
     fi
-    echo "[INFO] Package: ${PACKAGE}"
-    echo "[INFO] sha256 : $(sha256sum "${PACKAGE}" | cut -d' ' -f1)"
     rm -rf -- "${UNPACKED}"
     mkdir -p "${UNPACKED}"
-    tar -xf "${PACKAGE}" -C "${UNPACKED}" --no-same-owner
+    if [[ "${IS_ZIP}" == "yes" ]]; then
+        unzip -q "${PACKAGE}" -d "${UNPACKED}"
+    else
+        tar -xf "${PACKAGE}" -C "${UNPACKED}" --no-same-owner
+    fi
     SEARCH="${UNPACKED}"
 else
     SEARCH="$(cd "${MEDIA}" && pwd)"
@@ -168,6 +188,9 @@ engine exec "${BUILDER}" bash -c '
     done
     exit $rc
 '
+# SAP's installer can create a demo database itself. The pod creates its own, so show what exists.
+echo "[INFO] Databases registered by the installer (normally none):"
+engine exec "${BUILDER}" /opt/sdb/MaxDB/bin/dbmcli db_enum || echo "[WARN] dbmcli could not list databases."
 # The volume mounted at /var/opt/sdb hides these files, so keep a copy to seed it.
 engine exec "${BUILDER}" bash -c '
     set -e

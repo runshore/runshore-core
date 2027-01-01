@@ -95,7 +95,7 @@ export PATH="${T}/bin:${PATH}"
 echo "== image/build.sh"
 ###############################################################################
 B=(bash "${M}/image/build.sh")
-check "no package: explains where to get it" 1 "support.sap.com" "${B[@]}"
+check "no package: explains where to get it" 1 "developers.sap.com" "${B[@]}"
 mkdir -p "${T}/repo/software/maxdb/media" "${T}/pkg/maxdb-all"
 echo '#!/bin/sh' > "${T}/pkg/maxdb-all/SDBINST"
 touch "${T}/repo/software/maxdb/media/X.SAR"
@@ -107,6 +107,14 @@ check "wrong processor: refuses" 1 "x86_64" env FAKE_ARCH=aarch64 "${B[@]}"
 check "accepted: builds and saves the image" 0 "[PASS] Archive" env MAXDB_ACCEPT_LICENSE=Y "${B[@]}"
 ok "the installer did run after acceptance" grep -qF "./SDBINST -b" "${STATE}/podman"
 ok "archive written" test -s "${T}/repo/software/maxdb/images/runshore-maxdb.tar"
+tgz="${T}/repo/software/maxdb/media/maxdb.tgz"
+sum="$(sha256sum "${tgz}" | cut -d' ' -f1)"
+check "right checksum: accepted" 0 "Checksum matches" env MAXDB_ACCEPT_LICENSE=Y MAXDB_SHA256="${sum}" "${B[@]}"
+check "wrong checksum: refuses" 1 "does not match MAXDB_SHA256" env MAXDB_ACCEPT_LICENSE=Y MAXDB_SHA256=abc123 "${B[@]}"
+(cd "${T}/pkg" && python3 -m zipfile -c "${T}/maxdb.zip" maxdb-all)
+check "a .zip package: accepted" 0 "[PASS] Archive" env MAXDB_ACCEPT_LICENSE=Y MAXDB_MEDIA="${T}/maxdb.zip" "${B[@]}"
+python3 -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1],"w").writestr("../SDBINST","x")' "${T}/evil.zip"
+check "a .zip with unsafe paths: refuses" 1 "unsafe paths" env MAXDB_ACCEPT_LICENSE=Y MAXDB_MEDIA="${T}/evil.zip" "${B[@]}"
 # -P keeps the "../" in the names; it works with both GNU tar (Linux) and bsdtar (macOS).
 tar -P -czf "${T}/evil.tgz" -C "${T}/pkg/maxdb-all" ../maxdb-all
 ok "test archive really has an unsafe path" bash -c 'tar -tf "$1" 2>/dev/null | grep -q "^\.\./"' _ "${T}/evil.tgz"
