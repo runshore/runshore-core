@@ -104,6 +104,10 @@ backup_start FullBackup
 `DATA` is a complete backup, `PAGES` is incremental and `LOG` is a log backup. `YES` allows the file to be overwritten.
 Success is `Returncode 0`.
 
+On the RunShore demo, `/backup` is a storage volume of its own (`maxdb-backup`, 5 GB), so backup files are still there
+after the MaxDB pod is restarted or replaced. `destroy.sh` removes it. It sits on the same machine as the database: copy a
+backup you care about somewhere else.
+
 ## MaxDB log full
 
 When the log area is full, MaxDB stops accepting changes until log space is released. Users see a hang, not an error.
