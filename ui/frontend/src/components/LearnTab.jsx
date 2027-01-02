@@ -538,7 +538,7 @@ function LessonsView() {
     <div style={{ display: "flex", gap: "10px", flex: 1, minHeight: "420px" }}>
       <div style={{ width: "34%", minWidth: "230px", position: "relative", borderRight: `1px solid ${C.border}` }}>
         <div style={{ position: "absolute", inset: 0, overflowY: "auto", paddingRight: "6px" }}>
-          <div style={{ display: "flex", gap: "4px", alignItems: "center", padding: "2px 8px 8px" }} role="group" aria-label="Command-line environment">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center", padding: "2px 8px 8px" }} role="group" aria-label="Command-line environment">
             <span style={{ color: C.faint, fontSize: "10px", marginRight: "4px", whiteSpace: "nowrap" }}>Examples for</span>
             {ENVS.map((e) => <button key={e.id} type="button" aria-pressed={env === e.id} style={smallBtn(env === e.id)} onClick={() => setEnv(e.id)}>{e.label}</button>)}
           </div>
