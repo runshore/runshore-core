@@ -32,8 +32,21 @@
 #   $0 reset
 #       Stops application, then starts normally without rebuilding.
 #
+#   $0 restart [--build]
+#       Restarts the application the way it was started: through its systemd
+#       service when that runs this copy, otherwise stop + start.
+#       --build compiles the Go backend first; if that fails nothing is changed.
+#
 #   $0 status
 #       Shows application process status.
+#
+# Running jobs:
+#   A restart or stop cuts off every running job (a deploy, an assessment...).
+#   start, full, stop, reset and restart therefore name the running jobs and ask
+#   first. Without a terminal to ask on, they refuse (exit 3); --yes confirms in
+#   advance. Only 'stop' goes ahead with a warning, because systemd calls it when
+#   the machine shuts down. 'systemctl restart runshore-stack' cannot ask: use
+#   '$0 restart' instead.
 #
 # IMPORTANT:
 #   This script deliberately does NOT automatically start infrastructure.
@@ -334,6 +347,111 @@ force_clean_application() {
 
     printf '%s\n' "=== APPLICATION RUNTIME CLEAN ==="
     printf '\n'
+}
+
+
+###############################################################################
+# Running jobs: ask before cutting them off
+###############################################################################
+
+ASSUME_YES=0
+BUILD_FIRST=0
+
+# Sets JOBS (one line per job) and JOBS_STATE: none, some or unknown.
+find_running_jobs() {
+    local REPLY_TEXT CODE
+    JOBS=""
+    JOBS_STATE=none
+    backend_running || return 0
+    REPLY_TEXT="$(curl -s -m 5 -w '\n%{http_code}' \
+        "http://127.0.0.1:${BACKEND_PORT}/api/v1/admin/running-jobs?format=text" 2>/dev/null || true)"
+    CODE="${REPLY_TEXT##*$'\n'}"
+    if [[ "${CODE}" != 200 ]]; then
+        JOBS_STATE=unknown
+        return 0
+    fi
+    JOBS="$(printf '%s\n' "${REPLY_TEXT%$'\n'*}" | sed '/^$/d')"
+    [[ -z "${JOBS}" ]] || JOBS_STATE=some
+}
+
+# confirm_running_jobs ACTION: returns when it is fine to go on, otherwise exits
+# (1 = you said no, 3 = nobody to ask).
+confirm_running_jobs() {
+    local ACTION="$1" ANSWER=""
+    find_running_jobs
+    [[ "${JOBS_STATE}" != none ]] || return 0
+
+    if [[ "${JOBS_STATE}" == some ]]; then
+        printf '\n%s\n' "[WARN] RunShore is still running:" >&2
+        printf '%s\n' "${JOBS}" | sed 's/^/         - /' >&2
+        printf '%s\n' "       '${ACTION}' will cut this off part-way." >&2
+    else
+        printf '\n%s\n' "[WARN] RunShore could not say whether a job is running (an older or busy backend)." >&2
+        printf '%s\n' "       If one is, '${ACTION}' will cut it off part-way." >&2
+    fi
+
+    if [[ "${ASSUME_YES}" == 1 ]]; then
+        printf '%s\n' "[INFO] Confirmed in advance (--yes)." >&2
+        return 0
+    fi
+    if [[ -t 0 && -t 2 ]]; then
+        printf '%s' "Go ahead anyway? [y/N] (Type y and Enter. Do not paste other commands while this waits.) " >&2
+        read -r ANSWER || ANSWER=""
+        case "${ANSWER}" in
+            y|Y|yes|YES) return 0 ;;
+        esac
+        printf '%s\n' "[OK] Nothing was stopped or restarted." >&2
+        exit 1
+    fi
+    if [[ "${ACTION}" == stop || "${JOBS_STATE}" == unknown ]]; then
+        printf '%s\n' "[WARN] No terminal to ask on: going ahead." >&2
+        return 0
+    fi
+    printf '%s\n' "[STOP] No terminal to ask on, so nothing was changed. Wait for the job, or add --yes." >&2
+    exit 3
+}
+
+
+###############################################################################
+# Restart
+###############################################################################
+
+SERVICE=runshore-stack.service
+
+# True when the boot service is active and runs this copy of RunShore.
+service_runs_this_copy() {
+    command -v systemctl >/dev/null 2>&1 || return 1
+    systemctl is-active --quiet "${SERVICE}" 2>/dev/null || return 1
+    [[ "$(systemctl show -p WorkingDirectory --value "${SERVICE}" 2>/dev/null)" == "${SCRIPT_DIR}" ]]
+}
+
+restart_stack() {
+    local BINARY="${BACKEND_DIR}/database-assessment-platform" AS_ROOT=()
+
+    if [[ "${BUILD_FIRST}" == 1 ]]; then
+        printf '%s\n' "[BUILD] go build (ui/backend)"
+        if ! ( cd "${BACKEND_DIR}" && go build -o "${BINARY}.new" . ); then
+            rm -f "${BINARY}.new"
+            printf '%s\n' "[ERROR] The build failed, so nothing was restarted." >&2
+            exit 1
+        fi
+    fi
+
+    # Asked after the build, so the answer is about what is running now.
+    trap 'rm -f "${BACKEND_DIR}/database-assessment-platform.new"' EXIT
+    confirm_running_jobs restart
+    trap - EXIT
+    [[ "${BUILD_FIRST}" == 0 ]] || mv -f "${BINARY}.new" "${BINARY}"
+
+    if service_runs_this_copy; then
+        [[ "$(id -u)" == 0 ]] || AS_ROOT=(sudo)
+        printf '%s\n' "[RESTART] ${AS_ROOT[*]:-} systemctl restart ${SERVICE}"
+        ${AS_ROOT[@]+"${AS_ROOT[@]}"} systemctl restart "${SERVICE}"
+        status_check
+    else
+        shutdown_stack
+        startup_stack false
+    fi
 }
 
 
@@ -686,23 +804,38 @@ startup_stack() {
 # Main
 ###############################################################################
 
+for OPTION in "${@:2}"; do
+    case "${OPTION}" in
+        --yes) ASSUME_YES=1 ;;
+        --build) BUILD_FIRST=1 ;;
+    esac
+done
+
 case "${1:-start}" in
 
     start)
+        confirm_running_jobs start
         # Explicit compatibility alias.
         # No rebuild. No infrastructure startup.
         startup_stack false
         ;;
 
     full)
+        confirm_running_jobs full
         startup_stack true
         ;;
 
     stop|shutdown)
+        confirm_running_jobs stop
         shutdown_stack
         ;;
 
+    restart)
+        restart_stack
+        ;;
+
     reset)
+        confirm_running_jobs reset
         # dbplat-stop-inflight: stop what is running (assessments, restores, tests,
         # workloads) before restarting the app; databases and monitoring are kept
         bash "${SCRIPT_DIR}/stop_inflight.sh" || true
@@ -722,7 +855,9 @@ case "${1:-start}" in
         printf '%s\n' "  $0 full            Rebuild frontend + backend, then start"
         printf '%s\n' "  $0 stop            Stop application only"
         printf '%s\n' "  $0 reset           Stop + start without rebuilding"
+        printf '%s\n' "  $0 restart         Restart (through systemd when installed); --build compiles the backend first"
         printf '%s\n' "  $0 status          Show application status"
+        printf '%s\n' "  --yes              Do not ask when a job is running"
         printf '\n'
         printf '%s\n' "Runtime policy:"
         printf '%s\n' "  Normal startup does NOT start minikube."

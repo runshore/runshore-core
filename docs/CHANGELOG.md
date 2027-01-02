@@ -4,6 +4,7 @@ All notable changes to the Database Assessment Platform. Versions follow MAJOR.M
 
 ## Unreleased -- 2026-11-25
 
+- Restarting RunShore names the running jobs and asks first, in the **Restart App** button and in `manage-stack.sh` (`start`, `full`, `stop`, `reset` and the new `restart [--build]`). Without a terminal it refuses (exit 3) unless `--yes` is given; a systemd stop only warns. A job cut off by a restart is reported as interrupted, with its log, instead of `execution not found`. All databases and scopes (2 Jan 2027)
 - Cloud ownership guard: any DEPLOY on a cloud with no owner now claims ownership (before, only the targets `infrastructure` and `full` did, but the UI DEPLOY sends `kubernetes`) -- AWS, Azure and GCP (59f7535)
 - Backend `GET /api/v1/cloud-owner`: who owns AWS, Azure and GCP (read-only, parallel, 60 s cache, `?refresh=1`) (51e39d2)
 - Tested on AWS 25 Nov: Windows owns the cluster it deployed; Linux DEPLOY refused (exit 3). Detail: `docs/design-decisions/cloud-ownership-guard.md` section 6

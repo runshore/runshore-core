@@ -609,6 +609,14 @@ func GetExecution(executionID string, c *gin.Context) {
 	if !ok {
 		executionsMu.RUnlock()
 
+		// Started by an earlier backend process: say so (running_jobs.go).
+		if repoRoot, err := RepositoryRoot(); err == nil {
+			if lost, found := lostInRestart(repoRoot, executionID, processStarted); found {
+				c.JSON(http.StatusOK, lost)
+				return
+			}
+		}
+
 		c.JSON(http.StatusNotFound, gin.H{
 			"status": "error",
 			"error":  fmt.Sprintf("execution not found: %s", executionID),

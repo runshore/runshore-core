@@ -52,7 +52,26 @@ echo "[SUCCESS] Environment fully scrubbed."
 	// running (and calls startup_stack, bringing everything back
 	// including a fresh Go backend) independently of this process's
 	// death.
+	//
+	// A restart cuts off every running job. The request must therefore name the
+	// running jobs the operator confirmed ("confirmed_jobs"); any other running job
+	// is answered with 409 and the list, and nothing is restarted.
+	admin.GET("/running-jobs", execution.WriteRunningJobs)
+
 	admin.POST("/reset-stack", func(c *gin.Context) {
+
+		var request struct {
+			ConfirmedJobs []string `json:"confirmed_jobs"`
+		}
+		_ = c.ShouldBindJSON(&request) // no body: nothing was confirmed
+		if jobs := execution.UnconfirmedJobs(request.ConfirmedJobs); len(jobs) > 0 {
+			c.JSON(http.StatusConflict, gin.H{
+				"success": false,
+				"error":   "jobs are running; a restart would cut them off and needs confirmation",
+				"jobs":    execution.RunningJobs(),
+			})
+			return
+		}
 
 		repoRoot, err := execution.RepositoryRoot()
 		if err != nil {
@@ -71,7 +90,7 @@ echo "[SUCCESS] Environment fully scrubbed."
 		go func() {
 			time.Sleep(750 * time.Millisecond)
 
-			cmd := exec.Command("bash", "scripts/runtime/manage-stack.sh", "reset")
+			cmd := exec.Command("bash", "scripts/runtime/manage-stack.sh", "reset", "--yes") // confirmed above
 			cmd.Dir = repoRoot
 
 			// Not Wait()ing deliberately: this process is about to be

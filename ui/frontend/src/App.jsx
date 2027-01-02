@@ -193,6 +193,7 @@ const DEMO_OPS_TITLES = {
 };
 
 import { confirmCloudDeploy } from "./components/shared/cloudDeployConfirm"; // runshore-cloud-deploy-confirm-v1
+import { jobLines, restartQuestion } from "./components/shared/restartGuard"; // names running jobs before a restart
 
 export default function App() {
   // dbplat-observe-mode: operating mode. Internal ids stay build/observe (URL ?mode=observe, API /api/v1/observe/):
@@ -825,19 +826,26 @@ export default function App() {
   };
 
   const handleResetStack = async () => {
-    if (
-      !window.confirm(
-        "This stops in-flight RunShore operations and restarts the application (frontend, proxy and backend). Kubernetes, containerd and persistent database storage are not restarted or destroyed. Continue?"
-      )
-    ) {
-      return;
+    // Name the running jobs before asking: a restart cuts them off.
+    let jobs = [];
+    let jobsNote = "";
+    try {
+      const response = await fetch(`${BACKEND_ORIGIN}/api/v1/admin/running-jobs`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      jobs = (await response.json()).jobs || [];
+    } catch {
+      jobsNote = "RunShore could not check whether a job is running.\n\n";
     }
+    if (!window.confirm(restartQuestion(jobs, jobsNote))) return;
 
     setResettingStack(true);
     setRestartNotice(
       "Restarting RunShore — please wait. The proxy, backend and frontend are restarting; this page will reload automatically when they are ready."
     );
 
+    let stillRunning = false;
     try {
       // The reset restarts the proxy that is serving this very request, so
       // the connection can be left hanging. Abort after 10s so the button
@@ -848,9 +856,24 @@ export default function App() {
       try {
         const response = await fetch(
           `${PROXY_ORIGIN}/api/admin/reset-stack`,
-          { method: "POST", signal: controller.signal }
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ confirmed_jobs: jobs.map((job) => job.id) }),
+            signal: controller.signal,
+          }
         );
         data = await response.json();
+        if (response.status === 409) {
+          // A job started after the question was asked. Nothing was restarted.
+          stillRunning = true;
+          setResettingStack(false);
+          setRestartNotice("");
+          window.alert(
+            `RunShore was not restarted, because a job started in the meantime:\n\n${jobLines(data.jobs || [])}\n\nClick Restart App again to decide.`
+          );
+          return;
+        }
       } finally {
         clearTimeout(timeoutId);
       }
@@ -874,16 +897,18 @@ export default function App() {
         logStream: `[INFO] Reset request sent, but the connection dropped before a response came back -- this is expected if the backend was already restarting. Reload the page in a few seconds. (${message})`,
       });
     } finally {
-      setActiveTab("ACTIVITY");
-      // Keep the button disabled and the on-screen notice visible while the
-      // backend and frontend restart. A successful recovery reloads the page;
-      // the timeout path above restores the button and leaves a warning.
-      waitForStackThenReload().catch((error) => {
-        setResettingStack(false);
-        setRestartNotice(
-          `Restart was requested, but the automatic recovery check failed: ${error instanceof Error ? error.message : String(error)}. Refresh the page when services are ready.`
-        );
-      });
+      if (!stillRunning) {
+        setActiveTab("ACTIVITY");
+        // Keep the button disabled and the on-screen notice visible while the
+        // backend and frontend restart. A successful recovery reloads the page;
+        // the timeout path above restores the button and leaves a warning.
+        waitForStackThenReload().catch((error) => {
+          setResettingStack(false);
+          setRestartNotice(
+            `Restart was requested, but the automatic recovery check failed: ${error instanceof Error ? error.message : String(error)}. Refresh the page when services are ready.`
+          );
+        });
+      }
     }
   };
 

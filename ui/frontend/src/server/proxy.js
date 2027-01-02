@@ -155,6 +155,8 @@ app.post('/api/admin/reset-stack', async (req, res) => {
             `${BACKEND}/api/v1/admin/reset-stack`,
             {
                 method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(req.body || {}),
             }
         );
 

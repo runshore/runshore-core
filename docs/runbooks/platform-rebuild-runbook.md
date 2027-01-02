@@ -19,6 +19,8 @@ From the RunShore folder, in the Linux session (the Lima VM on macOS, the host o
 
 - `bash scripts/runtime/manage-stack.sh status` shows the application processes.
 - `bash scripts/runtime/manage-stack.sh` starts the Go backend (port 8080), the Node proxy (9999) and the web front end (5173) without rebuilding. It force-cleans ports 8080 and 9999 first.
+- `bash scripts/runtime/manage-stack.sh restart` restarts the application, through its systemd service when that is installed. Add `--build` after a Go change. Use this instead of `systemctl restart runshore-stack`, which cannot ask first.
+- A restart or stop cuts off a running job, such as a deploy. The script and the **Restart App** button name the running jobs and ask first. `--yes` confirms in advance.
 - `bash scripts/runtime/manage-stack.sh full` rebuilds the front end and the backend, then starts them.
 - `bash scripts/runtime/manage-stack.sh stop` stops only the application processes, including a leftover embedding port-forward on 18080. `reset` is stop followed by a normal start.
 
